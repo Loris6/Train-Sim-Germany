@@ -8405,6 +8405,39 @@
     }
   }
 
+  // ---------- Für den TSG-Assistenten (assets/js/assistent.js und assets/ki/assistent.py) ----------
+  // Der Assistent bekommt hier die aktuellen Daten der Seite (Trainings, Neuigkeiten, Strecken …)
+  // und darf ein paar Dinge auslösen (Seite wechseln, Hell/Dunkel, Sprache).
+  window.TSG_ASSISTENT = {
+    kontext() {
+      const r = rankOf(state.rank);
+      return {
+        seite: HIER,
+        angemeldet: !!state.profile,
+        name: state.profile ? (state.profile.displayName || state.profile.username) : '',
+        rang: state.rank, rangKuerzel: r.prefix,
+        online: Math.max(state.online || 0, (live.data && live.data.online) || 0),
+        server: D.stats.servers || 0,
+        mitglieder: D.stats.groupMembers || 0,
+        darfTrainings: mayTrain(), darfNews: mayNews(),
+        trainings: trainingsList({ all: true }).slice(0, 8).map((tn) => ({
+          titel: t(tn.title || `${tn.type}-Training`), rang: tn.type, wann: `${relTime(tn.start)} · ${tn.time || hhmm(tn.start)} Uhr`,
+          plaetze: `${tn.taken || 0}/${tn.slots}`, link: `trainings.html#/?t=${encodeURIComponent(tn.id)}`,
+        })),
+        news: newsItems().slice(0, 6).map((n) => ({ titel: t(n.title), datum: newsDate(n), text: excerpt(t(n.text), 220), link: seitenLink(newsHref(n)) })),
+        strecken: D.routes.map((x) => ({ nr: x.no, linie: x.line, von: x.from, nach: x.to, km: x.km, dauer: x.dur, link: `netz.html#/${x.no}` })),
+        stellen: D.jobs.map((j) => ({ titel: t(j.title), team: t(j.team), offen: jobOpen(j), link: `karriere.html#/${j.id}` })),
+        raenge: D.ranks.map((x) => ({ name: x.name, kuerzel: x.prefix, bezeichnung: x.label, beschreibung: x.desc })),
+        links: D.links,
+      };
+    },
+    gehe: (link) => gehe(link),
+    thema: (modus) => setTheme(modus),
+    sprache: (code) => setLanguage(code),
+    api: API,
+    sitzung: () => sessionToken(),
+  };
+
   // ---------- Start ----------
   // Offline-Fähigkeit als App (nur über http/https möglich)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
