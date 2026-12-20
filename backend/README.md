@@ -41,6 +41,10 @@ npx wrangler deploy                                   # Speicher (Durable Object
 npx wrangler secret put DISCORD_WEBHOOK_URL           # optional: Webhook 1 – neue Bewerbungen
 npx wrangler secret put DISCORD_RESULTS_WEBHOOK_URL   # optional: Webhook 2 – Glückwünsche
 npx wrangler secret put GAME_API_KEY                  # optional: Abgleich mit dem Spiel (Server, Spieler, Fahrten)
+npx wrangler secret put DISCORD_NEWS_WEBHOOK_URL      # optional: Discord-Kanal für neue Neuigkeiten
+npx wrangler secret put DISCORD_TRAININGS_WEBHOOK_URL # optional: Discord-Kanal für neue/abgesagte Trainings
+npx wrangler secret put DISCORD_FEEDBACK_WEBHOOK_URL  # optional: Team-Kanal für Feedback aus dem TSG-Assistenten
+npx wrangler secret put BOT_API_KEY                   # optional: Passwort (mind. 24 Zeichen) für deinen Discord-Bot
 ```
 
 Danach die Adresse (`https://tsg-backend.<name>.workers.dev`) in `assets/js/config.js` bei `api` eintragen.
@@ -191,6 +195,10 @@ Auf dem iPhone/iPad gehen Benachrichtigungen nur in der installierten App (Safar
 | `DISCORD_INVITE` | nein | Einladungscode des Discord-Servers für die Mitgliederzahl (Standard: `tvaSwbh3rE`) |
 | `DISCORD_WEBHOOK_URL` | nein | **Geheim.** Webhook 1 – privater Team-Kanal, bekommt jede neue Bewerbung |
 | `DISCORD_RESULTS_WEBHOOK_URL` | für „An Discord senden“ | **Geheim.** Webhook 2 – Kanal, in dem den Bestandenen gratuliert wird |
+| `DISCORD_NEWS_WEBHOOK_URL` | nein | **Geheim.** Jede neue, bearbeitete oder gelöschte Neuigkeit erscheint hier |
+| `DISCORD_TRAININGS_WEBHOOK_URL` | nein | **Geheim.** Jedes neue oder abgesagte Training erscheint hier (mit Uhrzeit für jeden Leser) |
+| `DISCORD_FEEDBACK_WEBHOOK_URL` | für Feedback im Assistenten | **Geheim.** Feedback, Fehler, Ideen und Fragen aus dem TSG-Assistenten |
+| `BOT_API_KEY` | für einen eigenen Bot | **Geheim.** Dein Bot liest damit `GET /api/bot/news` und `GET /api/bot/trainings` (Kopfzeile `Authorization: Bearer <BOT_API_KEY>`) |
 | `BREVO_API_KEY` | für E-Mails | **Geheim.** Schlüssel von Brevo (E-Mails an Bewerber) |
 | `RESEND_API_KEY` | statt Brevo | **Geheim.** Schlüssel von Resend (braucht eine eigene Domain) |
 | `EMAIL_FROM` | für E-Mails | Absenderadresse (bei Brevo bestätigt) |
@@ -204,3 +212,21 @@ Geheime Werte gehören **nur** in GitHub-Secrets, `backend/.env` (wird nicht hoc
 **Rang aus der Gruppe:** Die Rolle wird über das Kürzel in eckigen Klammern zugeordnet, sonst über den Namen – „[PRD] Puplic Relations Department“ wird also trotz Tippfehler zu Public Relations Department. Kürzel (von hoch nach niedrig): CEN, CDR, OM, PJE, PRD, SGM, CDM, PSM, DM, SV, J-SV, SG, CD, PS, QD, LD. Wer nicht in der Gruppe ist, ist Guest ([G]); Testkonten („[AT] Alpha Test Accounts“) zählen ebenfalls nicht als Rang.
 
 **Sicherheit:** Das ID-Token wird mit den öffentlichen Schlüsseln von Roblox geprüft (Signatur ES256, Client-ID, Aussteller, Ablauf). Sitzungen sind mit HMAC-SHA-256 signiert. Anfragen werden nur von `APP_URL` und `ALLOWED_ORIGINS` angenommen (CORS). Der Spiel-Schlüssel wird zeitkonstant verglichen. Links in Neuigkeiten müssen https sein. Push-Nachrichten sind Ende-zu-Ende verschlüsselt (aes128gcm). Discord-Nachrichten erwähnen niemanden automatisch (`allowed_mentions` leer).
+
+
+## Discord-Bot anbinden (Neuigkeiten und Trainings)
+
+Neuigkeiten (ab Public Relations Department und alle über Project Engineer) und Trainings (ab Supervisor)
+geben ihre Daten weiter – so kannst du sie später mit einem eigenen Discord-Bot anzeigen:
+
+1. **Ohne Bot (einfach):** Webhooks `DISCORD_NEWS_WEBHOOK_URL` und `DISCORD_TRAININGS_WEBHOOK_URL` setzen.
+   Dann schickt das Backend jede neue Neuigkeit und jedes neue Training sofort in den Kanal.
+2. **Mit eigenem Bot:** `BOT_API_KEY` setzen und im Bot abfragen:
+
+```bash
+curl -H "Authorization: Bearer DEIN_BOT_API_KEY" https://DEIN-BACKEND/api/bot/trainings
+```
+
+Antwort (Beispiel): `{ "trainings": [{ "id": "…", "titel": "…", "rang": "Signaller", "start": 1767200000, "dauerMinuten": 60, "plaetze": 8, "server": "…", "leitung": "…" }] }`
+`start` ist in Unix-Sekunden – in Discord zeigt `<t:START:F>` die Uhrzeit in der Zeitzone jedes Lesers.
+`/api/bot/news?anzahl=5` liefert die fünf neuesten Neuigkeiten.

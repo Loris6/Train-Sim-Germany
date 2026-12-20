@@ -3,8 +3,10 @@
  *
  * Die Anmeldung mit Roblox läuft direkt in der Web-App (nur Client-ID, PKCE). Das Backend ergänzt alles,
  * was geteilt oder geheim sein muss. Rechte kommen aus der Rolle in der Roblox-Gruppe:
- *   ab Supervisor                    Trainings anbieten (und eigene löschen)
- *   ab Public Relations Department   Neuigkeiten schreiben, Stellen öffnen/schließen, Bewerbungen prüfen
+ *   ab Supervisor                    Trainings anbieten (und eigene löschen) – Junior Supervisor noch nicht
+ *   Public Relations Department      Neuigkeiten schreiben, Stellen öffnen/schließen, Bewerbungen prüfen
+ *   über Project Engineer (OM, CDR, CEN)  zusätzlich Neuigkeiten schreiben (Project Engineer selbst nicht)
+ *   Discord-Bot (BOT_API_KEY)        GET /api/bot/news, GET /api/bot/trainings – siehe bot.js
  *
  * Diese Datei nutzt nur Web-Standards (fetch, Request, Response, crypto.subtle) und läuft
  * als Cloudflare Worker (worker.js) und mit Node.js (server.js).
@@ -114,6 +116,7 @@ import { serversView, serverDetail, playersStatus, gameStats, playerStats, recor
 import { putChunk, fileResponse } from './files.js';
 import { botPhotoResponse } from './bots.js';
 import { mailReady } from './mail.js';
+import { TRAINING_MIN, mayNews, meldeNews, meldeTraining, botErlaubt, botNews, botTrainings, feedbackSenden } from './bot.js';
 
 export { sendDue, matchRank };
 
@@ -278,6 +281,8 @@ async function freshUser(env, store, user) {
   return user;
 }
 const need = (user, min) => { if (!atLeast(user.rank, min)) throw Object.assign(new Error('forbidden'), { status: 403 }); };
+// Neuigkeiten schreiben: Public Relations Department und alle über Project Engineer (siehe bot.js)
+const needNews = (user) => { if (!mayNews(user.rank)) throw Object.assign(new Error('forbidden'), { status: 403 }); };
 
 // Einstellungen für alle Geräte
 function cleanSettings(body) {
@@ -328,7 +333,7 @@ export async function handle(req, env, store) {
   try {
     // ---------- öffentlich ----------
     if (path === '/' || path === '/health') {
-      return json(req, env, { ok: true, login: loginReady(env), applications: true, discord: !!env.DISCORD_WEBHOOK_URL, results: !!env.DISCORD_RESULTS_WEBHOOK_URL, push: true, chat: true, mail: mailReady(env), game: !!env.GAME_API_KEY, group: groupId(env) });
+      return json(req, env, { ok: true, login: loginReady(env), applications: true, discord: !!env.DISCORD_WEBHOOK_URL, results: !!env.DISCORD_RESULTS_WEBHOOK_URL, push: true, chat: true, mail: mailReady(env), game: !!env.GAME_API_KEY, group: groupId(env), feedback: !!env.DISCORD_FEEDBACK_WEBHOOK_URL, bot: !!env.BOT_API_KEY });
     }
     if (path === '/api/content' && m === 'GET') return json(req, env, await getContent(store));
     if (path === '/api/stats' && m === 'GET') {
@@ -359,6 +364,13 @@ export async function handle(req, env, store) {
       return json(req, env, await saveReminders(store, body).then((r) => ({ count: r.count })));
     }
     if (path === '/api/staff' && m === 'GET') return json(req, env, { staff: await staffList(store, env) });
+    // Discord-Bot: Neuigkeiten und kommende Trainings lesen (nur mit BOT_API_KEY, siehe bot.js)
+    if ((path === '/api/bot/news' || path === '/api/bot/trainings') && m === 'GET') {
+      if (!botErlaubt(req, env)) return json(req, env, { error: 'unauthorized' }, 401);
+      const content = await getContent(store);
+      if (path === '/api/bot/news') return json(req, env, { news: botNews(content, +url.searchParams.get('anzahl') || 20) });
+      return json(req, env, { trainings: botTrainings(content) });
+    }
     if (path === '/api/game/sync' && m === 'POST') {
       // Abgelehnte Meldungen merken (höchstens einmal pro Minute), damit die App zeigt, woran es liegt
       const reject = async (reason) => {
@@ -388,6 +400,8 @@ export async function handle(req, env, store) {
 
     // ---------- angemeldet ----------
     const user = await authUser(req, env, store);
+    // Feedback, Fehler, Ideen aus dem TSG-Assistenten (auch ohne Anmeldung) → Discord-Kanal des Teams
+    if (path === '/api/feedback' && m === 'POST') return json(req, env, await feedbackSenden(req, env, store, await readJson(req, 5000), user), 201);
     if (path === '/auth/logout' && m === 'POST') {
       if (user) { user.ver += 1; await store.put(`user:${user.sub}`, user); }
       return json(req, env, { ok: true });
@@ -507,33 +521,43 @@ export async function handle(req, env, store) {
       return json(req, env, { settings: user.settings });
     }
 
-    // Trainings (ab Supervisor)
+    // Trainings (ab Supervisor) – jedes neue/abgesagte Training geht auch an Discord
     if (path === '/api/trainings' && m === 'POST') {
-      need(await freshUser(env, store, user), 'Supervisor');
-      return json(req, env, await addTraining(store, user, await readJson(req, 5000)), 201);
+      need(await freshUser(env, store, user), TRAINING_MIN);
+      const neu = await addTraining(store, user, await readJson(req, 5000));
+      await meldeTraining(env, 'neu', neu);
+      return json(req, env, neu, 201);
     }
     const training = path.match(/^\/api\/trainings\/([\w-]+)$/);
     if (training && m === 'DELETE') {
-      await deleteTraining(store, user, training[1]);
+      const weg = await deleteTraining(store, user, training[1]);
+      await meldeTraining(env, 'geloescht', weg);
       return json(req, env, { ok: true });
     }
 
     // Neuigkeiten, Bilder, Stellen (ab Public Relations Department)
+    // Neuigkeiten: Public Relations Department und alle über Project Engineer (mayNews in bot.js)
     if (path === '/api/news' && m === 'POST') {
-      need(await freshUser(env, store, user), 'Public Relations Department');
-      return json(req, env, await addNews(store, user, await readJson(req, 20000)), 201);
+      needNews(await freshUser(env, store, user));
+      const neu = await addNews(store, user, await readJson(req, 20000));
+      await meldeNews(env, 'neu', neu);
+      return json(req, env, neu, 201);
     }
     const news = path.match(/^\/api\/news\/([\w-]+)$/);
     if (news && m === 'PUT') {
-      need(await freshUser(env, store, user), 'Public Relations Department');
-      return json(req, env, await updateNews(store, user, news[1], await readJson(req, 20000)));
+      needNews(await freshUser(env, store, user));
+      const geaendert = await updateNews(store, user, news[1], await readJson(req, 20000));
+      await meldeNews(env, 'geaendert', geaendert);
+      return json(req, env, geaendert);
     }
     if (news && m === 'DELETE') {
-      await deleteNews(store, user, news[1]);
+      const weg = await deleteNews(store, user, news[1]);
+      await meldeNews(env, 'geloescht', weg);
       return json(req, env, { ok: true });
     }
     if (path === '/api/media' && m === 'POST') {
-      need(await freshUser(env, store, user), 'Public Relations Department');
+      // Bilder hochladen: für Neuigkeiten (gleiche Ränge) und Stellen
+      if (!mayNews(user.rank)) need(await freshUser(env, store, user), 'Public Relations Department');
       const id = await saveMedia(store, req);
       return json(req, env, { id, url: `${publicBase(req, env)}/media/${id}` }, 201);
     }

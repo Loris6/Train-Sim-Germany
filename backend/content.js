@@ -68,9 +68,11 @@ export async function deleteTraining(store, user, id) {
   if (!item) throw notFound();
   if (item.hostId !== user.sub) throw forbidden();
   await store.put('content:trainings', list.filter((x) => x.id !== id));
+  // Das gelöschte Training zurückgeben (damit es auf Discord als „abgesagt“ gemeldet werden kann)
+  return item;
 }
 
-// ---------- Neuigkeiten (ab Public Relations Department) ----------
+// ---------- Neuigkeiten (Public Relations Department und alle über Project Engineer, siehe bot.js) ----------
 // Kategorien wie in der App (assets/js/app.js → NEWS_CATS)
 export const NEWS_CATS = ['update', 'event', 'community', 'strecke', 'fahrzeug', 'training', 'team', 'wartung', 'gewinnspiel', 'hinweis'];
 const BUTTON_TYPES = ['discord', 'youtube', 'roblox', 'link'];
@@ -120,6 +122,8 @@ export async function deleteNews(store, user, id) {
   if (item.authorId !== user.sub) throw forbidden();
   if (item.media && item.media.mediaId) await store.delete(`media:${item.media.mediaId}`);
   await store.put('content:news', list.filter((x) => x.id !== id));
+  // Die gelöschte Neuigkeit zurückgeben (für die Meldung auf Discord)
+  return item;
 }
 
 // ---------- Bilder ----------

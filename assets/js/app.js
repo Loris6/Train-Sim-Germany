@@ -1939,7 +1939,7 @@
       tabs.innerHTML = [['all', 'Alle'], ...NEWS_CATS.filter((c) => used.has(c[0]) || c[0] === state.newsCat)]
         .map(([id, label]) => `<button type="button" role="tab" aria-selected="${state.newsCat === id}" data-news-cat="${id}">${esc(t(label))}</button>`).join('');
     }
-    $$('[data-can-pr]').forEach((b) => { b.hidden = !mayPR(); });
+    $$('[data-can-pr]').forEach((b) => { b.hidden = !mayNews(); });
     const list = newsItems().filter((n) => state.newsCat === 'all' || n.cat === state.newsCat);
     // Neueste groß, alle weiteren als Karten mit Lesezeit (ein Klick öffnet die Neuigkeit als eigene Seite)
     $('[data-news-feed]').innerHTML = list.length
@@ -2423,8 +2423,46 @@
     else {
       markApplyStart(job);
       el.innerHTML = careerApply(job);
+      entwurfEinsetzen(job.id);
     }
   }
+
+  // ---------- Bewerbung als Entwurf (wie bei der MVB) ----------
+  // Alles, was man ins Formular schreibt, wird nebenbei auf dem Gerät gespeichert.
+  // Lädt man die Seite neu oder kommt später wieder, steht der Text noch da. Nach dem Absenden wird er gelöscht.
+  const entwurfSchluessel = (jobId) => `tsg-bewerbung-entwurf-${jobId}`;
+  function entwurfSpeichern(form) {
+    const werte = {};
+    Array.from(form.elements).forEach((feld) => {
+      if (!feld.name || feld.type === 'file' || feld.type === 'submit') return;
+      if (feld.type === 'checkbox' || feld.type === 'radio') {
+        if (!werte[feld.name]) werte[feld.name] = [];
+        if (feld.checked) werte[feld.name].push(feld.value);
+      } else werte[feld.name] = feld.value;
+    });
+    store.set(entwurfSchluessel(form.dataset.apply), { werte, gespeichert: Date.now() });
+  }
+  function entwurfEinsetzen(jobId) {
+    const form = $(`form[data-apply="${jobId}"]`);
+    const entwurf = store.get(entwurfSchluessel(jobId), null);
+    if (!form || !entwurf || !entwurf.werte) return;
+    // Entwürfe älter als 30 Tage verwerfen
+    if (Date.now() - entwurf.gespeichert > 30 * 86400000) { entwurfLoeschen(jobId); return; }
+    Array.from(form.elements).forEach((feld) => {
+      const wert = entwurf.werte[feld.name];
+      if (wert === undefined || feld.type === 'file') return;
+      if (feld.type === 'checkbox' || feld.type === 'radio') feld.checked = Array.isArray(wert) && wert.includes(feld.value);
+      else if (!feld.value) feld.value = wert;
+    });
+  }
+  function entwurfLoeschen(jobId) {
+    try { localStorage.removeItem(entwurfSchluessel(jobId)); } catch (e) { /* kein Speicher */ }
+  }
+  // Bei jeder Eingabe im Bewerbungsformular den Entwurf speichern
+  ['input', 'change'].forEach((art) => document.addEventListener(art, (e) => {
+    const form = e.target.closest && e.target.closest('form[data-apply]');
+    if (form) entwurfSpeichern(form);
+  }));
 
   // Prüft die Felder eines Schritts (oder alle); liefert { feld: Meldung }
   function applyErrors(form, step = 0) {
@@ -2574,6 +2612,7 @@
     }
     state.applications[id] = app;
     store.set('tsg-applications', state.applications);
+    entwurfLoeschen(id);
     toast(t('Bewerbung gesendet'));
     renderCareer();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3059,6 +3098,11 @@
   const isTeam = (min) => (state.rankFromGroup || needsReLogin()) && rankIdx(state.rank) >= rankIdx(min);
   const mayTrain = () => isTeam('Supervisor');
   const mayPR = () => isTeam('Public Relations Department');
+  // Neuigkeiten schreiben: das Public Relations Department (seine Aufgabe) und alle Ränge ÜBER Project Engineer
+  // (Operation Manager, Community Director, Chief Engineer). Das Backend prüft das noch einmal (backend/bot.js).
+  const newsRang = () => state.rank === 'Public Relations Department' || rankIdx(state.rank) >= rankIdx('Operation Manager');
+  const canNews = () => canBackend() && newsRang();
+  const mayNews = () => (state.rankFromGroup || needsReLogin()) && newsRang();
   const BACKEND_GUIDE = 'https://github.com/Loris6/Train-Sim-Germany/blob/main/backend/README.md';
   function backendSetupHtml() {
     const r = rankOf(state.rank);
@@ -3176,8 +3220,8 @@
     </div>`;
   // n = vorhandene Neuigkeit zum Bearbeiten (sonst neu)
   function newsForm(n = null) {
-    if (mayPR() && !canBackend()) return backendSetupHtml();
-    if (!canPR()) return `<p class="muted">${t('Neuigkeiten schreiben kann das Public Relations Department und höher, wenn es mit Roblox angemeldet ist.')}</p>`;
+    if (mayNews() && !canBackend()) return backendSetupHtml();
+    if (!canNews()) return `<p class="muted">${t('Neuigkeiten schreiben können das Public Relations Department und alle Ränge über Project Engineer, wenn sie mit Roblox angemeldet sind.')}</p>`;
     const m = (n && n.media) || {};
     const kind = m.type || '';
     const cat = n ? newsCat(n.cat)[0] : 'update';
