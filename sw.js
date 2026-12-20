@@ -1,7 +1,7 @@
 /* Train Sim Germany – Service Worker
    Die App funktioniert auch offline. Online wird immer zuerst das Netz gefragt,
    damit Änderungen an der Seite sofort ankommen. */
-const CACHE = 'tsg-v36';
+const CACHE = 'tsg-v37';
 const SHELL = [
   './',
   'index.html',
@@ -34,6 +34,7 @@ const SHELL = [
   'assets/js/data.js',
   'assets/js/legal.js',
   'assets/js/symbole.js',
+  'assets/js/symbol-download.js',
   'assets/js/app.js',
   'assets/js/assistent.js',
   'assets/ki/assistent.py',

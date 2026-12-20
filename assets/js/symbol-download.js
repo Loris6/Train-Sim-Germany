@@ -1,0 +1,236 @@
+/* =====================================================================
+   symbol-download.js – Symbole als PNG, SVG oder ZIP herunterladen (nur symbole.html)
+
+   Die Symbole stehen in assets/js/symbole.js (SYMBOL_PFADE). Diese Datei
+   malt ein Symbol mit den gewählten Einstellungen (Größe, Linienfarbe,
+   Hintergrund, Form) auf eine Leinwand (canvas) und speichert es als Bild.
+   Alles passiert im Browser – es wird nichts hochgeladen.
+
+   GRÖSSEN, DIE PASSEN
+     Roblox:  512 × 512 (Decal, Game Pass, Badge – Badges schneidet Roblox rund zu),
+              150 × 150 (Gruppen-Symbol)
+     Discord: 128 × 128 (Emoji), 64 × 64 (Rollen-Symbol), 512 × 512 (Server-Bild)
+
+   LEGENDE
+     1. Einstellungen aus dem Formular lesen
+     2. SVG-Text für ein Symbol bauen
+     3. SVG in ein PNG umwandeln
+     4. Herunterladen (eine Datei)
+     5. Alle als ZIP (ohne fremde Bibliothek)
+     6. Raster mit allen Symbolen, Suche und Klicks
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  const ROT = '#EC0016';
+  const $ = (s) => document.querySelector(s);
+
+  /* ---------------------------------------------------------------------
+     1. EINSTELLUNGEN AUS DEM FORMULAR LESEN
+     --------------------------------------------------------------------- */
+  function einstellungen() {
+    const groesseFeld = $('[data-symbol-groesse]');
+    const option = groesseFeld.selectedOptions[0];
+    const hintergrund = $('[data-symbol-hintergrund]').value;
+    let linie = $('[data-symbol-linie]').value;
+    // Auf rotem Hintergrund wären rote Teile unsichtbar: dann alles weiß
+    if (hintergrund === ROT) linie = '#FFFFFF';
+    return {
+      groesse: +groesseFeld.value,
+      zweck: option.dataset.zweck || '',
+      linie,
+      // Der Akzent ist rot – außer auf rotem Hintergrund (dann weiß)
+      akzent: hintergrund === ROT ? '#FFFFFF' : ROT,
+      hintergrund,
+      form: $('[data-symbol-form]').value,
+    };
+  }
+
+  /* ---------------------------------------------------------------------
+     2. SVG-TEXT FÜR EIN SYMBOL BAUEN
+     Mit Hintergrund bekommt das Symbol Rand (Abstand), damit es nicht am Rand klebt.
+     --------------------------------------------------------------------- */
+  function svgText(name, e) {
+    const eintrag = SYMBOL_PFADE[name];
+    const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
+    // Fläche 24 × 24. Mit Hintergrund oder Kreis: Symbol etwas kleiner in der Mitte.
+    const rand = e.hintergrund || e.form === 'kreis' ? 4 : 1;
+    const flaeche = 24 + rand * 2;
+    const ecke = e.form === 'kreis' ? flaeche / 2 : e.form === 'rund' ? flaeche * 0.22 : 0;
+    const hinten = e.hintergrund ? `<rect x="${-rand}" y="${-rand}" width="${flaeche}" height="${flaeche}" rx="${ecke}" fill="${e.hintergrund}"/>` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${e.groesse}" height="${e.groesse}" viewBox="${-rand} ${-rand} ${flaeche} ${flaeche}">`
+      + hinten
+      + `<g fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
+      + `<path d="${pfad}" stroke="${e.linie}"/>`
+      + (akzent ? `<path d="${akzent}" stroke="${e.linie === ROT ? ROT : e.akzent}"/>` : '')
+      + '</g></svg>';
+  }
+
+  /* ---------------------------------------------------------------------
+     3. SVG IN EIN PNG UMWANDELN
+     Das SVG wird als Bild geladen und auf eine Leinwand gemalt.
+     --------------------------------------------------------------------- */
+  function pngAus(svg, groesse) {
+    return new Promise((fertig, fehler) => {
+      const bild = new Image();
+      bild.onload = () => {
+        const leinwand = document.createElement('canvas');
+        leinwand.width = groesse;
+        leinwand.height = groesse;
+        leinwand.getContext('2d').drawImage(bild, 0, 0, groesse, groesse);
+        leinwand.toBlob((blob) => (blob ? fertig(blob) : fehler(new Error('png'))), 'image/png');
+      };
+      bild.onerror = fehler;
+      bild.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     4. HERUNTERLADEN (EINE DATEI)
+     --------------------------------------------------------------------- */
+  function speichern(blob, dateiname) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = dateiname;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+  }
+
+  // Dateiname, z. B. tsg-zug-roblox-512.png
+  const dateiname = (name, e, endung) => `tsg-${name}${e.zweck ? `-${e.zweck}` : ''}-${e.groesse}.${endung}`;
+
+  async function einzeln(name, art) {
+    const e = einstellungen();
+    const svg = svgText(name, e);
+    if (art === 'svg') speichern(new Blob([svg], { type: 'image/svg+xml' }), dateiname(name, e, 'svg'));
+    else speichern(await pngAus(svg, e.groesse), dateiname(name, e, 'png'));
+  }
+
+  /* ---------------------------------------------------------------------
+     5. ALLE ALS ZIP
+     Eine ZIP-Datei ist eine Liste von Dateien mit kurzen Angaben davor
+     (Name, Größe, Prüfsumme). Wir speichern die Dateien ungepackt („stored“),
+     das ist einfach und für PNG-Bilder kaum größer.
+     --------------------------------------------------------------------- */
+  // Prüfsumme CRC-32 (verlangt das ZIP-Format)
+  const CRC_TABELLE = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABELLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // dateien = [{ name: 'ordner/datei.png', daten: Uint8Array }] → Blob (ZIP)
+  function zipBauen(dateien) {
+    const teile = [];
+    const verzeichnis = [];
+    let stelle = 0;
+    const kodierer = new TextEncoder();
+    dateien.forEach((datei) => {
+      const name = kodierer.encode(datei.name);
+      const pruef = crc32(datei.daten);
+      const groesse = datei.daten.length;
+      // Kopf vor jeder Datei (30 Bytes + Name)
+      const kopf = new DataView(new ArrayBuffer(30));
+      kopf.setUint32(0, 0x04034B50, true);   // Kennung „PK..“
+      kopf.setUint16(4, 20, true);            // ZIP-Version
+      kopf.setUint16(6, 0x0800, true);        // Dateinamen in UTF-8
+      kopf.setUint16(8, 0, true);             // 0 = ungepackt
+      kopf.setUint32(14, pruef, true);
+      kopf.setUint32(18, groesse, true);
+      kopf.setUint32(22, groesse, true);
+      kopf.setUint16(26, name.length, true);
+      teile.push(new Uint8Array(kopf.buffer), name, datei.daten);
+      // Eintrag im Inhaltsverzeichnis am Ende (46 Bytes + Name)
+      const eintrag = new DataView(new ArrayBuffer(46));
+      eintrag.setUint32(0, 0x02014B50, true);
+      eintrag.setUint16(4, 20, true);
+      eintrag.setUint16(6, 20, true);
+      eintrag.setUint16(8, 0x0800, true);
+      eintrag.setUint32(16, pruef, true);
+      eintrag.setUint32(20, groesse, true);
+      eintrag.setUint32(24, groesse, true);
+      eintrag.setUint16(28, name.length, true);
+      eintrag.setUint32(42, stelle, true);
+      verzeichnis.push(new Uint8Array(eintrag.buffer), name);
+      stelle += 30 + name.length + groesse;
+    });
+    const verzeichnisGroesse = verzeichnis.reduce((summe, teil) => summe + teil.length, 0);
+    // Abschluss: wie viele Dateien, wo das Inhaltsverzeichnis beginnt
+    const ende = new DataView(new ArrayBuffer(22));
+    ende.setUint32(0, 0x06054B50, true);
+    ende.setUint16(8, dateien.length, true);
+    ende.setUint16(10, dateien.length, true);
+    ende.setUint32(12, verzeichnisGroesse, true);
+    ende.setUint32(16, stelle, true);
+    return new Blob([...teile, ...verzeichnis, new Uint8Array(ende.buffer)], { type: 'application/zip' });
+  }
+
+  async function alleAlsZip(knopf) {
+    const e = einstellungen();
+    const namen = Object.keys(SYMBOL_PFADE);
+    const ordner = `tsg-symbole-${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
+    const dateien = [];
+    const text = knopf.innerHTML;
+    knopf.disabled = true;
+    for (let i = 0; i < namen.length; i++) {
+      knopf.textContent = `Erzeuge ${i + 1} von ${namen.length} …`;
+      const svg = svgText(namen[i], e);
+      const png = new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer());
+      dateien.push({ name: `${ordner}/png/${namen[i]}.png`, daten: png });
+      dateien.push({ name: `${ordner}/svg/${namen[i]}.svg`, daten: new TextEncoder().encode(svg) });
+    }
+    speichern(zipBauen(dateien), `${ordner}.zip`);
+    knopf.disabled = false;
+    knopf.innerHTML = text;
+  }
+
+  /* ---------------------------------------------------------------------
+     6. RASTER MIT ALLEN SYMBOLEN, SUCHE UND KLICKS
+     --------------------------------------------------------------------- */
+  const raster = $('[data-symbol-raster]');
+  // SYMBOL_PFADE kommt aus symbole.js (muss vorher geladen sein)
+  if (!raster || typeof SYMBOL_PFADE === 'undefined') return;
+  const namen = Object.keys(SYMBOL_PFADE);
+  $('[data-symbol-anzahl]').textContent = `(${namen.length})`;
+  raster.innerHTML = namen.map((name) => `<div class="symbol-kaertchen" data-name="${name}">
+      ${symbol(name)}
+      <code>${name}</code>
+      <span class="symbol-kaertchen-knoepfe">
+        <button class="knopf knopf-klein" type="button" data-symbol-png="${name}" aria-label="${name} als PNG herunterladen">PNG</button>
+        <button class="knopf knopf-klein" type="button" data-symbol-svg="${name}" aria-label="${name} als SVG herunterladen">SVG</button>
+      </span>
+    </div>`).join('');
+
+  // Vorschau oben neu malen, wenn sich eine Einstellung ändert
+  function vorschau() {
+    const e = einstellungen();
+    $('[data-symbol-vorschau]').src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText('zug', { ...e, groesse: 96 }))}`;
+    $('[data-symbol-hinweis]').textContent = `Download: ${e.groesse} × ${e.groesse} Pixel${e.zweck === 'roblox' ? ' – passt für Roblox' : e.zweck === 'discord' ? ' – passt für Discord' : ''}.`
+      + (e.hintergrund === ROT ? ' Auf rotem Hintergrund sind die Linien weiß.' : '');
+  }
+  document.querySelectorAll('[data-symbol-groesse], [data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form]')
+    .forEach((feld) => feld.addEventListener('change', vorschau));
+  vorschau();
+
+  document.addEventListener('click', (ereignis) => {
+    const png = ereignis.target.closest('[data-symbol-png]');
+    const svg = ereignis.target.closest('[data-symbol-svg]');
+    const alle = ereignis.target.closest('[data-symbol-alle]');
+    if (png) einzeln(png.dataset.symbolPng, 'png');
+    else if (svg) einzeln(svg.dataset.symbolSvg, 'svg');
+    else if (alle) alleAlsZip(alle);
+  });
+
+  // Suche: nur passende Namen zeigen
+  $('[data-symbol-suche]').addEventListener('input', (ereignis) => {
+    const suche = ereignis.target.value.trim().toLowerCase();
+    raster.querySelectorAll('.symbol-kaertchen').forEach((k) => { k.hidden = suche !== '' && !k.dataset.name.toLowerCase().includes(suche); });
+  });
+})();

@@ -1766,6 +1766,88 @@ h4 {
   margin-bottom: 32px;
 }
 
+/* Symbole zum Herunterladen (symbole.html) */
+.symbol-einstellungen {
+  margin-bottom: 32px;
+}
+
+.symbol-einstellungen-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.symbol-vorschau-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+/* Kariertes Muster hinter der Vorschau: so sieht man, was durchsichtig ist */
+.symbol-vorschau {
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 8px;
+  background: repeating-conic-gradient(var(--farbe-hintergrund-grau) 0% 25%, var(--farbe-kachel) 0% 50%) 50% / 16px 16px;
+}
+
+.symbol-hinweis {
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+  color: var(--farbe-text-grau);
+}
+
+.symbol-suche-feld {
+  display: block;
+  max-width: 420px;
+  margin-bottom: 20px;
+}
+
+.symbol-anzahl {
+  color: var(--farbe-text-grau);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.symbol-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.symbol-kaertchen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 8px 12px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+}
+
+.symbol-kaertchen[hidden] {
+  display: none;
+}
+
+.symbol-kaertchen .symbol {
+  width: 40px;
+  height: 40px;
+}
+
+.symbol-kaertchen code {
+  font-size: 13px;
+}
+
+.symbol-kaertchen-knoepfe {
+  display: flex;
+  gap: 6px;
+}
+
 /* Überschriften der Treffer in der Suche. */
 .suche-gruppe {
   margin: 20px 0 8px;

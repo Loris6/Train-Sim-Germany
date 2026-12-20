@@ -7375,6 +7375,8 @@
   };
 
   function route() {
+    // Seiten ohne App-Inhalt (z. B. symbole.html): nur Kopf- und Fußbereich, nichts weiter zu zeichnen
+    if (!SEITEN_DATEI[HIER]) { closeModal(); return; }
     // Teil hinter dem # (z. B. „abc“ bei server.html#/abc). Davor setzen wir den Namen dieser Seite.
     const hinten = location.hash.replace(/^#\/?/, '');
     // Alte Links auf die Startseite (index.html#/server/abc): zur richtigen Datei weiterleiten

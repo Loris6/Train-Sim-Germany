@@ -1,0 +1,284 @@
+<!doctype html>
+<!--
+  =====================================================================
+  symbole.html – Alle Symbole zum Herunterladen (SVG und PNG, auch für Roblox und Discord)
+
+  Jede Seite von Train Sim Germany ist eine eigene HTML-Datei (wie bei der MVB).
+  Kopfbereich und Fußbereich sind auf allen Seiten gleich.
+
+  LEGENDE DIESER SEITE
+    1. Kopf (head): Titel, Farben, CSS-Dateien
+    2. Kopfbereich (Logo, Links, Knöpfe) – auf allen Seiten gleich
+    3. Inhalt dieser Seite (<main>)
+    4. Fußbereich – auf allen Seiten gleich
+    5. Fenster, Kurzhinweis und Hilfe-Knopf
+    6. Skripte
+  =====================================================================
+-->
+<html lang="de">
+
+<!-- ===================== 1. KOPF (head) ===================== -->
+<head>
+  <!-- Zeichensatz UTF-8: damit ä, ö, ü und ß richtig erscheinen. -->
+  <meta charset="utf-8">
+  <!-- Auf dem Handy: Seite so breit wie der Bildschirm, kein Hineinzoomen. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- Text im Browser-Tab. -->
+  <title>Symbole · Train Sim Germany</title>
+  <meta name="description" content="Train Sim Germany: Fahre ICE, RE und S-Bahn durch Deutschland auf Roblox. Trainings, Server, News, Statistiken und Karriere.">
+  <!-- Farbe der Browserleiste auf dem Handy. -->
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Häufige Fragen · Train Sim Germany">
+  <meta property="og:description" content="Das Bahnerlebnis auf Roblox – Trainings, Server, News und Karriere.">
+  <meta property="og:image" content="assets/icons/roblox-thumbnail.png">
+  <meta name="application-name" content="Train Sim Germany">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Train Sim Germany">
+  <!-- Angaben für „Zum Startbildschirm hinzufügen“. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- Kleines Bild im Browser-Tab. -->
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" data-app-favicon>
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" data-app-icon>
+  <link rel="preload" href="assets/fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Die CSS-Dateien. Reihenfolge ist wichtig: jede spätere Datei überschreibt die davor.
+       variablen.css = alle Farben, design.css = das Aussehen (wie die MVB-Seite). -->
+  <link rel="stylesheet" href="assets/css/icons.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/variablen.css">
+  <link rel="stylesheet" href="assets/css/design.css">
+  <link rel="stylesheet" href="assets/css/assistent.css">
+  <script>
+    // Hell oder dunkel – schon VOR dem Zeichnen setzen, damit nichts aufblitzt.
+    // Gespeichert ist „light“ oder „dark“; ohne Angabe gilt die Einstellung des Geräts.
+    try {
+      var thema = localStorage.getItem('tsg-theme');
+      if (thema) document.documentElement.setAttribute('data-theme', thema);
+      var dunkel = thema ? thema === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-farbschema', dunkel ? 'dunkel' : 'hell');
+    } catch (e) {}
+  </script>
+</head>
+
+<!-- data-page sagt app.js, welche Seite das ist (und welcher Link markiert wird). -->
+<body data-page="symbole">
+  <!-- Unsichtbarer Link für Tastatur-Nutzer: springt direkt zum Inhalt. -->
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <!-- ===================== 2. KOPFBEREICH (auf allen Seiten gleich) =====================
+       Die weiße, abgerundete Leiste „schwebt“ mit Abstand zum Rand (design.css 4).
+       Beim Herunterscrollen fährt sie weg, beim Hochscrollen kommt sie wieder. -->
+  <header class="nav" data-topbar data-nav-root>
+    <div class="nav__bar">
+      <!-- Logo: Link zur Startseite. Zwei Bilder: farbig für hell, weiß für dunkel – CSS zeigt immer nur eines. -->
+      <a class="nav__brand" href="index.html" aria-label="Train Sim Germany – Startseite">
+        <img class="nav__logo nav__logo--color" src="assets/img/logo.svg" alt="" width="64" height="32"><img class="nav__logo nav__logo--white" src="assets/img/logo-white.svg" alt="" width="64" height="32">
+        <span class="nav__name" data-no-t>TSG</span>
+      </a>
+      <!-- Links in der Leiste (auf schmalen Bildschirmen ausgeblendet, dann im Menü). -->
+      <nav class="nav__links" aria-label="Hauptmenü">
+        <a href="index.html" data-nav="home">Startseite</a>
+        <a href="netz.html" data-nav="netz">Netz</a>
+        <a href="server.html" data-nav="server">Server</a>
+        <a href="neuigkeiten.html" data-nav="news">Neuigkeiten</a>
+        <a href="karriere.html" data-nav="karriere">Karriere</a>
+        <a href="team.html" data-nav="entwickler">Team</a>
+      </nav>
+      <!-- Vier Knöpfe rechts: Darstellung, Suche, Profil, Menü. -->
+      <div class="nav__end">
+        <button class="nav__icon" type="button" data-nav-darstellung aria-expanded="false" aria-label="Darstellung"><span data-symbol="barrierefreiheit"></span></button>
+        <button class="nav__icon" type="button" data-open="suche" aria-label="Suche"><span data-symbol="suche"></span></button>
+        <span class="nav__account" data-nav-account>
+          <button class="nav__icon nav__profile" type="button" data-open="profile" aria-label="Anmelden"><span data-symbol="person"></span></button>
+        </span>
+        <button class="nav__icon nav__menu" type="button" data-nav-menu aria-expanded="false" aria-controls="nav-panel" aria-label="Menü öffnen"><span data-symbol="menue"></span></button>
+      </div>
+      <!-- Menü-Karte (bzw. Konto): klappt unter den Knöpfen auf. app.js füllt sie. -->
+      <div class="nav__panel" id="nav-panel" data-nav-panel hidden></div>
+      <!-- Darstellungs-Karte: Dunkler Modus und „wie Gerät“. app.js füllt sie. -->
+      <div class="nav__darstellung" data-darstellung-karte hidden></div>
+    </div>
+  </header>
+
+  <!-- ===================== 3. INHALT DIESER SEITE ===================== -->
+  <main id="main" tabindex="-1">
+    <!-- ===================== SEITENKOPF ===================== -->
+    <div class="seitenkopf">
+      <div class="site-wrap">
+        <nav class="brotkrumen" aria-label="Du bist hier"><a href="index.html">Startseite</a><span aria-hidden="true">›</span><span>Symbole</span></nav>
+        <h1>Symbole zum Herunterladen</h1>
+        <p class="einleitung">Alle Symbole der Webseite mit rotem Akzent (#EC0016) – als SVG oder PNG in jeder Größe, auch passend für Roblox und Discord. Wähle unten Größe und Farben und tippe auf ein Symbol.</p>
+      </div>
+    </div>
+
+    <div class="site-wrap">
+      <!-- ===================== EINSTELLUNGEN FÜR DEN DOWNLOAD =====================
+           symbol-download.js liest diese Felder, bevor es ein Bild erzeugt. -->
+      <section class="rahmen-kasten symbol-einstellungen" aria-label="Einstellungen für den Download">
+        <div class="symbol-einstellungen-raster">
+          <label class="feld">
+            <span class="feld-beschriftung">Größe</span>
+            <select class="feld-eingabe" data-symbol-groesse>
+              <optgroup label="Für Roblox">
+                <option value="512" data-zweck="roblox">Roblox – Decal, Game Pass, Badge (512 × 512)</option>
+                <option value="1024" data-zweck="roblox">Roblox – groß (1024 × 1024)</option>
+                <option value="150" data-zweck="roblox">Roblox – Gruppen-Symbol (150 × 150)</option>
+              </optgroup>
+              <optgroup label="Für Discord">
+                <option value="128" data-zweck="discord">Discord – Emoji (128 × 128)</option>
+                <option value="64" data-zweck="discord">Discord – Rollen-Symbol (64 × 64)</option>
+                <option value="512" data-zweck="discord">Discord – Server-Bild (512 × 512)</option>
+              </optgroup>
+              <optgroup label="Weitere Größen">
+                <option value="16">16 × 16</option>
+                <option value="24">24 × 24</option>
+                <option value="32">32 × 32</option>
+                <option value="48">48 × 48</option>
+                <option value="64">64 × 64</option>
+                <option value="128">128 × 128</option>
+                <option value="256">256 × 256</option>
+              </optgroup>
+            </select>
+          </label>
+          <label class="feld">
+            <span class="feld-beschriftung">Linien</span>
+            <select class="feld-eingabe" data-symbol-linie>
+              <option value="#1F2421">Dunkel (für helle Flächen)</option>
+              <option value="#FFFFFF">Weiß (für dunkle Flächen)</option>
+              <option value="#EC0016">Ganz in Rot</option>
+            </select>
+          </label>
+          <label class="feld">
+            <span class="feld-beschriftung">Hintergrund</span>
+            <select class="feld-eingabe" data-symbol-hintergrund>
+              <option value="">Durchsichtig</option>
+              <option value="#FFFFFF">Weiß</option>
+              <option value="#EC0016">DB-Rot</option>
+              <option value="#131418">Dunkel</option>
+            </select>
+          </label>
+          <label class="feld">
+            <span class="feld-beschriftung">Form</span>
+            <select class="feld-eingabe" data-symbol-form>
+              <option value="quadrat">Quadrat</option>
+              <option value="rund">Abgerundet</option>
+              <option value="kreis">Kreis (z. B. Roblox-Badge)</option>
+            </select>
+          </label>
+        </div>
+        <!-- Vorschau: so sieht ein Symbol mit diesen Einstellungen aus -->
+        <div class="symbol-vorschau-zeile">
+          <img class="symbol-vorschau" data-symbol-vorschau alt="Vorschau" width="96" height="96">
+          <p class="symbol-hinweis" data-symbol-hinweis>Tipp: Bei rotem Hintergrund werden die Linien automatisch weiß.</p>
+          <button class="knopf knopf-rot" type="button" data-symbol-alle><span data-symbol="herunterladen"></span>Alle als ZIP</button>
+        </div>
+      </section>
+
+      <!-- ===================== ALLE SYMBOLE ===================== -->
+      <section class="abschnitt">
+        <div class="abschnitt-kopf">
+          <h2>Alle Symbole <small class="symbol-anzahl" data-symbol-anzahl></small></h2>
+        </div>
+        <label class="feld symbol-suche-feld">
+          <span class="feld-beschriftung">Symbol suchen</span>
+          <input class="feld-eingabe" type="search" placeholder="z. B. zug, pfeil, discord" data-symbol-suche>
+        </label>
+        <!-- symbol-download.js füllt das Raster mit Kärtchen: Bild, Name, Knöpfe PNG und SVG -->
+        <div class="symbol-raster" data-symbol-raster></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================== 4. FUSSBEREICH (auf allen Seiten gleich) ===================== -->
+  <footer class="fussbereich">
+    <div class="seitenbreite">
+      <!-- Vier Spalten mit Links. -->
+      <div class="fussbereich-spalten">
+        <div>
+          <h3>Fahren</h3>
+          <ul>
+            <li><a href="netz.html">Unser Netz</a></li>
+            <li><a href="server.html">Server</a></li>
+            <li><a href="trainings.html">Trainings</a></li>
+            <li><a href="statistiken.html">Statistiken</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Community</h3>
+          <ul>
+            <li><a href="neuigkeiten.html">Neuigkeiten</a></li>
+            <li><a href="faq.html">Häufige Fragen</a></li>
+            <li><a href="chat.html">Chat</a></li>
+            <li><a href="spieler.html">Spieler</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Über uns</h3>
+          <ul>
+            <li><a href="team.html">Das Team</a></li>
+            <li><a href="karriere.html">Karriere</a></li>
+            <li><a href="symbole.html">Symbole zum Herunterladen</a></li>
+            <li><button class="fussbereich-installieren" type="button" data-install hidden><span data-symbol="herunterladen"></span>App installieren</button></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Kontakt</h3>
+          <ul>
+            <li><a data-link="play" href="#" target="_blank" rel="noopener">Auf Roblox spielen</a></li>
+            <li><a data-link="group" href="#" target="_blank" rel="noopener">Roblox-Gruppe</a></li>
+            <li><a data-link="discord" href="#" target="_blank" rel="noopener">Discord</a></li>
+            <li><a href="#" data-assistent-oeffnen>TSG-Assistent</a></li>
+          </ul>
+        </div>
+      </div>
+      <!-- Untere Zeile: Hinweis und rechtliche Links. -->
+      <div class="fussbereich-unten">
+        <!-- &copy; ist das ©-Zeichen. -->
+        <p>&copy; <span data-year>2026</span> Train Sim Germany · Ein Fan-Projekt auf Roblox, nicht verbunden mit der Deutschen Bahn AG oder der Roblox Corporation</p>
+        <nav aria-label="Rechtliches">
+          <a href="privacy.html">Datenschutz</a>
+          <a href="terms.html">Nutzungsbedingungen</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================== 5. FENSTER, KURZHINWEIS, HILFE-KNOPF ===================== -->
+  <!-- Fenster (Dialog) für Auswahl, Training, Suche … – app.js füllt es. -->
+  <div class="sheet-modal" data-modal hidden>
+    <div class="sheet-modal__backdrop" data-modal-close></div>
+    <div class="sheet-modal__panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="grip" aria-hidden="true"></div>
+      <div class="sheet-modal__head">
+        <h2 id="modal-title" data-modal-title></h2>
+        <button class="round-btn" type="button" data-modal-close aria-label="Schließen"><span data-symbol="schliessen"></span></button>
+      </div>
+      <div class="sheet-modal__body" data-modal-body></div>
+    </div>
+  </div>
+
+  <!-- Kurzhinweis unten in der Mitte (z. B. „Kopiert“). -->
+  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+  <div class="tooltip" data-tooltip hidden></div>
+
+  <!-- Roter Sprechblasen-Knopf unten rechts: öffnet den TSG-Assistenten (assistent.js). -->
+  <button class="hilfe-knopf" type="button" data-assistent-oeffnen aria-label="TSG-Assistent öffnen"><span data-symbol="sprechblase"></span></button>
+
+  <!-- ===================== 6. SKRIPTE =====================
+       Reihenfolge ist wichtig: jede Datei darf benutzen, was VOR ihr geladen wurde. -->
+  <script src="assets/js/nozoom.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/data.js"></script>
+  <!-- Alle Symbole (Icons) mit rotem Akzent. -->
+  <script src="assets/js/symbole.js"></script>
+  <!-- Die App: Seiten, Trainings, Server, Chat, Karriere … -->
+  <script src="assets/js/app.js"></script>
+  <!-- Der TSG-Assistent (das „Gehirn“ ist Python: assets/ki/assistent.py). -->
+  <script src="assets/js/assistent.js"></script>
+  <!-- Erzeugt die Bilder zum Herunterladen (PNG, SVG, ZIP) -->
+  <script src="assets/js/symbol-download.js"></script>
+</body>
+</html>
