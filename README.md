@@ -4,43 +4,43 @@ Die Web-App zum Roblox-Spiel **Train Sim Germany**: Trainings, Server, News, Sta
 
 Die Seite ist reines HTML, CSS und JavaScript. Es gibt keinen Build-Schritt, sie läuft direkt auf GitHub Pages oder jedem anderen Webserver.
 
-## Seiten
+## So ist die Webseite aufgebaut (kurz erklärt)
 
-| Seite | Inhalt |
+Diese Übersicht ist für Einsteiger gedacht. Sie erklärt, wo was liegt und wer was darf.
+
+### Jede Seite ist eine eigene Datei
+
+| Datei | Seite |
 |---|---|
-| **Start** | Eigener Aufbau: Titel mit Video, Text und Knöpfe **links unten**, rechts ein Glas-Kasten mit Spielern online und Servern; **Nächster Halt** mit der Strecke **von oben nach unten** links und dem Halt groß rechts; **Stimmen aus dem Team** – links Absender und Steuerung, rechts der Satz. Der Knopf in der Mitte ist ein **grauer Kreis, um den sich ein roter Ring füllt**, bis der nächste Satz kommt (Pause hält den Ring an); „Das Netz ist offen.“ mit Bild und drei Linienzeichen, die direkt zur Linie führen; **Neuigkeiten** (Liste links, die neueste groß rechts); Zahlen als rote Fläche mit Symbolen (Gruppenmitglieder, Besuche, gerade im Spiel – die Ziffern rollen an ihren Platz); **Häufige Fragen** mit Discord-Karte; „Werde Teil des Teams“ als dunkle Fläche mit drei Wegen (Stellen, Team, Trainings). Fußzeile mit Marke und Roblox/Discord oben, Spalten darunter |
-| **Netz** | `#/netz`: Kennzahlen (Strecken, Linien, Bahnhöfe, Kilometer), Filter (S-Bahn, Regionalverkehr, Fernverkehr) und **jede Strecke als Karte** – ohne Halte-Liste. Der Kopf ist durchsichtig mit dünner Linie darunter (mit Abstand zum Rand): links die **Routennummer**, rechts das **Linienzeichen** – Logo im Kreis mit weißem Rand, daneben die Linie im abgerundeten Kasten in derselben Farbe (S-Bahn grün mit „S“, RE/RB dunkelgrau mit Regionalzug, IC/ICE schwarz mit Fernzug). Darunter Von/Nach, Via, Fahrzeit und km. Ein Klick öffnet `#/netz/<Routennummer>`: oben Routennummer und Linienzeichen, Kennzahlen (Fahrzeit, Länge, Halte, Takt), Fahrzeug und Netz, dann **Hinfahrt und Rückfahrt** mit allen Halten, Minuten ab Start und den **Spawnpunkten** (`spawns` je Strecke in `data.js`) |
-| **FAQ** | `#/faq`: alle Fragen zum Aufklappen, Link zum Discord |
-| **Team** | `#/entwickler`: „Lerne das Team kennen.“ – alle ab **Junior Supervisor** aus der Roblox-Gruppe nach Rang (Leitung, Manager, Aufsicht). Beim Darüberfahren wird die Umrandung rot; ein Klick öffnet mit dem Seitenwechsel (Profilbild in der Mitte, Name darunter, Rot wird zu Hellblau) den **Steckbrief** `#/entwickler/<id>` |
-| **Steckbrief** | Immer sichtbar: Rang, **im Rang seit**, Roblox-Konto seit, zum ersten Mal gespielt. Mit öffentlichem Profil zusätzlich „Über mich“, Bereich, Motto, Lieblingsstrecke und -zug, Sprachen, wann meist online, Discord; mit öffentlicher Statistik Spielzeit, Fahrten, Kilometer, Pünktlichkeit. Das Teammitglied bearbeitet seinen Steckbrief selbst („Steckbrief bearbeiten“, im Konto „Mein Steckbrief“) |
-| **Server** | **Echte Server aus dem Spiel** (öffentliche und private, die ihr Besitzer zeigt). Jede Karte zeigt nur das Wichtige: **Spielerzahl**, einen **Kopier-Knopf** für die Server-ID (die ID selbst steht nicht sichtbar da), einen kräftigen **Details**-Knopf, bis zu **drei Profilbilder** (Team zuerst) mit „+N“ – antippen zeigt **alle Spieler** mit Rolle und was sie gerade machen – und **Details**. Die Detailseite (`#/server/<id>`) zeigt von oben nach unten: **Abfertigung** (die Bahnhöfe, an denen gerade jemand aus dem Team mit der Zahl 2 abfertigt, mit dem nächsten Zug dorthin), die **Züge** (Linie, Zugnummer, Ziel, nächster Halt, Besatzung) und **alle Teams** – auch leere; wer einem Team beitritt, erscheint darunter nach den Spielern, die schon drin sind, dazu **Beitreten** direkt in genau diesen Server. Alles kommt vom Spiel-Skript; ohne laufenden Server steht dort „Gerade läuft kein Server“. **Private Server bleiben dauerhaft stehen** – läuft gerade keiner, zeigt die Karte „Offline“, wann zuletzt gespielt wurde, „Starten“ (mit dem Link des Besitzers) und für den Besitzer die Einstellungen. Das Team (ab PRD) sieht oben, ob die **Verbindung zum Spiel** steht – oder warum nicht (Schlüssel fehlt, Schlüssel passt nicht, Spiel meldet sich nicht) samt Anleitung. Ohne App-Server zeigt die Seite die Demo-Server mit Fahrplan, Abfahrtstafeln und Zugverlauf |
-| **Spieler** | Zugfahrten verfolgen: Suche nach Roblox-Name oder ID, dann zeigt jede Karte **nur die laufende Zugfahrt** – Linie, Zugnummer, Ziel, nächster Halt und Fahrzeug, im Fenster dazu die weiteren Halte. Kein Server, keine Rolle, kein „zuletzt gesehen“. Die Liste gilt auf allen Geräten |
-| **News** | `#/news` mit großer Überschrift, neueste Neuigkeit groß, alle weiteren als Karten mit **Lesezeit**. Jede Neuigkeit ist eine **eigene Seite** (`#/news/<id>`, kein Fenster): Kategorie, großer Titel, Datum, Autor, „x Min. Lesezeit“ (rund 200 Wörter pro Minute), Bild bzw. Video, Text, Knöpfe, Teilen (X, WhatsApp, Reddit, Facebook, Link kopieren, Teilen des Geräts) und weitere Neuigkeiten. Neuigkeiten mit 10 Kategorien (Updates, Events, Community, Neue Strecken, Neue Züge, Trainings, Team & Stellen, Wartung, Gewinnspiele, Wichtig – jede mit eigener Farbe; im Filter stehen die, zu denen es Neuigkeiten gibt), Beiträge mit Video (Play-Symbol auf der Karte). In der Detailansicht beginnt Bild bzw. Video ganz oben in der Rundung, Griff und Schließen liegen darauf. **Ab Public Relations Department** (mit Backend) gibt es oben „Neuigkeit“: Titel, Text, Kategorie, Tag, Pflichtangabe **Foto oder Video** (Foto hochladen oder Link, Video als YouTube-Link oder .mp4) und **bis zu 2 Buttons** – für jeden wählbar: Discord, YouTube, Roblox oder ein beliebiger Link, mit eigener Beschriftung. Eigene Neuigkeiten lassen sich **bearbeiten** (alles vorausgefüllt, danach „bearbeitet“) und löschen |
-| **Chat** | Alles unter **Gespräche**: **Spieler anschreiben** (jeden Roblox-Spieler per Name – auch ohne Teamrang), **Gruppen** mit beliebig vielen Leuten (bis 50), **privat** (nur auf Einladung) oder **öffentlich** (unter *Gruppen* zu finden, jeder kann beitreten), und **Anfragen ans Team** (Grund und Bereich, das zuständige Team nimmt an). Im Chat lassen sich **Leute dazuholen**, **Fotos, Videos und PDFs** senden (z. B. Beweise für Meldungen; Fotos werden vorher verkleinert, Videos lassen sich vorspulen) und **Befehle** nutzen (`/help` zeigt alle 19, z. B. `/GetGroupData` mit **allen Rollen** der Gruppe, `/GetUser Name`, `/Online Name`, `/GetServers`, `/GetPrivateServers`, `/GetOnline`, `/GetStats`, `/GetTrainings`, `/GetNews`, `/GetTeam`, `/Members`, `/Play`, `/Discord`, `/Time`, `/Roll`, `/Ping`) – Antworten schreibt der TSG-Bot als Karte mit **passenden Knöpfen** (Beitreten, Roblox-Profil, Gruppe öffnen, Discord, in die App …); Fehler sieht nur, wer gefragt hat. **Zwei Arten von Chats:** normale Chats und **Server-Chats** – der Besitzer eines privaten Servers verbindet ihn (oder mehrere) mit einem Chat und stellt ein, ob man **über die App** (Beitreten-Knopf mit seinem Link) oder **nur über Roblox** beitritt, ob nur Chat-Mitglieder auf den Server dürfen, eine Begrüßung im Spiel und ob die Nachrichten aus dem Chat im Spiel erscheinen; der Server übernimmt das beim nächsten Abgleich. **Gruppenbild** hochladen (wer darf, ist einstellbar). Unter **Info** stellen Inhaber und Admins alles ein: Name, Gruppenbild, Farbe, Beschreibung, **eigene Regeln**, öffentlich/privat, wer einladen und schreiben darf, Medien an/aus, Langsam-Modus, Befehle (für alle, nur Admins, aus – und welche). Dazu Rollen (Inhaber, Admin), Leute entfernen, **Stummschalten**, **Melden**, **Für mich löschen** (auch in der Liste über „Löschen“) und **Für alle löschen**. **Moderation (alle über Junior Supervisor):** eigener Reiter mit allen Gesprächen und Suche – jederzeit **unsichtbar beobachten** oder **sichtbar beitreten**, Nachrichten und Gespräche löschen, Leute entfernen; gemeldete Gespräche stehen oben (Gespräche mit höherem Rang bleiben verborgen, jeder Blick wird vermerkt). **Team:** alle ab Junior Supervisor nach Rolle mit Suche. Benachrichtigungen kommen auch bei geschlossener App – aber **nicht, solange der Chat offen ist** **Benachrichtigungen** wie bei Messengern: „[TSG] Name“, darunter die Nachricht – wo der Browser es kann, **direkt in der Benachrichtigung antworten**. **@Name** erwähnt jemanden (kommt auch bei stummgeschalteten Gesprächen an, @alle mit Recht). **Eigene Rollen wie bei Discord** (Name, Farbe, Rechte: schreiben, Medien, einladen, Befehle, Nachrichten löschen, entfernen, @alle, Gruppe verwalten), Namen im Chat in Rollenfarbe. **Server-Chats mit Discord verbinden** – per Webhook oder eigenem Bot: Nachrichten erscheinen auch in Discord (mit Name und Profilbild, ohne Erwähnungen), und die eigenen Bots des Chats können dorthin schreiben. Voraussetzungen: Server-Chat, eigene Regeln, eigene Rolle, geprüfte Verbindung; dann einreichen – Ränge über PRD prüfen unter Chat → **Discord** und nehmen an oder lehnen ab, der Antragsteller bekommt Bescheid (angenommen mit Knopf zum Chat, abgelehnt ohne) |
-| **Einstellungen und Themes** | Hauptliste mit Unterseiten (`#/einstellungen/<bereich>`): Roblox-Konto, Privatsphäre, Benachrichtigungen, Darstellung, **Themes** (Automatisch, Standard, **Halloween** mit Nachthimmel, Spinnweben, Spinne und Animation beim Tippen, **Winter**), **App-Symbol** (8 Varianten), Bewegung & Haptik, Sprache, App installieren, Rechtliches |
-| **Server (Communities)** | Erstellen unter Chat → **Neu** → *Server erstellen* mit **Vorlage** (Standard, Gaming, Schulklub, Lerngruppe, Freunde, Künstler & Creator, Community vor Ort); ohne Namen „Name's Server“. **Einladungslinks** (`#/einladung/<code>`, in der Server-Leiste „Leute einladen“) führen zu Chat → Neu → *Einem Server beitreten* mit Vorschau. Server sind Chats **wie bei Discord**: **Kategorien und Kanäle** (Text oder Ankündigungen – dort schreiben nur Inhaber, Admins und Rollen mit „Schreiben“), Kanalliste links (auf dem Handy als Schublade), ungelesene Kanäle markiert, Kategorien zuklappbar, Standardkanal für Begrüßungen. Neue Server starten mit #willkommen, #ankündigungen, #allgemein, #medien und #befehle; Inhaber und Admins erstellen, bearbeiten, verschieben und löschen Kanäle und Kategorien (am Kanal ⚙︎, „+“ an der Kategorie oder unter Info). Gruppen lassen sich in einen Server umwandeln. Bots antworten im Kanal der Nachricht (`{channel}`), Weitergabe ins Spiel und nach Discord aus dem Standardkanal |
-| **Bots** | **Eigene Bots** in Gruppen- und Server-Chats (Chat → Info → *Bots*, für Inhaber, Admins und Rollen mit „Gruppe verwalten“) – mit Namen, Bild, Beschreibung und Präfix für Befehle, ganz ohne Discord. **Regeln** mit Vorlage, z. B. „Wenn jemand beitritt“ → „Willkommen {username} auf {server}!“, auch für Befehle wie `!regeln` und das Betreten des privaten Servers im Spiel |
-| **Karriere** | Schlicht wie ein Formular auf Papier: Stellen **nach Team gruppiert** (links das Team mit „x Stellen offen“, rechts die Stellen mit Status als Text), darunter „So läuft es ab“ in drei kurzen Absätzen. Jede Stelle hat eine eigene Seite mit Brotkrumen, Aufgaben und Anforderungen als einfache Listen und einem dunklen Kasten „Interesse?“ (Dauer, Fragen, Antwortzeit, Knopf). Die Bewerbung hat **drei Teile mit nur sechs Fragen** (siehe „Inhalte anpassen“): links die Teile untereinander, rechts das Formular ohne Karte, Auswahl als zusammenhängende Leiste (gewählt = dunkel), Fragen als „Frage 1 von 6“, am Ende eine Übersicht als Tabelle. „Bewerbung gesendet“ zeigt den Stand (Gesendet → Wird geprüft → Ergebnis) als einfache Leiste. Nach dem Absenden steht dort, wo „Jetzt bewerben“ war, **„Deine Bewerbung ansehen“** – er öffnet die Seite „Bewerbung gesendet“ mit den eigenen Angaben. Nach dem Absenden bekommt der Bewerber **die ganze Bewerbung per E-Mail** (modern gestaltet, mit allen Antworten). **Ab Public Relations Department:** zwei Kacheln „Bewerbungen prüfen“ und **„Stellen verwalten“** – je Stelle ein Schalter offen/geschlossen, Zeitraum mit Vorlagen (7/14/30 Tage oder eigene Zeit, danach schließt sie von selbst; wer schon schreibt, darf noch absenden), **Höchstzahl an Bewerbungen** (dann „Voll“), **„Dringend gesucht“**-Abzeichen, **Hinweis für Bewerber**, Zahlen (gesamt, neu, bestanden, Ø Ergebnis) und Verlauf der Änderungen. Bewerber sehen „Noch x Plätze“ und die Restzeit. Die **Bewerbung prüfen**-Ansicht zeigt Ergebnis als Ring, alle Angaben als Kacheln und die Antworten mit Filter (falsch/richtig/offen); sie scrollt nur nach unten. **Bestanden/Nicht bestanden** schickt dem Bewerber sofort `[✅ PASSED]` bzw. `[❌ FAILED]` – ausgewertet von wem – als Nachricht im Chat, als Benachrichtigung und per E-Mail. Die Bestandenen lassen sich zusätzlich gesammelt per **Webhook 2** an Discord senden |
-| **Statistiken** | **Nur echte Zahlen, sonst 0:** Besuche und Favoriten (genaue Zahl wie bei Roblox; ist das Spiel privat oder ohne Altersfreigabe, verbirgt Roblox die Besuche – dann zählt das Backend **jede Roblox-Nutzer-ID nur einmal** (wer zehnmal beitritt, ist ein Besuch); lehnt Roblox das Backend ab, wird roproxy.com versucht, Favoriten auch über `/v1/games/<universe>/favorites/count`), Spieler online, Mitglieder der Roblox-Gruppe und des Discord-Servers (mit „Live“), dazu aus dem Spiel gefahrene km, Fahrten heute, Spieler online je Stunde (24 Std. / 7 Tage / 30 Tage – vom App-Server alle 2 Minuten gemerkt), Fahrten nach Zuggattung, Pünktlichkeit je Netz und meistbefahrene Strecken der letzten 7 Tage. **Meine Statistik** (Profil) kommt ebenfalls aus dem Spiel: Kilometer, Fahrten, Pünktlichkeit, Spielzeit, Dabei seit, Lieblingsstrecke, Züge und Strecken, Spielzeit dieser Woche |
-| **Trainings** | Neu im Stil der Webseite: Kopf mit deinem Rang (Kürzel in Rangfarbe, antippen zum Wechseln in der Demo), Erinnerungen und – ab Supervisor – „Training anbieten“. Darunter der nächste Schritt als dunkles Band, der **Fahrplan** mit 14 Tagen (Datum, Anzahl der Trainings) und jedem Training als Zeile mit Uhrzeit, Dauer, Rolle, Titel, Leitung, Server-Status, Plätzen und Glocke, alle kommenden Trainings als **Tafel**, der **Ausbildungsweg als Linie mit Halten** (Learning Driver bis Signaller, dann Team) und „So läuft ein Training ab“. Angezeigt werden nur die Trainings für den nächsten Rang |
-| **Einstellungen** | **Saison-Design** (unter Darstellung): Halloween, Weihnachten, Neujahr und Ostern – automatisch zur passenden Zeit, mit eigenen Farben und kleinen Figuren; abschaltbar. **Bewegung & Haptik**: Animationen (Seitenwechsel, Karten, Zahlen, Sheets) und haptisches Feedback beim Tippen (Vibration bzw. auf dem iPhone das System-Tippen) – beides abschaltbar, „Bewegung reduzieren“ des Geräts wird beachtet. **Benachrichtigungen** (ein Schalter fürs Gerät, dazu Chat-Nachrichten, Bewerbungen, fürs Team neue Anfragen/Bewerbungen und Trainings) – echte Benachrichtigungen des Systems, auch wenn die App geschlossen ist; mit „Probe-Benachrichtigung“. Darstellung: Hell, Dunkel oder Mit Gerät synchronisieren (folgt automatisch der Einstellung von Handy oder PC), Sprache als Dropdown mit Flagge (Automatisch = Gerätesprache, Deutsch, English, Français, Español, Italiano, Nederlands, Polski, Türkçe), Privatsphäre mit zwei Schaltern („Profil öffentlich“ und „Zeige meine Statistik öffentlich an“, beide standardmäßig aus; die Statistik geht nur bei öffentlichem Profil), Roblox-Konto, App installieren, Links zu Datenschutz und Nutzungsbedingungen. Mit Roblox-Login und Backend gelten Darstellung, Sprache, Bewegung & Haptik, verfolgte Spieler, gemerkte Trainings und Glocken **auf allen Geräten** – was man auf dem Handy umstellt, erscheint auch am PC (die neueste Änderung gewinnt) |
-| **Datenschutz** · **Nutzungsbedingungen** | Eigene Seiten `privacy.html` und `terms.html` (z. B. für die Roblox-OAuth-App). Name, Adresse, E-Mail und Datum kommen aus `assets/js/config.js` |
+| `index.html` | Startseite |
+| `netz.html` | Netz (alle Strecken, eine Strecke: `netz.html#/R001`) |
+| `server.html` | Server (ein Server: `server.html#/<Server-ID>`) |
+| `spieler.html` | Spieler verfolgen |
+| `trainings.html` | Trainings |
+| `neuigkeiten.html` | Neuigkeiten (eine Neuigkeit: `neuigkeiten.html#/<id>`) |
+| `chat.html` | Chat |
+| `karriere.html` | Karriere und Bewerbungen |
+| `team.html` | Team und Steckbriefe |
+| `statistiken.html` | Statistiken |
+| `faq.html` | Häufige Fragen |
+| `einstellungen.html` | Einstellungen |
+| `symbole.html` | Symbole zum Herunterladen |
+| `privacy.html`, `terms.html` | Datenschutz und Nutzungsbedingungen |
 
-## Design
+Alle Seiten haben denselben Kopf (Leiste oben) und denselben Fuß (dunkler Bereich unten). Welche Seite gerade offen ist, steht im `<body>`: `<body data-page="netz">`. Daran erkennt `assets/js/app.js`, was es anzeigen soll. Alte Links wie `index.html#/server/abc` funktionieren weiter – sie werden automatisch auf `server.html#/abc` umgeleitet.
+
+### Design
 
 - Schrift: **Rubik**, lokal eingebunden (`assets/fonts`, SIL Open Font License)
-- Symbole: **[Phosphor Icons](https://phosphoricons.com)** (MIT, „regular“ und „fill“), Marken (Roblox, Discord, X, YouTube …) von **[Simple Icons](https://simpleicons.org)** (CC0). Eingebunden sind nur die genutzten Symbole als kleine Schriften (zusammen ca. 15 KB), die Lizenzen liegen in `assets/fonts`, die Namen stehen in der Fußzeile.
-- Unterstrichene Links haben überall Abstand zwischen Schrift und Linie (`text-underline-offset`).
-- Aufbau nach dem [DB UX Design System](https://github.com/db-ux-design-system/core-web) (Generation 3, Apache-2.0): weiße Kopfzeile, große Überschriften, Buttons mit 40 px Höhe (Rot für die Hauptaktion, sonst grau oder mit Rand), graue Eingabefelder, Karten mit 1 px Rand, blauer Fokusrahmen. Abstände und Schatten sind die Werte aus dem DB UX Design System, die Ecken sind etwas runder (Buttons und Felder 8 px, Karten 12 px). DB-Logo und DB-Schriften werden nicht verwendet.
-- Aktive Elemente (Tabs, Menü) sind grau eingerahmt mit Hintergrund, in der Leiste unten ist das aktive Icon rot mit rotem Punkt darunter, Tage mit Trainings haben einen roten Punkt – keine Unterstriche
-- Farben: DB-Rot `#EC0016` und die Cool-Gray-Töne der DB, Gleisnummern im DB-Blau wie an den Bahnhofsschildern
-- Uhr mit deutscher Zeit (MEZ/MESZ) im Menü
-- Kein elastisches Nachfedern beim Scrollen (auf allen Seiten abgeschaltet)
-- Kein Hineinzoomen auf allen Seiten: weder mit zwei Fingern noch per Doppeltippen, Strg/⌘ + Mausrad bzw. Touchpad oder Strg/⌘ + Plus/Minus (`assets/js/nozoom.js`, Viewport und `touch-action`)
-- Responsiv für Handy, Tablet und Desktop
-- Hell- und Dunkelmodus: in den Einstellungen Hell, Dunkel oder Mit Gerät synchronisieren (Standard)
-- Acht Sprachen, Standard „Automatisch“ (siehe unten)
-- Alle Illustrationen sind eigene SVGs in `assets/img`. Sie können jederzeit durch Screenshots aus dem Spiel ersetzt werden (gleicher Dateiname, z. B. als `.png`, dann den Pfad anpassen).
+- Symbole: eigene Linien-Symbole mit rotem Akzent in `assets/js/symbole.js` (siehe „Symbole“ oben); Marken-Logos (Roblox, Discord, X, YouTube …) kommen weiter von **[Simple Icons](https://simpleicons.org)** (CC0) aus `icons.css`.
+- Aufbau wie die Webseite der Magdeburger Verkehrsbetriebe, Akzentfarbe DB-Rot `#EC0016`, alle Farben in `assets/css/variablen.css`.
+- Markierter Text ist rot hinterlegt, Fokusrahmen sind rot.
+- Keine Animationen, kein Ladebildschirm.
+- Kein elastisches Nachfedern beim Scrollen und kein Hineinzoomen (`assets/js/nozoom.js`).
+- Responsiv für Handy, Tablet und Desktop.
+- Heller Modus, Dunkler Modus oder „Wie mein Gerät“ (Standard) – über „Darstellung“ in der Leiste.
+- Acht Sprachen, Standard „Automatisch“ (siehe unten).
+- Alle Illustrationen sind eigene SVGs in `assets/img`.
 
 ## App & Spielbild
 
@@ -63,22 +63,13 @@ Das App-Icon ist gleichzeitig das Spielbild auf Roblox. Vorlage ist `assets/img/
 
 ## Navigation & Profil
 
-- **Aufbau wie das Vorbild, Farben der Deutschen Bahn:** Was dort blau ist, ist hier DB-Rot (#EC0016) – auch die Bildlaufleiste am Rand. Dunkle Flächen in DB-Dunkelgrau, helle Flächen Cool Gray, Gelb nur im Seitenwechsel und an der Linie über der Fußzeile. Alle Symbole kommen von Phosphor Icons, Marken von Simple Icons.
-- **Leiste oben:** weiß mit schwarzer Schrift (im dunklen Theme dunkel), abgerundet und mit Abstand zum Rand – ohne Links in der Mitte. Links das Logo und **„TSG“**, rechts zwei Symbole in dünnen Linien: das **Profil** (Person) und ganz rechts das **Menü** (drei Striche, der mittlere kürzer).
-- **Menü:** öffnet unter der Leiste eine weiße Karte mit allen Seiten, jede mit Symbol: Startseite, Netz, Server, (angemeldet) Trainings und Spieler, Neuigkeiten, Karriere, Team, FAQ – die aktuelle Seite ist unterstrichen. Unter einer Trennlinie wechselt „English“ bzw. „Deutsch“ die Sprache. Offen wird das Menü-Symbol zum ✕ auf grauem Feld; Klick daneben oder Esc schließt.
-- **Angemeldet** zeigt das Profil-Symbol dein Bild mit rotem Ring und einem Punkt (grün, bei ungelesenen Nachrichten rot). Es öffnet dieselbe Karte mit Name und Rang, „Mein Steckbrief“ (ab Junior Supervisor), Einstellungen, Statistiken und Abmelden.
-- **Seitenwechsel:** Streifen in Gelb, Hellrot und Rot **fädeln** schräg von rechts **ein**, der rote Ladebildschirm zeigt das Logo (der Zug wird gezeichnet) und das **Thema der Seite** in großen Buchstaben. Nach rund **2 Sekunden fädeln** rote Fläche und Streifen nach links **aus**. Mit „Bewegung reduzieren“ entfällt beides.
-  - **Server öffnen:** statt „Server“ steht dort die **Server-ID** (groß die ersten 8 Zeichen, darunter die ganze ID), unter der Leiste laufen die Schritte „Verbinde mit dem Server …“, „Lade Spieler …“, „Lade Spieldaten …“, „Lade Züge und Fahrpläne …“ mit „noch ca. … Sek.“; ausgefädelt wird erst, wenn die Daten da sind (höchstens 8 Sekunden).
-  - **Privater Server:** nach dem Einfädeln wechselt der Hintergrund weich von Rot zu **Dunkelblau**, dort steht in Weiß **„VIP – ID“**.
-  - **Teammitglied:** Profilbild in der Mitte etwas oben, darunter Name und Rang, dann die Leiste – Rot wird zu **Hellblau**, danach kommt der Steckbrief.
-- **Startseite:** Video im Hintergrund mit großem Titel (Knopf zum Anhalten), „Nächster Halt“ mit Nachthimmel, Schiene und Stadt, Sätze zum Durchblättern, „Das Netz ist offen.“, Neuigkeiten (groß links, Liste rechts), Zahlen-Band in DB-Rot, Fragen, „Werde Teil des Teams“.
-- **Team:** Gruppen Leitung, Manager, Aufsicht (ab Junior Supervisor); jede Karte mit Profilbild auf zartem Rot, Name, Rang und @Name, rote Umrandung beim Darüberfahren, Klick öffnet den Steckbrief.
-- **Server:** Kopf mit Suche (Server, Spieler oder ID) und „Spielen“, darunter Spieler online, Server und freie Plätze. Jede Server-Karte zeigt Art (öffentlich/privat), Live-Status, kurze ID zum Kopieren, Spielerzahl mit **Auslastungsbalken aus 12 Segmenten** (grün, ab 85 % orange, voll rot), die Teams mit Anzahl, Profilbilder und „Details“. Eigene private Server haben ein Zahnrad zum **Bearbeiten** – ein neues Fenster mit Vorschau oben und Abschnitten für Name, Beitritt (über die App mit Link oder nur über Roblox), Zutritt, Sichtbarkeit (Alle / Mitglieder / Nur ich), Server-Chat und Begrüßung im Spiel.
-- **Spieler:** nur die Zugfahrt verfolgter Spieler – Karten mit Bild, Name und Linie, Ziel, nächstem Halt; „Gerade unterwegs“ oben, „Keine Zugfahrt“ darunter, ✕ zum Entfolgen.
-- **Videos:** Neuigkeiten und Chat nutzen einen eigenen Videoplayer in DB-Farben: großer roter Play-Knopf, Fortschritt in Rot mit Vorschauzeit beim Darüberfahren, 10 s zurück/vor, Zeit, Ton, Tempo (1×–2×), Bild im Bild und Vollbild. Beim Abspielen blendet sich die Leiste aus; Tastatur: Leertaste/K, Pfeile, M, F.
-- **Einstellungen:** eine einzige Seite mit **Themes** (Hell, Dunkel, Automatisch) und **Präferenzen** (Profil öffentlich, Statistik öffentlich).
-- Alle weiteren Seiten haben denselben Stil (Liniennetz im Hintergrund, Karten mit feinem Rand); das Design liegt in `assets/css/site.css` über `style.css`.
-- **Mit Roblox anmelden:** Ist in `assets/js/config.js` die Client-ID eingetragen, führt das Profil-Symbol oben rechts zum Roblox-Login (siehe „Roblox-Login“). Ohne Client-ID heißt er „Verbinden“.
+- **Leiste oben:** weiß (im dunklen Modus dunkel), links Logo und **„TSG“**, in der Mitte die wichtigsten Seiten (Startseite, Netz, Server, Neuigkeiten, Karriere, Team), rechts **Darstellung**, **Suche**, **Profil** und **Menü**. Die aktuelle Seite ist rot markiert.
+- **Menü:** öffnet unter der Leiste eine Karte mit allen Seiten, jede mit Symbol. Klick daneben oder Esc schließt.
+- **Darstellung:** Heller Modus, Dunkler Modus, Wie mein Gerät, Sprache.
+- **Angemeldet** zeigt das Profil-Symbol dein Bild. Es öffnet eine Karte mit Name und Rang, „Mein Steckbrief“ (ab Junior Supervisor), Einstellungen, Statistiken und Abmelden.
+- **Fußbereich:** dunkel, mit Spalten (Fahren, Community, Über uns, Kontakt) – dort steht auch der Link zu „Symbole zum Herunterladen“.
+- **Hilfe-Knopf** unten rechts öffnet den TSG-Assistenten.
+- **Mit Roblox anmelden:** Ist in `assets/js/config.js` die Client-ID eingetragen, führt das Profil-Symbol zum Roblox-Login (siehe „Roblox-Login“). Nach dem Login kommt man auf die Seite zurück, auf der man war.
 
 ## Roblox-Login: nur die Client-ID eintragen
 
@@ -204,25 +195,31 @@ Das Netz liegt im Osten: Magdeburg, Halle, Leipzig und Berlin, dazu der EC 95 Be
 
 „Weiter“ prüft nur den aktuellen Schritt; Fehler stehen direkt am Feld. Es gibt keine Punkte mehr (`score`/`total` sind 0) – das Team liest die Antworten.
 
-**Bewerbungen:** Mit Backend werden sie gespeichert, vom Public Relations Department in der App geprüft und an Discord gemeldet (Webhooks nur im Backend, nie in der Seite); ohne Backend werden sie nur im Browser gespeichert (Demo).
+**Bewerbungen:** Mit Backend werden sie gespeichert, vom Public Relations Department (und höher) in der App geprüft und an Discord gemeldet (Webhooks nur im Backend, nie in der Seite); ohne Backend werden sie nur im Browser gespeichert (Demo).
 
-**Ränge & Trainings:** `ranks` enthält alle Rollen der Roblox-Gruppe in der Reihenfolge des Ausbildungswegs: Guest → Learning Driver → Qualified Driver → Platform Staff → Conductor → Signaller, danach die Teamränge (Junior Supervisor, Supervisor, Manager, Public Relations Department, Project Engineer, Operation Manager, Community Director, Chief Engineer). Guest [G] ist, wer nicht in der Roblox-Gruppe ist. Supervisor ist ein Teamrang ohne eigenes Training (Bewerbung über die Karriere) und leitet die Trainings. Jeder Rang hat ein Kürzel (`prefix`, z. B. LD, QD, PS, CD, SG, SV, PRD) und die Zahl der Spieler (`members`), die auf der Startseite bei den Rollen steht – mit Backend oder Proxy kommt sie live aus der Gruppe. Die Trainingsseite zeigt nur die Trainings für den nächsten Rang an. `me` ist der Spieler im Demo-Modus; mit Roblox-Login kommt der Rang aus der Roblox-Gruppe. `trainings` ist ein Wochenplan, den die App für zwei Wochen ausrollt. Aktuell sind das Beispieldaten. Später können sie über eine API mit echten Spieldaten befüllt werden.
+**Ränge & Trainings:** `ranks` enthält alle Rollen der Roblox-Gruppe in der Reihenfolge des Ausbildungswegs: Guest → Learning Driver → Qualified Driver → Platform Staff → Conductor → Signaller, danach die Teamränge (Junior Supervisor, Supervisor, Manager, Public Relations Department, Project Engineer, Operation Manager, Community Director, Chief Engineer). Guest [G] ist, wer nicht in der Roblox-Gruppe ist. Supervisor ist ein Teamrang ohne eigenes Training (Bewerbung über die Karriere) und leitet die Trainings – ab Supervisor darf man Trainings erstellen. Jeder Rang hat ein Kürzel (`prefix`, z. B. LD, QD, PS, CD, SG, SV, PRD) und die Zahl der Spieler (`members`), die auf der Startseite bei den Rollen steht – mit Backend oder Proxy kommt sie live aus der Gruppe. Die Trainingsseite zeigt nur die Trainings für den nächsten Rang an. `me` ist der Spieler im Demo-Modus; mit Roblox-Login kommt der Rang aus der Roblox-Gruppe. `trainings` ist ein Wochenplan, den die App für zwei Wochen ausrollt. Aktuell sind das Beispieldaten. Später können sie über eine API mit echten Spieldaten befüllt werden.
 
-## Icons hinzufügen
+## Symbole hinzufügen
 
-1. Symbol auf [phosphoricons.com](https://phosphoricons.com) bzw. eine Marke auf [simpleicons.org](https://simpleicons.org) suchen und die Klasse verwenden:
-   - `ph-<name>` für Phosphor „regular“, z. B. `<i class="i ph-ticket ic" aria-hidden="true"></i>` im HTML oder `icon('ph-ticket')` im JavaScript
-   - `phf-<name>` für Phosphor „fill“, z. B. `icon('phf-play')`
-   - `si-<name>` für Marken, z. B. `icon('si-discord')`
-2. Symbol-Dateien neu bauen:
+1. `assets/js/symbole.js` öffnen.
+2. In `SYMBOL_PFADE` einen neuen Eintrag anlegen – Name und SVG-Inhalt (Zeichenfläche 24 × 24, nur Linien):
+
+```js
+meinSymbol: '<path d="M4 12h16"/><circle class="symbol-akzent" cx="12" cy="12" r="2"/>',
+```
+
+   Alles mit `class="symbol-akzent"` wird rot, der Rest bekommt die Schriftfarbe.
+3. Benutzen: im HTML `<span data-symbol="meinSymbol"></span>`, im JavaScript `symbol('meinSymbol')`.
+
+Das neue Symbol erscheint automatisch auch auf `symbole.html` zum Herunterladen.
+
+Marken-Logos (`si-<name>`, z. B. `icon('si-discord')`) kommen weiter aus `icons.css`; neue Marken baut `tools/build_icons.py`:
 
 ```bash
 npm install --prefix /tmp/icons @phosphor-icons/web simple-icons-font
 pip install fonttools brotli
 python3 tools/build_icons.py /tmp/icons/node_modules
 ```
-
-Das Skript findet alle `ph-…`, `phf-…` und `si-…` Klassen in den HTML-Seiten, `assets/js` und `backend` und erzeugt `assets/css/icons.css` sowie `phosphor-regular.woff2`, `phosphor-fill.woff2` und `simple-icons.woff2` in `assets/fonts`. Fehlt ein Name, bricht es mit einer Meldung ab.
 
 ## Lokal starten
 
@@ -237,7 +234,11 @@ Danach `http://localhost:8080` (bzw. `:8000`) öffnen.
 ## Struktur
 
 ```
-index.html            Alle Seiten (Hash-Routing: #/trainings, #/server, #/server/<id>, …)
+index.html            Startseite
+netz.html, server.html, spieler.html, trainings.html, neuigkeiten.html, chat.html,
+karriere.html, team.html, statistiken.html, faq.html, einstellungen.html
+                      Je eine Seite (gleicher Kopf und Fuß, <body data-page="…">)
+symbole.html          Symbole zum Herunterladen (SVG/PNG, Roblox, Discord)
 privacy.html          Datenschutzerklärung
 terms.html            Nutzungsbedingungen
 manifest.webmanifest  App-Beschreibung (Name, Icons, Schnellzugriffe)
@@ -247,10 +248,17 @@ assets/js/config.js   Roblox-Client-ID, Gruppe, Adresse des Backends und Angaben
 assets/js/nozoom.js   Sperrt das Hineinzoomen auf allen Seiten
 assets/js/data.js     Inhalte & Beispieldaten (Server, Linien, Trainings, News …)
 assets/js/legal.js    Setzt die Angaben aus config.js in privacy.html und terms.html ein
-assets/css/site.css   Webseiten-Design: Leiste mit Untermenü, Startseite, Netz, FAQ, Team, Artikel, Seitenwechsel
-assets/js/app.js      Routing, Sprache, Trainings, Server & Fahrplan, Zugansicht, Team & Steckbrief, Chat, Diagramme, Bewerbungen, Profil, Login, Einstellungen
+assets/css/site.css   Alte Seitenlayouts (Netz, FAQ, Team, Artikel …)
+assets/css/variablen.css  Alle Farben (hell und dunkel) an einer Stelle
+assets/css/design.css     Neues Design: Leiste, Bühne, Kacheln, Listen, Neuigkeiten, Fuß
+assets/css/assistent.css  Fenster des TSG-Assistenten
+assets/js/symbole.js      Alle Symbole (SVG mit rotem Akzent)
+assets/js/symbol-download.js  Erzeugt SVG/PNG/ZIP auf symbole.html
+assets/js/assistent.js    Fenster des TSG-Assistenten, lädt Python (Pyodide)
+assets/ki/assistent.py    Der TSG-Assistent in Python: Themen, Antworten, Feedback
+assets/js/app.js      Seiten, Sprache, Trainings, Server & Fahrplan, Zugansicht, Team & Steckbrief, Chat, Diagramme, Bewerbungen, Profil, Login, Einstellungen
 assets/js/i18n/       Übersetzungen der Oberfläche und Inhalte (en, fr, es, it, nl, pl, tr)
-assets/css/icons.css  Phosphor Icons und Simple Icons (erzeugt)
+assets/css/icons.css  Marken-Logos (Simple Icons) und alte Phosphor-Schrift (erzeugt)
 assets/img/           Logo bzw. App-Icon, Illustrationen und Flaggen (SVG)
 assets/video/         News-Clips (MP4) mit Vorschaubild
 assets/icons/         App-Icons, Favicon, Roblox-Spiel-Icon und Vorschaubild (PNG)
@@ -260,6 +268,7 @@ tools/render_videos.mjs Erzeugt die News-Clips aus den Illustrationen
 backend/              App-Server: Trainings, News, Bewerbungen, Chat, Team-Steckbriefe, Einstellungen, Web-Push
   app.js              Wege und Anmeldung (Web-Standards, läuft überall)
   content.js          Trainings, Neuigkeiten, Bilder, Stellen
+  bot.js              Rechte für Trainings/News, Meldungen an Discord, Daten für den Discord-Bot, Feedback vom Assistenten
   applications.js     Bewerbungen, Prüfen, Glückwünsche an Discord
   chat.js             Gespräche: Anfragen, Spieler an Spieler, Gruppen, Moderation, Melden, Löschen
   channels.js         Server (Communities): Kanäle, Kategorien, Standardkanal, alte Nachrichten je Kanal

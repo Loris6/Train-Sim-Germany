@@ -3,3 +3,6 @@ backend/.env
 backend/data/
 backend/.wrangler/
 node_modules/
+
+# Python-Zwischendateien
+__pycache__/
