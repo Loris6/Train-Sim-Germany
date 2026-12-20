@@ -13,8 +13,17 @@
   <link rel="stylesheet" href="assets/css/icons.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/site.css">
+  <!-- variablen.css = alle Farben, design.css = das Aussehen (wie die MVB-Seite) -->
+  <link rel="stylesheet" href="assets/css/variablen.css">
+  <link rel="stylesheet" href="assets/css/design.css">
   <script>
-    try { var t = localStorage.getItem('tsg-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+    // Hell oder dunkel – schon vor dem Zeichnen setzen, damit nichts aufblitzt.
+    try {
+      var thema = localStorage.getItem('tsg-theme');
+      if (thema) document.documentElement.setAttribute('data-theme', thema);
+      var dunkel = thema ? thema === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-farbschema', dunkel ? 'dunkel' : 'hell');
+    } catch (e) {}
   </script>
 </head>
 <body class="legal-page">
@@ -22,7 +31,7 @@
 
   <header class="nav lg-nav">
     <div class="nav__bar">
-      <a class="nav__brand" href="./#/" aria-label="Train Sim Germany – zur Webseite">
+      <a class="nav__brand" href="index.html" aria-label="Train Sim Germany – zur Webseite">
         <img class="nav__logo nav__logo--color" src="assets/img/logo.svg" alt="" width="52" height="26"><img class="nav__logo nav__logo--white" src="assets/img/logo-white.svg" alt="" width="52" height="26">
         <span class="nav__name">TSG</span>
       </a>
@@ -30,18 +39,19 @@
         <a href="terms.html">Nutzungsbedingungen</a>
         <a href="privacy.html" aria-current="page">Datenschutz</a>
       </nav>
-      <div class="nav__end"><a class="lg-back" href="./#/" aria-label="Zur Webseite" title="Zur Webseite"><i class="i ph-arrow-left ic" aria-hidden="true"></i></a></div>
+      <div class="nav__end"><a class="lg-back" href="index.html" aria-label="Zur Webseite" title="Zur Webseite"><span data-symbol="pfeilLinks"></span></a></div>
     </div>
   </header>
 
   <main id="main" tabindex="-1">
-    <header class="site-head lines-bg lg-hero">
+    <!-- Seitenkopf wie auf allen Seiten: Brotkrumen, Überschrift, Einleitung -->
+    <div class="seitenkopf">
       <div class="site-wrap">
-        <p class="cr-eyebrow">Datenschutzerklärung · Stand: <span data-legal="updated">1. November 2026</span></p>
-        <h1 class="mega mega--stack">Deine Daten.<br><span>Klar erklärt.</span></h1>
-        <p class="site-head__lead">Hier steht, welche Daten Train Sim Germany verarbeitet, wofür und welche Rechte du hast. Kurz gesagt: Wir nutzen keine Werbung und kein Tracking. Die meisten Einstellungen bleiben nur auf deinem Gerät.</p>
+        <nav class="brotkrumen" aria-label="Du bist hier"><a href="index.html">Startseite</a><span aria-hidden="true">›</span><span>Datenschutzerklärung</span></nav>
+        <h1>Datenschutzerklärung</h1>
+        <p class="einleitung">Hier steht, welche Daten Train Sim Germany verarbeitet, wofür und welche Rechte du hast. Kurz gesagt: Wir nutzen keine Werbung und kein Tracking. Die meisten Einstellungen bleiben nur auf deinem Gerät. <small>(Stand: <span data-legal="updated">1. November 2026</span>)</small></p>
       </div>
-    </header>
+    </div>
 
     <div class="site-wrap lg-body">
         <nav class="lg-toc" aria-label="Inhalt">
@@ -222,7 +232,7 @@
 
         <aside class="lg-more">
           <a href="terms.html"><small>Weiterlesen</small><b>Nutzungsbedingungen</b><i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
-          <a href="./#/"><small>Zurück</small><b>Zur Webseite</b><i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
+          <a href="index.html"><small>Zurück</small><b>Zur Webseite</b><i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
         </aside>
     </div>
   </main>
@@ -233,6 +243,8 @@
 
   <script src="assets/js/nozoom.js"></script>
   <script src="assets/js/config.js"></script>
+  <script src="assets/js/symbole.js"></script>
+  <script>symboleEinsetzen(document);</script>
   <script src="assets/js/legal.js"></script>
 </body>
 </html>

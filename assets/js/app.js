@@ -9,8 +9,13 @@
   // ---------- Hilfsfunktionen ----------
   const pad = (n) => String(n).padStart(2, '0');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // Flaticon UIcons, z. B. icon('ph-house')
-  const icon = (name, cls = '') => `<i class="i ${name} ic ${cls}" aria-hidden="true"></i>`;
+  // Symbole im MVB-Stil (aus assets/js/symbole.js). Alte Namen wie icon('ph-house') werden dort
+  // automatisch in die neuen Symbole übersetzt (z. B. 'ph-house' → 'haus').
+  const icon = (name, cls = '') => {
+    const neu = window.symbolFuerAltenNamen ? window.symbolFuerAltenNamen(name) : null;
+    if (neu) return window.symbol(neu, `ic ${cls}`.trim());
+    return `<i class="i ${name} ic ${cls}" aria-hidden="true"></i>`;
+  };
   const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
 
   const store = {
@@ -22,12 +27,63 @@
     },
   };
 
+  // ---------- Einzelne Seiten ----------
+  // Jede Seite ist eine eigene HTML-Datei (wie bei der MVB). Diese Liste sagt, welche Seite in welcher Datei steckt.
+  // Links innerhalb einer Seite stehen hinter dem #, z. B. server.html#/abc = Server „abc“.
+  const SEITEN_DATEI = {
+    home: 'index.html', trainings: 'trainings.html', news: 'neuigkeiten.html', server: 'server.html', spieler: 'spieler.html',
+    chat: 'chat.html', karriere: 'karriere.html', statistiken: 'statistiken.html', einstellungen: 'einstellungen.html',
+    netz: 'netz.html', faq: 'faq.html', entwickler: 'team.html',
+  };
+  // Die Seite, die gerade offen ist. Steht im HTML: <body data-page="server">
+  const HIER = document.body.dataset.page || 'home';
+  // Adresse der Webseite ohne Dateinamen, z. B. https://name.github.io/Train-Sim-Germany/
+  const seitenBasis = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+  // Alter Link → neuer Link. Beispiele:
+  //   '#/server/abc'      → 'server.html#/abc'
+  //   '#/trainings?t=5'   → 'trainings.html#/?t=5'
+  //   '#/einladung/CODE'  → 'chat.html#/neu/beitreten?code=CODE'
+  function seitenLink(link) {
+    const text = String(link || '');
+    if (!text.startsWith('#')) return text;
+    const [weg, frage] = text.replace(/^#\/?/, '').split('?');
+    const teile = weg.split('/');
+    const seite = teile.shift() || 'home';
+    if (seite === 'einladung' && teile[0]) return `chat.html#/neu/beitreten?code=${encodeURIComponent(teile[0])}`;
+    const datei = SEITEN_DATEI[seite] || 'index.html';
+    const unter = teile.join('/');
+    if (!unter && !frage) return datei;
+    return `${datei}#/${unter}${frage ? `?${frage}` : ''}`;
+  }
+  // Zu einer Seite gehen. Ist es dieselbe Datei, ändert sich nur der Teil hinter # (die Seite lädt nicht neu).
+  function gehe(link) {
+    const ziel = seitenLink(link);
+    const [datei, hinten] = ziel.split('#');
+    if (datei !== SEITEN_DATEI[HIER]) { location.href = ziel; return; }
+    const neu = hinten ? `#${hinten}` : '#/';
+    if (location.hash === neu || (neu === '#/' && !location.hash)) route(); else gehe(neu);
+  }
+  // Adresse oben im Browser ändern, ohne die Seite zu wechseln
+  const adresseErsetzen = (link) => history.replaceState(null, '', seitenLink(link));
+  // Alle alten Links „#/…“ im HTML automatisch in neue Links umschreiben (auch in Inhalten, die später dazukommen)
+  function linksAnpassen(bereich) {
+    if (!bereich || bereich.nodeType !== 1) return;
+    const liste = bereich.matches('a[href^="#/"]') ? [bereich] : [];
+    liste.concat(Array.from(bereich.querySelectorAll('a[href^="#/"]'))).forEach((a) => a.setAttribute('href', seitenLink(a.getAttribute('href'))));
+  }
+  linksAnpassen(document.body);
+  new MutationObserver((aenderungen) => aenderungen.forEach((m) => m.addedNodes.forEach(linksAnpassen)))
+    .observe(document.body, { childList: true, subtree: true });
+  // Symbole im HTML einsetzen: <span data-symbol="pfeil"></span> wird zum Bild aus symbole.js
+  if (window.symboleEinsetzen) window.symboleEinsetzen(document);
+
   // ---------- Bewegung & Haptik ----------
   // Animationen (aus, wenn das Gerät „Bewegung reduzieren“ meldet oder sie in den Einstellungen aus sind) und
   // spürbares Feedback beim Tippen: Vibration (Android) bzw. der System-Schalter von iOS (Safari ab 17.4).
   const fx = { haptics: store.get('tsg-haptics', true) !== false, motion: store.get('tsg-motion', true) !== false, season: store.get('tsg-season', true) !== false };
-  document.documentElement.dataset.motion = fx.motion ? 'on' : 'off';
-  const reducedMotion = () => !fx.motion || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Wie bei der MVB: keine Animationen. „off“ schaltet in style.css alle Bewegungen ab.
+  document.documentElement.dataset.motion = 'off';
+  const reducedMotion = () => true;
   const canVibrate = typeof navigator.vibrate === 'function';
   const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const hapticsAvailable = () => canVibrate || isApple;
@@ -57,7 +113,6 @@
   function setMotion(on, { quiet = false } = {}) {
     fx.motion = !!on;
     store.set('tsg-motion', fx.motion);
-    document.documentElement.dataset.motion = on ? 'on' : 'off';
     if (!quiet) settingsChanged();
     renderFxSettings();
   }
@@ -70,9 +125,8 @@
         <input type="checkbox" role="switch" ${attr}${on ? ' checked' : ''}${off ? ' disabled' : ''}>
         <span class="toggle__ui" aria-hidden="true"></span>
       </label>`;
-    box.innerHTML = row('data-fx-motion', t('Animationen'), t('Seitenwechsel, Karten, Zahlen und Sheets bewegen sich weich.'), fx.motion, false,
-      sysReduced ? t('Dein Gerät ist auf „Bewegung reduzieren“ gestellt – Animationen bleiben deshalb aus.') : '')
-      + row('data-fx-haptics', t('Haptisches Feedback'), t('Ein leichtes Vibrieren beim Tippen, Kaufen und Verfolgen.'), fx.haptics && hapticsAvailable(), !hapticsAvailable(),
+    void sysReduced;
+    box.innerHTML = row('data-fx-haptics', t('Haptisches Feedback'), t('Ein leichtes Vibrieren beim Tippen, Kaufen und Verfolgen.'), fx.haptics && hapticsAvailable(), !hapticsAvailable(),
         hapticsAvailable() ? '' : t('Dieses Gerät kann nicht vibrieren.'));
   }
 
@@ -130,20 +184,6 @@
     document.body.appendChild(layer);
     setTimeout(() => layer.remove(), 1300);
   }
-  // Welle beim Tippen auf Knöpfe, Chips und Karten
-  document.addEventListener('pointerdown', (e) => {
-    if (reducedMotion() || e.button > 0) return;
-    const el = e.target.closest('.btn, .chip, .head-tabs button, .head-tabs a, .segmented button, .menu__nav a, .svc__people, .pcard, .sp-row, .sx-card__open, .station, .sd-btn');
-    if (!el || el.disabled) return;
-    const host = el.classList.contains('sx-card__open') ? el.parentElement : el;
-    const r = host.getBoundingClientRect();
-    const size = Math.max(r.width, r.height) * 2.2;
-    const dot = document.createElement('span');
-    dot.className = 'ripple';
-    dot.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
-    host.appendChild(dot);
-    setTimeout(() => dot.remove(), 650);
-  }, { passive: true });
   // Leichtes Tippen bei jedem Knopf, Reiter, Chip und Schalter
   document.addEventListener('click', (e) => {
     const el = e.target.closest('button, a[href], [role="tab"], .chip, input[type="checkbox"], input[type="radio"], summary');
@@ -2183,8 +2223,8 @@
     return `<header class="site-head cr-hero">
         <div class="site-wrap cr-hero__grid">
           <div>
-            <p class="cr-eyebrow">${t('Karriere')}</p>
-            <h1 class="cr-hero__title">${t('Mach mit bei Train Sim Germany.')}</h1>
+            <nav class="brotkrumen" aria-label="${esc(t('Du bist hier'))}"><a href="index.html">${t('Startseite')}</a><span aria-hidden="true">›</span><span>${t('Karriere')}</span></nav>
+            <h1 class="cr-hero__title">${t('Mach mit bei Train Sim Germany')}</h1>
           </div>
           <div class="cr-hero__side">
             <p>${t('Train Sim Germany wird von einem Team aus der Community gebaut und betrieben. Such dir eine Stelle aus – die Bewerbung dauert nur ein paar Minuten.')}</p>
@@ -2593,11 +2633,21 @@
     } catch (e) { /* Speicher nicht verfügbar */ }
     if (mode === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', mode);
+    farbschemaSetzen();
     if (state.page === 'einstellungen') renderSettings();
     if (quiet) return;
     settingsChanged();
     toast(mode === 'system' ? t('Darstellung folgt jetzt deinem Gerät') : t('Darstellung: {mode}', { mode: mode === 'dark' ? t('Dunkel') : t('Hell') }));
   }
+  // Farben umschalten: variablen.css liest <html data-farbschema="hell"> bzw. "dunkel"
+  function farbschemaSetzen() {
+    const modus = themeMode();
+    const dunkel = modus === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : modus === 'dark';
+    document.documentElement.setAttribute('data-farbschema', dunkel ? 'dunkel' : 'hell');
+    renderDarstellung();
+  }
+  // Ändert sich die Einstellung des Geräts, wechseln die Farben mit (nur bei „wie Gerät“)
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => farbschemaSetzen());
   // Sprache wählen: 'auto' (Gerätesprache) oder ein Sprachcode
   async function setLanguage(setting, { start = false } = {}) {
     const code = setting === 'auto' ? deviceLang() : setting;
@@ -2810,7 +2860,7 @@
   const clientId = () => String(RBX.clientId || '').trim();
   const loginReady = () => !!clientId();
   // Ohne Angabe: Adresse der Seite ohne index.html, z. B. https://name.github.io/Train-Sim-Germany/
-  const redirectUri = () => RBX.redirectUri || location.origin + location.pathname.replace(/index\.html$/, '');
+  const redirectUri = () => RBX.redirectUri || seitenBasis();
   const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const fromB64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
   const randomKey = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -2818,7 +2868,8 @@
     if (!window.crypto || !crypto.subtle) { toast(t('Die Anmeldung geht nur über eine sichere Verbindung (https).')); return; }
     const verifier = randomKey(48);
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    const login = { verifier, state: randomKey(), nonce: randomKey(), back: location.hash || '#/' };
+    // back = Seite, auf die es nach der Anmeldung zurückgeht (Datei und Teil hinter #)
+    const login = { verifier, state: randomKey(), nonce: randomKey(), back: (location.pathname.split('/').pop() || 'index.html') + location.hash };
     try { sessionStorage.setItem('tsg-oauth', JSON.stringify(login)); } catch (e) { toast(t('Anmeldung fehlgeschlagen. Bitte versuch es noch einmal.')); return; }
     const q = new URLSearchParams({
       client_id: clientId(), redirect_uri: redirectUri(), scope: 'openid profile',
@@ -2834,13 +2885,15 @@
     } catch (e) { return null; }
   }
   // Rückkehr von Roblox (?code=…&state=…): liefert den Hinweis für den Toast oder null
+  let loginZurueck = '';
   async function oauthCallback() {
     const q = new URLSearchParams(location.search);
     if (!q.has('code') && !q.has('error')) return null;
     let login = null;
     try { login = JSON.parse(sessionStorage.getItem('tsg-oauth')); sessionStorage.removeItem('tsg-oauth'); } catch (e) { /* kein Speicher */ }
-    // Code und state aus der Adresse entfernen, zurück zur Seite vor der Anmeldung
-    history.replaceState(null, '', location.pathname + ((login && login.back) || '#/'));
+    // Code und state aus der Adresse entfernen. Die Seite vor der Anmeldung merken (dorthin geht es danach zurück).
+    history.replaceState(null, '', location.pathname);
+    loginZurueck = (login && login.back) || '';
     const failed = t('Anmeldung fehlgeschlagen. Bitte versuch es noch einmal.');
     if (q.has('error')) return q.get('error') === 'access_denied' ? t('Anmeldung abgebrochen') : failed;
     if (!login || q.get('state') !== login.state || !loginReady()) return failed;
@@ -3377,8 +3430,8 @@
       toast(status === 'passed' ? t('✅ Bestanden – Ergebnis gesendet') : t('❌ Nicht bestanden – Ergebnis gesendet'));
       // Weiter zur nächsten neuen Bewerbung
       const next = review.list && review.list.find((x) => x.status === 'new');
-      if (next) location.hash = `#/karriere/pruefen/${next.id}`;
-      else location.hash = '#/karriere/pruefen';
+      if (next) gehe(`#/karriere/pruefen/${next.id}`);
+      else gehe('#/karriere/pruefen');
     } catch (e) { toast(errorText(e)); }
   }
   async function announceSelected() {
@@ -3632,7 +3685,7 @@
     const open = l ? l.queue.filter((x) => x.status === 'open').length : 0;
     const unread = l ? l.chats.filter(isUnread).length : 0;
     return `<div class="appbar">
-        <div class="appbar__title"><span class="appbar__label">${t('Spieler, Gruppen und Team')}</span><h1 class="appbar__value">${t('Chat')}</h1></div>
+        <div class="appbar__title"><nav class="brotkrumen" aria-label="${esc(t('Du bist hier'))}"><a href="index.html">${t('Startseite')}</a><span aria-hidden="true">›</span><span>${t('Chat')}</span></nav><h1 class="appbar__value">${t('Chat')}</h1></div>
         <div class="appbar__actions"><a class="btn btn--primary btn--sm" href="#/chat/neu">${icon('ph-plus')}${t('Neu')}</a></div>
       </div>
       <div class="head-tabs head-tabs--chat" role="tablist" aria-label="${esc(t('Chat'))}">
@@ -4420,7 +4473,7 @@
     chat.ch[id] = ch;
     store.set('tsg-ch', chat.ch);
     chat.side = false;
-    history.replaceState(null, '', `#/chat/${id}?k=${encodeURIComponent(ch)}`);
+    adresseErsetzen(`#/chat/${id}?k=${encodeURIComponent(ch)}`);
     if (c.channel === ch && !c.switching) { const box = $('[data-cm]'); if (box) box.classList.remove('is-open'); return; }
     haptic('light');
     Object.assign(c, { channel: ch, messages: [], switching: true });
@@ -4982,7 +5035,7 @@
       chat.conv[c.id] = c;
       chat.at = 0;
       if (body.kind === 'group') { chat.members = []; if (body.category === 'server') { chat.cat = 'server'; loadPservers(true); } }
-      location.hash = `#/chat/${c.id}`;
+      gehe(`#/chat/${c.id}`);
       toast(body.kind === 'ticket' ? t('Anfrage gesendet') : body.category === 'server' ? t('Server-Chat erstellt') : body.kind === 'group' ? t('Gruppe erstellt') : t('Nachricht gesendet'));
     } catch (e) {
       btn.disabled = false;
@@ -5224,8 +5277,8 @@
     // Kopf nur einmal bauen (sonst verschwindet beim Aktualisieren, was man gerade ins Suchfeld tippt)
     if (head.dataset.lang !== lang) {
       head.dataset.lang = lang;
-      head.innerHTML = `<p class="cr-eyebrow">${t('Zugfahrten verfolgen')}</p>
-        <h1 class="mega mega--stack">${t('Spieler.')}<br><span>${t('Wer fährt gerade?')}</span></h1>
+      head.innerHTML = `<nav class="brotkrumen" aria-label="${esc(t('Du bist hier'))}"><a href="index.html">${t('Startseite')}</a><span aria-hidden="true">›</span><span>${t('Spieler')}</span></nav>
+        <h1>${t('Spieler – wer fährt gerade?')}</h1>
         <p class="site-head__lead">${t('Such nach einem Roblox-Namen und verfolge ihn. Dann siehst du hier seine Zugfahrt: Linie, Zug, Ziel und den nächsten Halt.')}</p>
         <form class="sv-hero__bar pl-search" data-player-search novalidate>
           <label class="sv-search">${icon('ph-magnifying-glass')}<span class="sr-only">${t('Roblox-Name oder ID')}</span><input name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t('Roblox-Name oder ID'))}"></label>
@@ -5395,6 +5448,12 @@
   };
   function applySeason() {
     const root = document.documentElement;
+    // Wie bei der MVB: keine Saison-Themes (Schnee, Fledermäuse …) und keine fallenden Bilder
+    delete root.dataset.skin;
+    delete root.dataset.season;
+    const alt = $('[data-season-fx]');
+    if (alt) alt.remove();
+    if (root) return;
     const skin = typeof activeSkin === 'function' ? activeSkin() : null;
     if (skin) root.dataset.skin = skin; else delete root.dataset.skin;
     // Fallende Fledermäuse, Schnee …: zum Theme, sonst zur Saison
@@ -5452,7 +5511,6 @@
     ] },
     { group: 'App', items: [
       { id: 'darstellung', ic: 'ph-palette', label: 'Darstellung' },
-      { id: 'themes', ic: 'ph-sparkle', label: 'Themes' },
       { id: 'app-symbol', ic: 'ph-squares-four', label: 'App-Symbol' },
       { id: 'bewegung', ic: 'ph-play', label: 'Bewegung & Haptik' },
       { id: 'sprache', ic: 'ph-globe', label: 'Sprache' },
@@ -5710,7 +5768,40 @@
   // ---------- Auswahl-Sheets ----------
   const modal = $('[data-modal]');
   let modalView = null;
+  // ---------- Suche (Lupe oben, wie bei der MVB) ----------
+  // Durchsucht Seiten, Strecken, Neuigkeiten und Stellen. Gibt die Treffer als Liste (HTML) zurück.
+  const SUCH_SEITEN = [
+    ['index.html', 'Startseite', 'haus'], ['netz.html', 'Unser Netz', 'karte'], ['server.html', 'Server', 'server'],
+    ['trainings.html', 'Trainings', 'kalender'], ['spieler.html', 'Spieler', 'zug'], ['neuigkeiten.html', 'Neuigkeiten', 'zeitung'],
+    ['chat.html', 'Chat', 'sprechblase'], ['karriere.html', 'Karriere', 'koffer'], ['team.html', 'Das Team', 'gruppe'],
+    ['statistiken.html', 'Statistiken', 'diagramm'], ['faq.html', 'Häufige Fragen', 'frage'], ['einstellungen.html', 'Einstellungen', 'zahnrad'],
+  ];
+  function sucheTreffer(eingabe) {
+    const q = norm(String(eingabe || '').trim());
+    const passt = (...texte) => !q || texte.some((x) => norm(String(x || '')).includes(q));
+    const zeile = (href, titel, klein, sym) => `<li><a href="${href}">${window.symbol(sym)}<span>${esc(titel)}${klein ? `<small>${esc(klein)}</small>` : ''}</span>${window.symbol('pfeil')}</a></li>`;
+    const gruppen = [];
+    const seiten = SUCH_SEITEN.filter(([, name]) => passt(name, t(name)));
+    if (seiten.length) gruppen.push([t('Seiten'), seiten.map(([href, name, sym]) => zeile(href, t(name), '', sym))]);
+    if (q) {
+      const strecken = D.routes.filter((r) => passt(r.no, r.line, r.from, r.to)).slice(0, 6);
+      if (strecken.length) gruppen.push([t('Strecken'), strecken.map((r) => zeile(`netz.html#/${encodeURIComponent(r.no)}`, `${r.line} · ${r.from} – ${r.to}`, r.no, 'karte'))]);
+      const news = newsItems().filter((n) => passt(n.title, t(n.title), n.text)).slice(0, 5);
+      if (news.length) gruppen.push([t('Neuigkeiten'), news.map((n) => zeile(seitenLink(newsHref(n)), t(n.title), newsDate(n), 'zeitung'))]);
+      const stellen = D.jobs.filter((j) => passt(j.title, t(j.title), j.team)).slice(0, 5);
+      if (stellen.length) gruppen.push([t('Stellen'), stellen.map((j) => zeile(`karriere.html#/${encodeURIComponent(j.id)}`, t(j.title), t(j.team || ''), 'koffer'))]);
+    }
+    if (!gruppen.length) return `<p class="empty">${t('Nichts gefunden. Frag doch den TSG-Assistenten.')}</p>`;
+    return gruppen.map(([titel, liste]) => `<h3 class="suche-gruppe">${esc(titel)}</h3><ul class="pfeil-liste">${liste.join('')}</ul>`).join('');
+  }
+
   const VIEWS = {
+    suche: {
+      title: () => t('Suche'),
+      render: () => `<label class="feld suche-feld"><span class="feld-beschriftung">${t('Wonach suchst du?')}</span>
+          <input class="feld-eingabe" type="search" data-suche-eingabe placeholder="${esc(t('Seite, Strecke, Neuigkeit …'))}" autocomplete="off"></label>
+        <div class="suche-treffer" data-suche-treffer>${sucheTreffer('')}</div>`,
+    },
     profile: {
       title: () => t('Profil'),
       render: () => {
@@ -6236,7 +6327,7 @@
       title: t('{type}-Training startet in {n} Minuten', { type: tn.type, n: SERVER_OPENS }),
       body: `${t(tn.title)} · ${t('{time} Uhr', { time: tn.time })}\n${t('Der Server „{server}“ ist jetzt offen. Leitung: {host}', { server: t(tn.server), host: tn.host })}`,
       tag: `training-${tn.id}`,
-      url: new URL(`#/trainings?t=${encodeURIComponent(tn.id)}`, location.href).href,
+      url: new URL(seitenLink(`#/trainings?t=${encodeURIComponent(tn.id)}`), location.href).href,
       join: joinUrl(trainingServer(tn)),
       joinLabel: t('Beitreten'),
     };
@@ -6490,7 +6581,7 @@
     return `${backTo('#/chat/neu', t('Neu'))}
       ${chatGate() || `<form class="cform" data-invite-join novalidate>
         <div class="f"><label class="f__label" for="inv-code">${t('Einladungslink oder Code')}</label>
-          <input id="inv-code" name="code" value="${esc(invite.code || '')}" placeholder="${esc(`${location.origin}${location.pathname}#/einladung/aB3dE5fG`)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <input id="inv-code" name="code" value="${esc(invite.code || '')}" placeholder="${esc(`${seitenBasis()}#/einladung/aB3dE5fG`)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         ${pv ? `<div class="inv-preview">${groupBadge(pv, 'inv-preview__img')}<span><b>${esc(pv.name)}</b><small>${membersText(pv.members)}${pv.desc ? ` · ${esc(pv.desc)}` : ''}</small></span></div>` : ''}
         <button class="btn btn--primary btn--lg btn--block" type="submit"${invite.busy ? ' disabled' : ''}>${pv ? (pv.joined ? t('Öffnen') : t('Beitreten')) : t('Weiter')}</button>
         <a class="back-link" href="#/chat/gruppen">${icon('ph-globe')}${t('Oder öffentliche Server und Gruppen entdecken')}</a>
@@ -6503,14 +6594,14 @@
     invite.busy = true;
     try {
       if (pv && invite.code === code) {
-        if (pv.joined) { location.hash = `#/chat/${pv.id}`; return; }
+        if (pv.joined) { gehe(`#/chat/${pv.id}`); return; }
         const r = await api(`/api/chat-invites/${encodeURIComponent(code)}/join`, { method: 'POST' });
         chat.conv[r.id] = r;
         chat.at = 0;
         haptic('success');
         toast(t('Willkommen in {name}!', { name: r.name }));
         Object.assign(invite, { code: '', preview: null });
-        location.hash = `#/chat/${r.id}`;
+        gehe(`#/chat/${r.id}`);
         return;
       }
       invite.code = code;
@@ -6522,7 +6613,7 @@
   async function shareInvite(id) {
     try {
       const r = await api(`/api/chats/${encodeURIComponent(id)}/invite`, { method: 'POST' });
-      const url = `${location.origin}${location.pathname}#/einladung/${r.code}`;
+      const url = `${seitenBasis()}#/einladung/${r.code}`;
       try { await navigator.clipboard.writeText(url); toast(t('Einladungslink kopiert')); } catch (e) { prompt(t('Einladungslink'), url); }
       haptic('success');
     } catch (e) { toast(chatError(e)); }
@@ -6533,10 +6624,11 @@
   // öffnet darunter eine Karte mit allen Seiten (Symbol und Name), Trennlinie und Sprache; angemeldet zeigt das
   // Profil-Symbol das eigene Bild und öffnet das Konto in derselben Karte.
   const navRoot = $('[data-nav-root]');
+  // Symbole der Knöpfe in der Leiste (aus symbole.js)
   const NAV_SVG = {
-    menu: '<svg class="nav__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6h14.5M2.5 12h11.5M2.5 18h19"/></svg>',
-    close: '<svg class="nav__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>',
-    user: '<svg class="nav__svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.6"/><path d="M5.2 21.2v-3.4c0-3.4 3-6 6.8-6s6.8 2.6 6.8 6v3.4z"/></svg>',
+    menu: window.symbol('menue'),
+    close: window.symbol('schliessen'),
+    user: window.symbol('person'),
   };
   let navMode = null;
   function navOpen(which) {
@@ -6544,6 +6636,7 @@
     const panel = $('[data-nav-panel]', navRoot);
     if (!panel) return;
     const show = which && which !== navMode ? which : null;
+    if (show) darstellungOeffnen(false);
     navMode = show;
     if (show) {
       panel.innerHTML = show === 'account' ? navAccountHtml() : navMenuHtml();
@@ -6578,7 +6671,7 @@
     const cur = (id) => state.page === (id || 'home');
     const other = lang === 'de' ? ['en', 'English'] : ['de', 'Deutsch'];
     return `<nav class="nav__menu-list" aria-label="${esc(t('Hauptnavigation'))}">
-        ${list.map(([id, label, ic]) => `<a class="nav__item" href="#/${id}" data-nav="${id || 'home'}"${cur(id) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(label))}</span></a>`).join('')}
+        ${list.map(([id, label, ic]) => `<a class="nav__item" href="${seitenLink(`#/${id}`)}" data-nav="${id || 'home'}"${cur(id) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(label))}</span></a>`).join('')}
       </nav>
       <hr class="nav__sep">
       <button class="nav__item" type="button" data-lang-set="${other[0]}" lang="${other[0]}">${icon('ph-globe')}<span>${other[1]}</span></button>`;
@@ -6636,6 +6729,25 @@
       }
       navRoot.dataset.tone = dark ? 'dark' : 'light';
     });
+  }
+
+  // Darstellungs-Karte (Knopf mit dem Barrierefreiheit-Symbol): Dunkler/Heller Modus, „Wie mein Gerät“, Sprache
+  function renderDarstellung() {
+    const karte = $('[data-darstellung-karte]');
+    if (!karte) return;
+    const dunkel = document.documentElement.getAttribute('data-farbschema') === 'dunkel';
+    const andereSprache = lang === 'de' ? ['en', 'English'] : ['de', 'Deutsch'];
+    karte.innerHTML = `<button type="button" data-theme-set="${dunkel ? 'light' : 'dark'}">${window.symbol(dunkel ? 'sonne' : 'mond')}<span>${dunkel ? t('Heller Modus') : t('Dunkler Modus')}</span></button>
+      <button type="button" data-theme-set="system"${themeMode() === 'system' ? ' aria-pressed="true"' : ''}>${window.symbol('handy')}<span>${t('Wie mein Gerät')}</span></button>
+      <button type="button" data-lang-set="${andereSprache[0]}" lang="${andereSprache[0]}">${window.symbol('uebersetzen')}<span>${andereSprache[1]}</span></button>`;
+  }
+  function darstellungOeffnen(offen) {
+    const karte = $('[data-darstellung-karte]');
+    const knopf = $('[data-nav-darstellung]');
+    if (!karte || !knopf) return;
+    if (offen) { navClose(); renderDarstellung(); }
+    karte.hidden = !offen;
+    knopf.setAttribute('aria-expanded', String(offen));
   }
 
   // Sätze zum Durchblättern auf der Startseite
@@ -6734,35 +6846,45 @@
     return `<a class="nr-row" href="${newsHref(n)}"><span class="nr-meta">${chipOf(n)}<span>${newsDate(n)}</span><span>${readText(n)}</span></span>
       <b class="nr-row__title">${esc(t(n.title))}</b><span class="nr-row__text">${esc(excerpt(t(n.text)))}</span></a>`;
   }
+  // Startseite: die drei neuesten Neuigkeiten als Karten (Datum mit rotem Strich, Titel, Pfeil)
   function renderHomeNews() {
     const box = $('[data-home-news]');
     if (!box) return;
     const list = newsItems();
     if (!list.length) { box.innerHTML = `<p class="empty">${t('Hier gibt es noch keine Neuigkeiten.')}</p>`; return; }
-    box.innerHTML = `<div class="nr-side">${list.slice(1, 4).map((n) => newsTile(n)).join('')}</div>${newsTile(list[0], 'feature')}`;
+    box.innerHTML = list.slice(0, 3).map((n) => `<a class="neuigkeit" href="${seitenLink(newsHref(n))}">
+        <span class="neuigkeit-datum">${newsDate(n)}</span>
+        <span class="neuigkeit-titel">${esc(t(n.title))}</span>
+        <span>${esc(excerpt(t(n.text), 110))}</span>
+        <span class="kachel-pfeil">${window.symbol('pfeil')}</span>
+      </a>`).join('');
   }
-
-  // Zahlen wie auf einer Anzeigetafel: jede Ziffer rollt an ihren Platz
-  function rollDigits(n) {
-    return String(fmt(Math.max(0, Math.round(n || 0)))).split('').map((ch, i) => (/\d/.test(ch)
-      ? `<span class="roll" style="--d:${ch};--i:${i}"><span>${'0123456789'.split('').map((d) => `<i>${d}</i>`).join('')}</span></span>`
-      : `<span class="roll-sep">${ch}</span>`)).join('');
+  // Startseite: „Wichtige Hinweise“ = die nächsten Trainings und die neueste Neuigkeit
+  function renderHomeHints() {
+    const box = $('[data-home-hints]');
+    if (!box) return;
+    const zeilen = [];
+    trainingsList({ all: true }).slice(0, 2).forEach((tn) => {
+      zeilen.push(`<li><a href="trainings.html#/?t=${encodeURIComponent(tn.id)}"><span>${esc(t(tn.title || tn.type || 'Training'))}<small>${esc(relTime(tn.start))} · ${esc(tn.time || hhmm(tn.start))}</small></span>${window.symbol('pfeil')}</a></li>`);
+    });
+    const neu = newsItems()[0];
+    if (neu) zeilen.push(`<li><a href="${seitenLink(newsHref(neu))}"><span>${esc(t(neu.title))}<small>${newsDate(neu)}</small></span>${window.symbol('pfeil')}</a></li>`);
+    zeilen.push(`<li><a href="karriere.html"><span>${t('Offene Stellen im Team')}<small>${t('Bewerbung direkt hier auf der Seite')}</small></span>${window.symbol('pfeil')}</a></li>`);
+    box.innerHTML = zeilen.join('');
   }
+  // Startseite: Strecken im Netz (Linienzeichen, von – nach, Pfeil)
+  function renderHomeRoutes() {
+    const box = $('[data-home-routes]');
+    if (!box) return;
+    box.innerHTML = D.routes.slice(0, 6).map((r) => `<li><a href="netz.html#/${encodeURIComponent(r.no)}">${lineMark(r.cat, r.line)}<span>${esc(r.from)} – ${esc(r.to)}<small>${esc(r.no)}</small></span>${window.symbol('pfeil')}</a></li>`).join('');
+  }
+  // Startseite: Zahlen (ohne Animation)
   function renderHomeNumbers() {
     const box = $('[data-home-numbers]');
     if (!box) return;
     const s = D.stats;
-    const items = [[s.groupMembers, t('Gruppenmitglieder'), 'ph-users-three'], [s.visits, t('Besuche'), 'ph-door-open'], [Math.max(state.online || 0, (live.data && live.data.online) || 0), t('Gerade im Spiel'), 'ph-game-controller']];
-    const key = items.map((x) => Math.round(x[0] || 0)).join('|');
-    if (box.dataset.key === key) return;
-    box.dataset.key = key;
-    box.innerHTML = items.map(([n, label, ic]) => `<div class="numbers__item">${icon(ic, 'numbers__ic')}<b class="numbers__value" aria-label="${esc(fmt(Math.round(n || 0)))}">${rollDigits(n)}</b><span>${label}</span></div>`).join('');
-    // Erst rollen, wenn die Zahlen zu sehen sind
-    const go = () => box.classList.add('is-rolled');
-    box.classList.remove('is-rolled');
-    if (reducedMotion() || !('IntersectionObserver' in window)) { go(); return; }
-    const io = new IntersectionObserver((list) => { if (list.some((x) => x.isIntersecting)) { requestAnimationFrame(go); io.disconnect(); } }, { threshold: 0.3 });
-    io.observe(box);
+    const items = [[s.groupMembers, t('Gruppenmitglieder'), 'gruppe'], [s.visits, t('Besuche'), 'tuer'], [Math.max(state.online || 0, (live.data && live.data.online) || 0), t('Gerade im Spiel'), 'spielkonsole']];
+    box.innerHTML = items.map(([n, label, sym]) => `<li><span class="zahlen-symbol">${window.symbol(sym)}</span><span>${label}</span><b>${fmt(Math.round(n || 0))}</b></li>`).join('');
   }
 
   // Häufige Fragen
@@ -6785,15 +6907,8 @@
   }
 
   function renderHome() {
-    heroStars();
-    heroLine();
-    const marks = $('[data-open-marks]');
-    if (marks && !marks.childElementCount) {
-      marks.innerHTML = ['R004', 'R001', 'R005'].map((no) => D.routes.find((r) => r.no === no)).filter(Boolean)
-        .map((r) => `<a class="open-net__mark" href="#/netz/${esc(r.no)}">${lineMark(r.cat, r.line)}<span>${esc(r.from)} – ${esc(r.to)}</span></a>`).join('');
-    }
-    if (!$('[data-quote-stage] blockquote')) showQuote(quote.i);
-    quoteAuto();
+    renderHomeRoutes();
+    renderHomeHints();
     renderHomeNews();
     renderHomeNumbers();
     renderFaq('home');
@@ -7059,7 +7174,7 @@
       box.innerHTML = `<div class="site-wrap article__head"><a class="back-pill" href="#/news">${icon('ph-arrow-left')}${t('Alle Neuigkeiten')}</a><h1 class="article__title">${t('Diese Neuigkeit gibt es nicht mehr.')}</h1></div>`;
       return;
     }
-    const url = `${location.origin}${location.pathname}${newsHref(n)}`;
+    const url = new URL(seitenLink(newsHref(n)), location.href).href;
     const share = [
       ['x', 'X', `https://x.com/intent/post?text=${encodeURIComponent(t(n.title))}&url=${encodeURIComponent(url)}`, 'si-x'],
       ['whatsapp', 'WhatsApp', `https://wa.me/?text=${encodeURIComponent(`${t(n.title)} ${url}`)}`, 'si-whatsapp'],
@@ -7216,11 +7331,13 @@
   };
 
   function route() {
-    const raw = location.hash.replace(/^#\/?/, '');
+    // Teil hinter dem # (z. B. „abc“ bei server.html#/abc). Davor setzen wir den Namen dieser Seite.
+    const hinten = location.hash.replace(/^#\/?/, '');
+    // Alte Links auf die Startseite (index.html#/server/abc): zur richtigen Datei weiterleiten
+    if (HIER === 'home' && hinten.split(/[/?]/)[0]) { location.replace(seitenLink(`#/${hinten}`)); return; }
+    const raw = HIER === 'home' ? '' : `${HIER}${hinten ? `/${hinten}` : ''}`;
     const [path, query] = raw.split('?');
     const [first, sub, sub2] = path.split('/');
-    // Einladungslink: #/einladung/<code> → Chat „Beitreten“ mit Vorschau
-    if (first === 'einladung' && sub) { location.replace(`#/chat/neu/beitreten?code=${encodeURIComponent(sub)}`); return; }
     const page = PAGES.includes(first) ? first : 'home';
     const jobId = page === 'karriere' ? (sub || null) : null;
     const jobApply = !!jobId && sub2 === 'bewerben';
@@ -7240,7 +7357,7 @@
       const code = inviteCodeOf(new URLSearchParams(query || '').get('code') || '');
       if (code && code !== invite.code) {
         Object.assign(invite, { code, preview: null });
-        history.replaceState(null, '', '#/chat/neu/beitreten');
+        adresseErsetzen('#/chat/neu/beitreten');
         setTimeout(() => { const f = $('form[data-invite-join]'); if (f) joinSubmit(f); }, 60);
       }
     }
@@ -7295,22 +7412,9 @@
     const view = serverId ? 'server-detail' : newsId ? 'news-article' : memberId ? 'member' : routeNo ? 'net-route' : page;
 
     $$('.page').forEach((p) => { p.hidden = p.dataset.page !== view; });
-    // Inhalt der neuen Seite gleitet nacheinander herein
-    const pageEl = $(`.page[data-page="${view}"]`);
-    if (changed && pageEl && page !== 'chat' && !reducedMotion()) {
-      pageEl.classList.remove('is-entering');
-      void pageEl.offsetWidth;
-      pageEl.classList.add('is-entering');
-      clearTimeout(pageEl.enterTimer);
-      pageEl.enterTimer = setTimeout(() => pageEl.classList.remove('is-entering'), 1100);
-    }
     $$('[data-nav]').forEach((a) => {
       if (a.dataset.nav === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    navTone();
-    // Video oben nur abspielen, solange die Startseite offen ist
-    const hv = $('[data-hero-video]');
-    if (hv) { if (page === 'home' && !reducedMotion() && !hv.dataset.userPaused) hv.play().catch(() => {}); else hv.pause(); }
     document.title = TITLES[page];
     closeMenu();
     closeModal();
@@ -7323,58 +7427,23 @@
     // Aus einer Benachrichtigung: #/spieler?invite=<id> öffnet die Einladung
     const inviteId = new URLSearchParams(query || '').get('invite');
     if (page === 'spieler' && inviteId && sessionToken()) {
-      history.replaceState(null, '', '#/spieler');
+      adresseErsetzen('#/spieler');
       delete invites[inviteId];
       openModal('invite', inviteId);
     }
     // Aus einer Benachrichtigung: #/trainings?t=<id> öffnet das Training
     const openId = new URLSearchParams(query || '').get('t');
     if (page === 'trainings' && openId) {
-      history.replaceState(null, '', '#/trainings');
+      adresseErsetzen('#/trainings');
       if (findTraining(openId)) openModal('training', openId);
     }
   }
 
-  // Seitenwechsel mit Übergang (View Transitions): Richtung nach der Reihenfolge der Tab-Leiste
-  const NAV_ORDER = ['home', 'news', 'trainings', 'spieler', 'chat', 'server', 'karriere', 'statistiken', 'einstellungen'];
+  // Teil hinter dem # hat sich geändert (z. B. anderer Server): Inhalt neu zeichnen – ohne Ladebildschirm
   function navigate() {
-    const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const next = parts[0] || 'home';
-    const nextPage = PAGES.includes(next) ? next : 'home';
-    // Andere Seite oder eine Neuigkeit öffnen: Streifen und Ladebildschirm (Unterseiten im Chat usw. ohne)
-    const article = nextPage === 'news' && parts[1] ? decodeURIComponent(parts[1]) : null;
-    const server = nextPage === 'server' && parts[1] ? decodeURIComponent(parts[1]) : null;
-    const member = nextPage === 'entwickler' && parts[1] ? decodeURIComponent(parts[1]) : null;
-    const routeTo = nextPage === 'netz' && parts[1] ? decodeURIComponent(parts[1]).toUpperCase() : null;
-    if (server && server !== state.serverId) {
-      navClose();
-      const x = serverLoader(server);
-      playLoader(x.text, route, x.opts);
-      return;
-    }
-    if (routeTo && routeTo !== state.routeNo) {
-      navClose();
-      const r = D.routes.find((x) => x.no === routeTo);
-      playLoader(r ? `${r.no} · ${r.line}` : t('Unser Netz'), route, { sub: r ? `${r.from} → ${r.to}` : '' });
-      return;
-    }
-    if (member && member !== state.memberId) {
-      navClose();
-      const x = memberLoader(member);
-      playLoader(x.text, route, x.opts);
-      return;
-    }
-    if (nextPage !== state.page || (article && article !== state.newsId)) {
-      navClose();
-      playLoader(loaderText(nextPage), route);
-      return;
-    }
-    const from = NAV_ORDER.indexOf(state.page);
-    const to = NAV_ORDER.indexOf(PAGES.includes(next) ? next : 'home');
-    const sub = next === state.page;
-    if (!document.startViewTransition || reducedMotion() || document.visibilityState !== 'visible' || (sub && state.page === 'chat')) { route(); return; }
-    document.documentElement.dataset.navDir = sub ? 'deeper' : to < from ? 'back' : 'fwd';
-    try { document.startViewTransition(() => route()); } catch (e) { route(); }
+    navClose();
+    darstellungOeffnen(false);
+    route();
   }
 
   // ---------- Menü ----------
@@ -7406,7 +7475,7 @@
     $$('[data-link]').forEach((a) => { if (D.links[a.dataset.link]) a.href = D.links[a.dataset.link]; });
     $$('[data-me-name]').forEach((el) => { el.textContent = D.me.name; });
 
-    $('.skip-link').addEventListener('click', (e) => { e.preventDefault(); $('#main').focus(); });
+    $('.skip-link')?.addEventListener('click', (e) => { e.preventDefault(); $('#main').focus(); });
 
     $$('[data-menu-open]').forEach((b) => b.addEventListener('click', openMenu));
     $$('[data-menu-close]').forEach((b) => b.addEventListener('click', closeMenu));
@@ -7422,37 +7491,40 @@
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') navClose(); });
 
-    // Startseite: Sätze vor und zurück, Pause; Teilen über das System
+    // Teilen über das System (Handy)
     document.addEventListener('click', (e) => {
-      const el = e.target.closest('[data-quote-prev], [data-quote-next], [data-quote-play], [data-share-native]');
-      if (!el) return;
-      const ds = el.dataset;
-      if ('quotePrev' in ds) { showQuote(quote.i - 1, -1); quoteAuto(); }
-      else if ('quoteNext' in ds) { showQuote(quote.i + 1, 1); quoteAuto(); }
-      else if ('quotePlay' in ds) {
-        quotePause(!quote.paused);
-        const ic = $('.ic', el);
-        if (ic) ic.className = `i ${quote.paused ? 'phf-play' : 'phf-pause'} ic`;
-        el.setAttribute('aria-label', quote.paused ? t('Abspielen') : t('Pause'));
-      } else if (ds.shareNative) navigator.share({ title: ds.shareTitle, url: ds.shareNative }).catch(() => {});
+      const el = e.target.closest('[data-share-native]');
+      if (el) navigator.share({ title: el.dataset.shareTitle, url: el.dataset.shareNative }).catch(() => {});
     });
 
-    window.addEventListener('scroll', navTone, { passive: true });
-    window.addEventListener('resize', navTone);
+    // Darstellungs-Karte: Knopf öffnet/schließt sie, Klick daneben schließt sie
     document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-hero-pause]');
-      if (!b) return;
-      const v = $('[data-hero-video]');
-      if (!v) return;
-      v.dataset.userPaused = v.paused ? '' : '1';
-      if (v.paused) { v.play().catch(() => {}); b.innerHTML = icon('phf-pause'); b.setAttribute('aria-label', t('Video anhalten')); }
-      else { v.pause(); b.innerHTML = icon('phf-play'); b.setAttribute('aria-label', t('Video abspielen')); }
+      const karte = $('[data-darstellung-karte]');
+      if (!karte) return;
+      if (e.target.closest('[data-nav-darstellung]')) { darstellungOeffnen(karte.hidden); return; }
+      if (!karte.hidden && !e.target.closest('[data-darstellung-karte]')) darstellungOeffnen(false);
     });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') darstellungOeffnen(false); });
 
+    // Leiste beim Herunterscrollen ausblenden, beim Hochscrollen wieder zeigen (wie bei der MVB)
     const topbar = $('[data-topbar]');
-    const onScroll = () => topbar.classList.toggle('is-scrolled', window.scrollY > 12);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    let letzteScrollPosition = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const position = window.scrollY;
+      // Erst ab 5 Pixeln reagieren, sonst flackert es
+      if (!topbar || Math.abs(position - letzteScrollPosition) < 5) return;
+      const nachUnten = position > letzteScrollPosition;
+      const karteOffen = !!navMode || !$('[data-darstellung-karte]').hidden;
+      topbar.classList.toggle('versteckt', nachUnten && position > 120 && !karteOffen);
+      letzteScrollPosition = position;
+    }, { passive: true });
+
+    // Suche: beim Tippen die Treffer neu zeigen
+    document.addEventListener('input', (e) => {
+      if (!e.target.matches('[data-suche-eingabe]')) return;
+      const box = $('[data-suche-treffer]');
+      if (box) box.innerHTML = sucheTreffer(e.target.value);
+    });
 
     // Klicks, die überall vorkommen (Seiten und Sheets)
     document.addEventListener('click', (e) => {
@@ -7573,13 +7645,13 @@
     const rail = $('[data-rail="routes"]');
     const step = () => (rail && rail.firstElementChild ? rail.firstElementChild.offsetWidth + 14 : 240);
     if (rail) {
-      $('[data-rail-prev="routes"]').addEventListener('click', () => rail.scrollBy({ left: -step() * 2, behavior: 'smooth' }));
-      $('[data-rail-next="routes"]').addEventListener('click', () => rail.scrollBy({ left: step() * 2, behavior: 'smooth' }));
+      $('[data-rail-prev="routes"]')?.addEventListener('click', () => rail.scrollBy({ left: -step() * 2, behavior: 'smooth' }));
+      $('[data-rail-next="routes"]')?.addEventListener('click', () => rail.scrollBy({ left: step() * 2, behavior: 'smooth' }));
     }
     const tabs = $('[data-day-tabs]');
-    $('[data-day-prev]').addEventListener('click', () => tabs.scrollBy({ left: -240, behavior: 'smooth' }));
-    $('[data-day-next]').addEventListener('click', () => tabs.scrollBy({ left: 240, behavior: 'smooth' }));
-    $('[data-all-toggle]').addEventListener('click', () => { state.showAll = !state.showAll; renderTrainings(); });
+    $('[data-day-prev]')?.addEventListener('click', () => tabs.scrollBy({ left: -240, behavior: 'smooth' }));
+    $('[data-day-next]')?.addEventListener('click', () => tabs.scrollBy({ left: 240, behavior: 'smooth' }));
+    $('[data-all-toggle]')?.addEventListener('click', () => { state.showAll = !state.showAll; renderTrainings(); });
 
     // Spieler suchen
     document.addEventListener('submit', (e) => {
@@ -7590,8 +7662,8 @@
     });
 
     // Server
-    $('[data-server-search]').addEventListener('input', (e) => { state.serverQuery = e.target.value; renderServers(); });
-    $('[data-server-filter]').addEventListener('click', (e) => {
+    $('[data-server-search]')?.addEventListener('input', (e) => { state.serverQuery = e.target.value; renderServers(); });
+    $('[data-server-filter]')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-type]');
       if (!b) return;
       state.serverType = b.dataset.type;
@@ -7619,7 +7691,7 @@
       if (ds.newsCat) {
         state.newsCat = ds.newsCat;
         renderNewsPage();
-      } else if (ds.newsOpen) location.hash = `#/news/${encodeURIComponent(ds.newsOpen)}`;
+      } else if (ds.newsOpen) gehe(`#/news/${encodeURIComponent(ds.newsOpen)}`);
       else if ('stepNext' in ds || 'stepPrev' in ds || ds.stepTo) {
         const form = el.closest('form[data-apply]');
         const step = +form.dataset.step;
@@ -7631,7 +7703,7 @@
         delete state.applications[ds.applyReset];
         store.set('tsg-applications', state.applications);
         toast(t('Bewerbung zurückgezogen'));
-        if (state.jobApply) location.hash = `#/karriere/${ds.applyReset}`;
+        if (state.jobApply) gehe(`#/karriere/${ds.applyReset}`);
         else renderCareer();
       }
     });
@@ -7739,7 +7811,7 @@
         if (input) input.focus();
         return;
       }
-      if (ds.cmGo) { location.hash = `#/chat/${id}?k=${encodeURIComponent(ds.cmGo)}`; return; }
+      if (ds.cmGo) { gehe(`#/chat/${id}?k=${encodeURIComponent(ds.cmGo)}`); return; }
       if (ds.cmCat) { toggleCategory(id, ds.cmCat); return; }
       if (ds.cmEdit) { openModal('channel', `${id}:${ds.cmEdit}`); return; }
       if (ds.cmNew !== undefined) { openModal('channel', `${id}:neu:${ds.cmNew}`); return; }
@@ -7977,7 +8049,7 @@
       else if (ds.chatJoin) {
         el.disabled = true;
         const r = await chatCall(ds.chatJoin, '/join', { method: 'POST', body: {} }, () => {});
-        if (r) { toast(t('Du bist beigetreten')); chat.pubAt = 0; location.hash = `#/chat/${ds.chatJoin}`; renderChat(); }
+        if (r) { toast(t('Du bist beigetreten')); chat.pubAt = 0; gehe(`#/chat/${ds.chatJoin}`); renderChat(); }
         el.disabled = false;
       } else if (ds.chatJoinmod) {
         if (confirm(t('Sichtbar beitreten? Alle im Gespräch sehen dann, dass die Moderation dabei ist.'))) await chatCall(ds.chatJoinmod, '/join', { method: 'POST', body: { mod: true } });
@@ -7986,19 +8058,19 @@
         if (await chatCall(ds.chatHide, '/hide', { method: 'POST' }, () => {})) {
           if (chat.list) chat.list.chats = chat.list.chats.filter((x) => x.id !== ds.chatHide);
           toast(t('Gespräch gelöscht'));
-          if (state.chatView === 'mine') renderChat(); else location.hash = '#/chat';
+          if (state.chatView === 'mine') renderChat(); else gehe('#/chat');
         }
       } else if (ds.chatDelete) {
         if (!confirm(t('Gespräch für alle löschen? Alle Nachrichten, Fotos und Videos sind dann weg.'))) return;
-        if (await chatCall(ds.chatDelete, '', { method: 'DELETE' }, () => {})) { delete chat.conv[ds.chatDelete]; toast(t('Gespräch gelöscht')); location.hash = '#/chat'; }
+        if (await chatCall(ds.chatDelete, '', { method: 'DELETE' }, () => {})) { delete chat.conv[ds.chatDelete]; toast(t('Gespräch gelöscht')); gehe('#/chat'); }
       } else if (ds.chatLeave) {
         if (!confirm(t('Wirklich verlassen?'))) return;
-        if (await chatCall(ds.chatLeave, '/leave', { method: 'POST' }, () => {})) { delete chat.conv[ds.chatLeave]; toast(t('Du hast das Gespräch verlassen')); location.hash = '#/chat'; }
+        if (await chatCall(ds.chatLeave, '/leave', { method: 'POST' }, () => {})) { delete chat.conv[ds.chatLeave]; toast(t('Du hast das Gespräch verlassen')); gehe('#/chat'); }
       } else if (ds.chatReport) {
         const text = prompt(t('Was ist passiert? Das Team für Meldungen sieht deine Nachricht und das Gespräch.'));
         if (text === null) return;
         const r = await chatCall(ds.chatReport, '/report', { method: 'POST', body: { text } }, () => {});
-        if (r) { toast(t('Danke – die Meldung ist beim Team.')); location.hash = `#/chat/${r.ticket}`; }
+        if (r) { toast(t('Danke – die Meldung ist beim Team.')); gehe(`#/chat/${r.ticket}`); }
       } else if ('chatEdit' in ds) { chat.edit = !chat.edit; renderChat(); }
       else if (ds.memRole) {
         const c = chat.conv[conv];
@@ -8092,7 +8164,7 @@
       if (!el) return;
       const ds = el.dataset;
       if (ds.jobEdit) openModal('job-edit', ds.jobEdit);
-      else if (ds.jobApps) { review.job = ds.jobApps; review.filter = 'all'; location.hash = '#/karriere/pruefen'; }
+      else if (ds.jobApps) { review.job = ds.jobApps; review.filter = 'all'; gehe('#/karriere/pruefen'); }
       else if (ds.rvAnswers) { review.answers = ds.rvAnswers; renderCareer(); }
     });
     document.addEventListener('change', (e) => {
@@ -8299,12 +8371,24 @@
   applyGroupRank();
   setLanguage(langSetting(), { start: true }).then(async () => {
     loginNote = await oauthCallback();
+    // Nach der Anmeldung zurück auf die Seite, auf der man vorher war (Hinweis für danach merken)
+    const hierDatei = location.pathname.split('/').pop() || 'index.html';
+    if (loginNote !== null && loginZurueck && loginZurueck.split('#')[0] !== hierDatei) {
+      try { sessionStorage.setItem('tsg-login-note', loginNote); } catch (e) { /* ohne Hinweis */ }
+      location.replace(loginZurueck);
+      return 'weg';
+    }
+    if (loginNote === null) {
+      try { loginNote = sessionStorage.getItem('tsg-login-note'); sessionStorage.removeItem('tsg-login-note'); } catch (e) { /* kein Speicher */ }
+      if (loginNote) return;
+    }
     if (loginNote === null) syncGroupRank().then(() => { renderMe(); if (state.page === 'trainings') renderTrainings(); });
-  }).then(() => {
+  }).then((weiter) => {
+    if (weiter === 'weg') return;
     events();
     renderMe();
-    // Beim Öffnen der Seite: kurzer Ladebildschirm mit Logo (ohne Streifen)
-    playLoader(loaderText((location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) || 'home'), route, { splash: true });
+    farbschemaSetzen();
+    route();
     if (loginNote === 'ok' && state.profile) {
       const r = rankOf(state.rank);
       toast(state.rankFromGroup ? t('Angemeldet als {name} · Rang: [{prefix}] {rank}', { name: state.profile.displayName, prefix: r.prefix, rank: r.name })

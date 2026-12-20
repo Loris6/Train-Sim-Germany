@@ -1,15 +1,31 @@
 /* Train Sim Germany – Service Worker
    Die App funktioniert auch offline. Online wird immer zuerst das Netz gefragt,
    damit Änderungen an der Seite sofort ankommen. */
-const CACHE = 'tsg-v35';
+const CACHE = 'tsg-v36';
 const SHELL = [
   './',
   'index.html',
+  // Jede Seite ist eine eigene Datei (wie bei der MVB)
+  'trainings.html',
+  'server.html',
+  'spieler.html',
+  'statistiken.html',
+  'neuigkeiten.html',
+  'chat.html',
+  'netz.html',
+  'faq.html',
+  'team.html',
+  'karriere.html',
+  'einstellungen.html',
+  'symbole.html',
   'privacy.html',
   'terms.html',
   'manifest.webmanifest',
   'assets/css/style.css',
   'assets/css/site.css',
+  'assets/css/variablen.css',
+  'assets/css/design.css',
+  'assets/css/assistent.css',
   'assets/img/lines-bg.svg',
   'assets/img/logo-white.svg',
   'assets/css/icons.css',
@@ -17,10 +33,10 @@ const SHELL = [
   'assets/js/config.js',
   'assets/js/data.js',
   'assets/js/legal.js',
+  'assets/js/symbole.js',
   'assets/js/app.js',
-  'assets/img/halloween-bg.svg',
-  'assets/img/winter-bg.svg',
-  'assets/img/cobweb.svg',
+  'assets/js/assistent.js',
+  'assets/ki/assistent.py',
   'assets/img/logo.svg',
   'assets/img/favicon.svg',
   'assets/icons/icon-192.png',
@@ -93,7 +109,10 @@ function chatOpen(clients, tag) {
   if (!id || APPLE) return false; // Apple verlangt zu jeder Push-Nachricht eine Meldung
   return clients.some((c) => {
     if (c.visibilityState !== 'visible' || c.focused === false) return false;
-    const hash = new URL(c.url).hash.split('?')[0];
+    // Alte Adresse (index.html#/chat/<id>) und neue Adresse (chat.html#/<id>)
+    const adresse = new URL(c.url);
+    const hash = adresse.hash.split('?')[0];
+    if (adresse.pathname.endsWith('/chat.html')) return hash === `#/${id}` || hash.startsWith(`#/${id}/`);
     return hash === `#/chat/${id}` || hash.startsWith(`#/chat/${id}/`);
   });
 }

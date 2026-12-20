@@ -1,590 +1,339 @@
 <!doctype html>
+<!--
+  =====================================================================
+  index.html – Train Sim Germany
+
+  Jede Seite von Train Sim Germany ist eine eigene HTML-Datei (wie bei der MVB).
+  Kopfbereich und Fußbereich sind auf allen Seiten gleich.
+
+  LEGENDE DIESER SEITE
+    1. Kopf (head): Titel, Farben, CSS-Dateien
+    2. Kopfbereich (Logo, Links, Knöpfe) – auf allen Seiten gleich
+    3. Inhalt dieser Seite (<main>)
+    4. Fußbereich – auf allen Seiten gleich
+    5. Fenster, Kurzhinweis und Hilfe-Knopf
+    6. Skripte
+  =====================================================================
+-->
 <html lang="de">
+
+<!-- ===================== 1. KOPF (head) ===================== -->
 <head>
+  <!-- Zeichensatz UTF-8: damit ä, ö, ü und ß richtig erscheinen. -->
   <meta charset="utf-8">
+  <!-- Auf dem Handy: Seite so breit wie der Bildschirm, kein Hineinzoomen. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- Text im Browser-Tab. -->
   <title>Train Sim Germany</title>
   <meta name="description" content="Train Sim Germany: Fahre ICE, RE und S-Bahn durch Deutschland auf Roblox. Trainings, Server, News, Statistiken und Karriere.">
-  <meta name="theme-color" content="#EEF2F7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131821" media="(prefers-color-scheme: dark)">
+  <!-- Farbe der Browserleiste auf dem Handy. -->
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Train Sim Germany">
   <meta property="og:description" content="Das Bahnerlebnis auf Roblox – Trainings, Server, News und Karriere.">
-  <meta property="og:type" content="website">
   <meta property="og:image" content="assets/icons/roblox-thumbnail.png">
   <meta name="application-name" content="Train Sim Germany">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Train Sim Germany">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- Angaben für „Zum Startbildschirm hinzufügen“. -->
   <link rel="manifest" href="manifest.webmanifest">
+  <!-- Kleines Bild im Browser-Tab. -->
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" data-app-favicon>
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" data-app-icon>
   <link rel="preload" href="assets/fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/phosphor-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Die CSS-Dateien. Reihenfolge ist wichtig: jede spätere Datei überschreibt die davor.
+       variablen.css = alle Farben, design.css = das Aussehen (wie die MVB-Seite). -->
   <link rel="stylesheet" href="assets/css/icons.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/variablen.css">
+  <link rel="stylesheet" href="assets/css/design.css">
+  <link rel="stylesheet" href="assets/css/assistent.css">
   <script>
-    // Theme vor dem ersten Rendern setzen, damit nichts aufblitzt
-    try { var t = localStorage.getItem('tsg-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+    // Hell oder dunkel – schon VOR dem Zeichnen setzen, damit nichts aufblitzt.
+    // Gespeichert ist „light“ oder „dark“; ohne Angabe gilt die Einstellung des Geräts.
+    try {
+      var thema = localStorage.getItem('tsg-theme');
+      if (thema) document.documentElement.setAttribute('data-theme', thema);
+      var dunkel = thema ? thema === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-farbschema', dunkel ? 'dunkel' : 'hell');
+    } catch (e) {}
   </script>
 </head>
+
+<!-- data-page sagt app.js, welche Seite das ist (und welcher Link markiert wird). -->
 <body data-page="home">
+  <!-- Unsichtbarer Link für Tastatur-Nutzer: springt direkt zum Inhalt. -->
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
-  <!-- Navigation: schwebende weiße Leiste oben – links Logo und TSG, rechts Profil und Menü -->
+  <!-- ===================== 2. KOPFBEREICH (auf allen Seiten gleich) =====================
+       Die weiße, abgerundete Leiste „schwebt“ mit Abstand zum Rand (design.css 4).
+       Beim Herunterscrollen fährt sie weg, beim Hochscrollen kommt sie wieder. -->
   <header class="nav" data-topbar data-nav-root>
     <div class="nav__bar">
-      <a class="nav__brand" href="#/" aria-label="Train Sim Germany – Startseite">
-        <img class="nav__logo nav__logo--color" src="assets/img/logo.svg" alt="" width="54" height="27"><img class="nav__logo nav__logo--white" src="assets/img/logo-white.svg" alt="" width="54" height="27">
+      <!-- Logo: Link zur Startseite. Zwei Bilder: farbig für hell, weiß für dunkel – CSS zeigt immer nur eines. -->
+      <a class="nav__brand" href="index.html" aria-label="Train Sim Germany – Startseite">
+        <img class="nav__logo nav__logo--color" src="assets/img/logo.svg" alt="" width="64" height="32"><img class="nav__logo nav__logo--white" src="assets/img/logo-white.svg" alt="" width="64" height="32">
         <span class="nav__name" data-no-t>TSG</span>
       </a>
+      <!-- Links in der Leiste (auf schmalen Bildschirmen ausgeblendet, dann im Menü). -->
+      <nav class="nav__links" aria-label="Hauptmenü">
+        <a href="index.html" data-nav="home" aria-current="page">Startseite</a>
+        <a href="netz.html" data-nav="netz">Netz</a>
+        <a href="server.html" data-nav="server">Server</a>
+        <a href="neuigkeiten.html" data-nav="news">Neuigkeiten</a>
+        <a href="karriere.html" data-nav="karriere">Karriere</a>
+        <a href="team.html" data-nav="entwickler">Team</a>
+      </nav>
+      <!-- Vier Knöpfe rechts: Darstellung, Suche, Profil, Menü. -->
       <div class="nav__end">
+        <button class="nav__icon" type="button" data-nav-darstellung aria-expanded="false" aria-label="Darstellung"><span data-symbol="barrierefreiheit"></span></button>
+        <button class="nav__icon" type="button" data-open="suche" aria-label="Suche"><span data-symbol="suche"></span></button>
         <span class="nav__account" data-nav-account>
-          <button class="nav__icon nav__profile" type="button" data-open="profile" aria-label="Anmelden"><svg class="nav__svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.6"/><path d="M5.2 21.2v-3.4c0-3.4 3-6 6.8-6s6.8 2.6 6.8 6v3.4z"/></svg></button>
+          <button class="nav__icon nav__profile" type="button" data-open="profile" aria-label="Anmelden"><span data-symbol="person"></span></button>
         </span>
-        <button class="nav__icon nav__menu" type="button" data-nav-menu aria-expanded="false" aria-controls="nav-panel" aria-label="Menü öffnen"><svg class="nav__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6h14.5M2.5 12h11.5M2.5 18h19"/></svg></button>
+        <button class="nav__icon nav__menu" type="button" data-nav-menu aria-expanded="false" aria-controls="nav-panel" aria-label="Menü öffnen"><span data-symbol="menue"></span></button>
       </div>
+      <!-- Menü-Karte (bzw. Konto): klappt unter den Knöpfen auf. app.js füllt sie. -->
+      <div class="nav__panel" id="nav-panel" data-nav-panel hidden></div>
+      <!-- Darstellungs-Karte: Dunkler Modus und „wie Gerät“. app.js füllt sie. -->
+      <div class="nav__darstellung" data-darstellung-karte hidden></div>
     </div>
-    <!-- Menü und Konto: Karte unter der Leiste -->
-    <div class="nav__panel" id="nav-panel" data-nav-panel hidden></div>
   </header>
 
+  <!-- ===================== 3. INHALT DIESER SEITE ===================== -->
   <main id="main" tabindex="-1">
-
-    <!-- ===================== START ===================== -->
+    <!-- ===================== STARTSEITE ===================== -->
     <section class="page page--site" data-page="home" aria-label="Start">
-      <!-- Titel: Video im Hintergrund, Text links unten, rechts ein Blick ins Spiel -->
-      <div class="hero" data-tone="dark">
-        <video class="hero__video" data-hero-video src="assets/video/rheinstrecke.mp4" poster="assets/video/rheinstrecke.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
-        <div class="hero__shade" aria-hidden="true"></div>
-        <div class="site-wrap hero__inner">
-          <div class="hero__text">
-            <p class="hero__kicker">Bahnsimulation auf Roblox</p>
-            <h1 class="hero__title">Deutschland<br>auf Schienen.</h1>
-            <p class="hero__lead">Echte Linien, echte Bahnhöfe, echter Fahrplan – fahr ICE, Regionalzug oder S-Bahn, stell im Stellwerk die Fahrstraßen oder fertige Züge ab.</p>
-            <div class="hero__btns">
-              <a class="site-btn site-btn--brand" data-link="play" href="#" target="_blank" rel="noopener"><i class="i phf-play ic" aria-hidden="true"></i>Auf Roblox spielen</a>
-              <a class="site-btn hero__ghost" href="#/netz">Unser Netz<i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
+
+      <!-- ===================== 3. BÜHNE =====================
+           Großes Bild oben mit rotem Kasten (wie bei der MVB). -->
+      <section class="buehne">
+        <!-- Das Bild aus dem Spiel. alt="" heißt: nur Schmuck, wird nicht vorgelesen. -->
+        <img class="buehne-bild" src="assets/video/rheinstrecke.jpg" alt="">
+        <div class="seitenbreite">
+          <!-- Roter Kasten mit Schlagzeile. -->
+          <div class="buehne-kasten">
+            <p class="buehne-dachzeile">Bahnsimulation auf Roblox</p>
+            <!-- <h1> = wichtigste Überschrift der Seite (nur einmal pro Seite). -->
+            <h1 class="buehne-schlagzeile">Deutschland auf Schienen</h1>
+            <p class="buehne-text">Echte Linien, echte Bahnhöfe, echter Fahrplan – fahr ICE, Regionalzug oder S-Bahn, stell im Stellwerk die Fahrstraßen oder fertige Züge ab.</p>
+            <!-- data-link="play": app.js setzt hier den Link zum Spiel ein (aus data.js). -->
+            <a class="knopf" data-link="play" href="#" target="_blank" rel="noopener">Auf Roblox spielen <span data-symbol="pfeil"></span></a>
+          </div>
+        </div>
+      </section>
+
+      <div class="seitenbreite">
+
+        <!-- ===================== 4. LIVE-KASTEN =====================
+             Weißer Kasten, der in die Bühne hineinragt: Zahlen live aus dem Spiel. -->
+        <section class="live-kasten" aria-label="Gerade im Spiel">
+          <div class="live-kasten-zeile">
+            <div class="live-zahl">
+              <span class="feld-beschriftung">Spieler online</span>
+              <!-- data-bind="online": app.js schreibt die Zahl hier hinein. -->
+              <span class="live-zahl-wert"><span class="live-punkt" aria-hidden="true"></span><b data-bind="online">0</b></span>
             </div>
-          </div>
-          <div class="hero__live" aria-label="Gerade im Spiel">
-            <span class="hero__live-dot" aria-hidden="true"></span>
-            <span><b data-bind="online">0</b><small>Spieler online</small></span>
-            <span><b data-bind="servers">0</b><small>Server</small></span>
-          </div>
-        </div>
-        <button class="hero__pause" type="button" data-hero-pause aria-label="Video anhalten"><i class="i phf-pause ic" aria-hidden="true"></i></button>
-      </div>
-
-      <!-- Nächster Halt: links die Strecke von oben nach unten, rechts der Halt groß -->
-      <section class="nexthalt" data-tone="dark" aria-label="Nächster Halt">
-        <div class="nexthalt__sky" aria-hidden="true" data-stars></div>
-        <div class="site-wrap nexthalt__board">
-          <div class="nexthalt__line" aria-hidden="true" data-hero-line></div>
-          <div class="nexthalt__text">
-            <p class="nexthalt__label"><i class="i ph-train ic" aria-hidden="true"></i>Nächster Halt</p>
-            <p class="nexthalt__next"><b data-hero-stop>Berlin Hbf</b></p>
-            <p class="nexthalt__sub">Zwischen Harz und Oder ist immer ein Zug unterwegs – und meistens ist er pünktlich.</p>
-          </div>
-        </div>
-        <div class="nexthalt__rail" aria-hidden="true"></div>
-      </section>
-
-      <!-- Stimmen: links wer spricht und die Steuerung, rechts der Satz -->
-      <section class="quotes" data-tone="dark" aria-label="Was dich erwartet" data-quotes>
-        <div class="site-wrap quotes__grid">
-          <aside class="quotes__side">
-            <p class="quotes__label">Aus dem Team</p>
-            <div class="quotes__by"><span class="quotes__ava"><img src="assets/img/logo-white.svg" alt="" width="28" height="14"></span><span><b>@TrainSimGermany</b><small>Das Team</small></span></div>
-            <div class="quotes__ctl">
-              <button class="ctl-btn" type="button" data-quote-prev aria-label="Vorheriger Satz"><i class="i ph-caret-left ic" aria-hidden="true"></i></button>
-              <button class="qring" type="button" data-quote-play aria-label="Pause">
-                <svg class="qring__svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="qring__bg" cx="28" cy="28" r="25"/><circle class="qring__fg" cx="28" cy="28" r="25" pathLength="100"/></svg>
-                <i class="i phf-pause ic" aria-hidden="true"></i>
-              </button>
-              <button class="ctl-btn" type="button" data-quote-next aria-label="Nächster Satz"><i class="i ph-caret-right ic" aria-hidden="true"></i></button>
-              <span class="quotes__count" data-quote-count><b>01</b> / 04</span>
+            <div class="live-zahl">
+              <span class="feld-beschriftung">Server</span>
+              <span class="live-zahl-wert"><span data-symbol="server"></span><b data-bind="servers">0</b></span>
             </div>
-          </aside>
-          <div class="quotes__stage" data-quote-stage aria-live="polite"></div>
-        </div>
-      </section>
-
-      <!-- Das Netz ist offen: Text links, Bild mit Linien rechts -->
-      <section class="open-net" aria-labelledby="h-open">
-        <div class="site-wrap open-net__grid">
-          <div class="open-net__text">
-            <p class="cr-eyebrow">Jetzt einsteigen</p>
-            <h2 id="h-open" class="display">Das Netz ist offen.</h2>
-            <p>Fahr, entdecke und betreibe das Netz von Train Sim Germany – jeden Tag, zusammen mit der Community.</p>
-            <div class="hero__btns">
-              <a class="site-btn site-btn--brand" data-link="play" href="#" target="_blank" rel="noopener">Auf Roblox spielen<i class="i ph-arrow-up-right ic" aria-hidden="true"></i></a>
-              <a class="site-btn site-btn--ghost" href="#/netz">Alle Linien</a>
+            <div class="live-zahl">
+              <span class="feld-beschriftung">Gruppenmitglieder</span>
+              <span class="live-zahl-wert"><span data-symbol="gruppe"></span><b data-bind="groupMembers">0</b></span>
             </div>
+            <!-- Roter Knopf: der wichtigste Weg auf dieser Seite. -->
+            <a class="knopf knopf-rot" href="server.html"><span data-symbol="echtzeit"></span>Server live</a>
+            <a class="knopf" href="netz.html"><span data-symbol="karte"></span>Unser Netz</a>
           </div>
-          <figure class="open-net__pic">
-            <img src="assets/img/route-city.svg" alt="" loading="lazy">
-            <figcaption class="open-net__marks" data-open-marks></figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <!-- Neuigkeiten: Liste links, große Neuigkeit rechts -->
-      <section class="newsroom" aria-labelledby="h-newsroom">
-        <div class="site-wrap">
-          <div class="sec-row">
-            <h2 id="h-newsroom" class="display">Neuigkeiten</h2>
-            <a class="more-link" href="#/news">Alle Beiträge<i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
-          </div>
-          <div class="nr-grid nr-grid--flip" data-home-news></div>
-        </div>
-      </section>
-
-      <!-- Zahlen: rote Fläche mit Titel links und Zahlen rechts -->
-      <section class="numbers-wrap" aria-label="Train Sim Germany in Zahlen">
-        <div class="site-wrap">
-          <div class="numbers" data-tone="dark">
-            <div class="numbers__head"><p class="numbers__kicker">Live</p><h2>Train Sim Germany in Zahlen</h2></div>
-            <div class="numbers__grid" data-home-numbers></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Fragen: Titel oben, Antworten darunter, Discord als Karte -->
-      <section class="faq" aria-labelledby="h-faq">
-        <div class="site-wrap faq__wrap">
-          <h2 id="h-faq" class="display faq__title">Häufige Fragen</h2>
-          <div class="faq__list" data-faq="home"></div>
-          <a class="faq__ask" data-link="discord" href="#" target="_blank" rel="noopener">
-            <i class="i si-discord ic" aria-hidden="true"></i>
-            <span><b>Nicht gefunden, was du suchst?</b><small>Frag die Community und das Team auf Discord.</small></span>
-            <i class="i ph-arrow-up-right ic" aria-hidden="true"></i>
-          </a>
-        </div>
-      </section>
-
-      <!-- Mitmachen -->
-      <section class="join" aria-labelledby="h-join">
-        <div class="site-wrap">
-          <div class="join__panel">
-            <div class="join__text">
-              <p class="cr-eyebrow">Karriere</p>
-              <h2 id="h-join" class="display">Werde Teil des Teams.</h2>
-              <p>Hilf mit, Züge, Strecken und Systeme für die nächste Generation von Train Sim Germany zu bauen – oder leite Trainings und kümmere dich um die Community.</p>
-              <div class="tag-row"><span>Scripting</span><span>3D &amp; Weltenbau</span><span>Trainings</span><span>Community</span></div>
-            </div>
-            <div class="join__actions">
-              <a class="join__link" href="#/karriere"><span><b>Offene Stellen</b><small>Bewerbung in drei kurzen Schritten</small></span><i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
-              <a class="join__link" href="#/entwickler"><span><b>Das Team</b><small>Wer Train Sim Germany baut und betreibt</small></span><i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
-              <a class="join__link" href="#/trainings"><span><b>Trainings</b><small>So kommst du zum nächsten Rang</small></span><i class="i ph-arrow-right ic" aria-hidden="true"></i></a>
-            </div>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <!-- ===================== TRAININGS ===================== -->
-    <section class="page page--site" data-page="trainings" aria-label="Trainings" hidden>
-      <header class="site-head lines-bg tg-hero">
-        <div class="site-wrap">
-          <p class="cr-eyebrow">Trainings</p>
-          <h1 class="mega mega--stack">Ausbildung.<br><span>Dein nächster Rang.</span></h1>
-          <p class="site-head__lead">Hier stehen alle Trainings für deinen nächsten Rang. Der Server öffnet 15 Minuten vor Beginn – mit der Glocke sagen wir dir rechtzeitig Bescheid.</p>
-          <div class="tg-hero__row">
-            <button class="tg-rank" type="button" data-open="rank">
-              <span class="tg-rank__dot" data-rank-dot></span>
-              <span class="tg-rank__text"><small>Dein Rang</small><b data-rank-name>Conductor</b></span>
-              <i class="i ph-caret-down ic" aria-hidden="true"></i>
-            </button>
-            <button class="site-btn site-btn--ghost tg-bell" type="button" data-bell aria-pressed="false" aria-label="Erinnerungen für Trainings"><i class="i phf-bell ic" aria-hidden="true"></i><span>Erinnerungen</span></button>
-            <button class="site-btn site-btn--brand" type="button" data-open="training-new" data-can-train hidden><i class="i ph-plus ic" aria-hidden="true"></i><span>Training anbieten</span></button>
-          </div>
-        </div>
-      </header>
-      <div class="site-wrap tg-body">
-        <div class="tg-next" data-next-step="full"></div>
-
-        <section class="tg-sec">
-          <div class="tg-sec__head">
-            <h2 class="site-h2">Fahrplan</h2>
-            <button class="tg-date" type="button" data-open="date"><i class="i ph-calendar-blank ic" aria-hidden="true"></i><span data-date-field>Trainingsdatum wählen</span></button>
-          </div>
-          <div class="tg-days">
-            <button class="tg-days__nav" type="button" data-day-prev aria-label="Frühere Tage"><i class="i ph-caret-left ic" aria-hidden="true"></i></button>
-            <div class="tg-days__list" data-day-tabs role="tablist" aria-label="Tag wählen"></div>
-            <button class="tg-days__nav" type="button" data-day-next aria-label="Spätere Tage"><i class="i ph-caret-right ic" aria-hidden="true"></i></button>
-          </div>
-          <div class="tg-day" data-day-trainings></div>
         </section>
 
-        <section class="tg-sec">
-          <div class="tg-sec__head">
-            <h2 class="site-h2" data-all-title>Alle kommenden Trainings</h2>
-            <button class="more-link" type="button" data-all-toggle>Alle anzeigen</button>
+        <!-- ===================== 5. SCHNELLZUGRIFF =====================
+             Kacheln: großer Link mit Symbol, Titel, Text und Pfeil. -->
+        <section class="abschnitt">
+          <div class="kachel-raster">
+            <a class="kachel" href="netz.html">
+              <span class="kachel-symbol"><span data-symbol="karte"></span></span>
+              <h3>Unser Netz</h3>
+              <span class="kachel-text">Alle Linien und Strecken mit Halten und Spawnpunkten.</span>
+              <span class="kachel-pfeil" data-symbol="pfeil"></span>
+            </a>
+            <a class="kachel" href="trainings.html">
+              <span class="kachel-symbol"><span data-symbol="kalender"></span></span>
+              <h3>Trainings</h3>
+              <span class="kachel-text">So kommst du zum nächsten Rang – mit allen Terminen.</span>
+              <span class="kachel-pfeil" data-symbol="pfeil"></span>
+            </a>
+            <a class="kachel" href="neuigkeiten.html">
+              <span class="kachel-symbol"><span data-symbol="zeitung"></span></span>
+              <h3>Neuigkeiten</h3>
+              <span class="kachel-text">Updates, Events und neue Strecken aus der Redaktion.</span>
+              <span class="kachel-pfeil" data-symbol="pfeil"></span>
+            </a>
+            <!-- „kachel-rot“: ganz rote Kachel, hebt die Stellen hervor. -->
+            <a class="kachel kachel-rot" href="karriere.html">
+              <span class="kachel-symbol"><span data-symbol="koffer"></span></span>
+              <h3>Jetzt bewerben</h3>
+              <span class="kachel-text">Werde Teil des Teams – Bewerbung direkt hier auf der Seite.</span>
+              <span class="kachel-pfeil" data-symbol="pfeil"></span>
+            </a>
           </div>
-          <ul class="tg-board" data-all-trainings></ul>
         </section>
 
-        <section class="tg-sec">
-          <h2 class="site-h2">Dein Ausbildungsweg</h2>
-          <ol class="tg-line" data-rank-ladder></ol>
-        </section>
-
-        <section class="tg-sec">
-          <h2 class="site-h2">So läuft ein Training ab</h2>
-          <ol class="cr-how tg-how">
-            <li><span class="cr-how__no">1</span><i class="i ph-user-plus ic" aria-hidden="true"></i><b>Gruppe beitreten</b><p>Ränge werden über die Roblox-Gruppe vergeben.</p></li>
-            <li><span class="cr-how__no">2</span><i class="i phf-play ic" aria-hidden="true"></i><b>Server joinen</b><p>Der Server öffnet 15 Min. vor Beginn – dann auf „Join Now“ tippen.</p></li>
-            <li><span class="cr-how__no">3</span><i class="i ph-train ic" aria-hidden="true"></i><b>Theorie &amp; Praxis</b><p>Signale, Fahrplan, Funk – danach eine Prüfung.</p></li>
-            <li><span class="cr-how__no">4</span><i class="i ph-identification-badge ic" aria-hidden="true"></i><b>Rang erhalten</b><p>Bestanden? Dein neuer Rang kommt automatisch.</p></li>
-          </ol>
-          <div class="tg-links">
-            <a class="site-btn site-btn--brand" data-link="group" href="#" target="_blank" rel="noopener"><i class="i ph-user-plus ic" aria-hidden="true"></i>Gruppe beitreten</a>
-            <a class="site-btn site-btn--ghost" data-link="discord" href="#" target="_blank" rel="noopener"><i class="i si-discord ic" aria-hidden="true"></i>Discord beitreten</a>
+        <!-- ===================== 6. STRECKEN UND HINWEISE =====================
+             Zwei Spalten: links Strecken, rechts wichtige Hinweise und Zahlen. -->
+        <section class="abschnitt zwei-spalten">
+          <div class="rahmen-kasten">
+            <div class="abschnitt-kopf">
+              <h2>Strecken im Netz</h2>
+              <a class="knopf knopf-klein" href="netz.html">Alle anzeigen</a>
+            </div>
+            <!-- app.js füllt die Liste mit den Strecken aus data.js. Bis dahin dreht der Lade-Kreisel. -->
+            <ul class="pfeil-liste" data-home-routes>
+              <li class="lade-kreisel"></li>
+            </ul>
+          </div>
+          <!-- Rechte Spalte: zwei Kästen untereinander. -->
+          <div class="spalten-stapel">
+            <aside class="hinweis-kasten">
+              <h2><span data-symbol="info"></span> Wichtige Hinweise</h2>
+              <!-- app.js setzt hier die neuesten Neuigkeiten ein. -->
+              <ul class="pfeil-liste" data-home-hints>
+                <li class="lade-kreisel"></li>
+              </ul>
+            </aside>
+            <section class="rahmen-kasten">
+              <h2>Train Sim Germany in Zahlen</h2>
+              <!-- app.js füllt die Zahlen (Gruppe, Besuche, gerade im Spiel). -->
+              <ul class="zahlen-liste" data-home-numbers></ul>
+            </section>
           </div>
         </section>
-      </div>
-    </section>
 
-    <!-- ===================== SERVER ===================== -->
-    <section class="page page--site" data-page="server" aria-label="Server" hidden>
-      <header class="site-head lines-bg sv-hero">
-        <div class="site-wrap">
-          <p class="cr-eyebrow sv-hero__live"><i class="live-dot"></i><span data-bind="servers">0</span>&nbsp;Server online</p>
-          <h1 class="mega mega--stack">Server.<br><span>Live aus dem Spiel.</span></h1>
-          <div class="sv-hero__bar">
-            <label class="sv-search">
-              <i class="i ph-magnifying-glass ic" aria-hidden="true"></i>
-              <span class="sr-only">Server suchen</span><input type="search" placeholder="Server, Spieler oder ID suchen" data-server-search>
-            </label>
-            <a class="site-btn site-btn--brand" data-link="play" href="#" target="_blank" rel="noopener"><i class="i phf-play ic" aria-hidden="true"></i>Spielen</a>
+        <!-- ===================== 7. NEUIGKEITEN ===================== -->
+        <section class="abschnitt">
+          <div class="abschnitt-kopf">
+            <h2>TSG-News</h2>
+            <a class="knopf knopf-klein" href="neuigkeiten.html">Alle Neuigkeiten</a>
           </div>
-        </div>
-      </header>
-      <div class="site-wrap sv-body">
-        <div class="sv-stats" data-server-stats></div>
-        <div data-game-status></div>
-        <div class="sv-filter" data-server-filter role="group" aria-label="Server filtern"></div>
-        <div class="sv-grid" data-servers></div>
-        <div data-pservers></div>
-        <aside class="sv-vip">
-          <span class="sv-vip__ic"><i class="i ph-lock ic" aria-hidden="true"></i></span>
+          <!-- app.js setzt hier die drei neuesten Neuigkeiten ein. -->
+          <div class="neuigkeiten-raster" data-home-news>
+            <div class="lade-kreisel"></div>
+          </div>
+        </section>
+
+        <!-- ===================== 8. HÄUFIGE FRAGEN ===================== -->
+        <section class="abschnitt zwei-spalten">
           <div>
-            <h2>Eigener privater Server</h2>
-            <p>Fahr mit Freunden auf deinem privaten Server – mit eigenem Fahrplan und Stellwerk. Starte ihn einmal in Roblox, dann erscheint er hier und du kannst ihn bearbeiten.</p>
-          </div>
-          <a class="site-btn site-btn--light" data-link="play" href="#" target="_blank" rel="noopener">Auf Roblox ansehen<i class="i ph-arrow-up-right ic" aria-hidden="true"></i></a>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ===================== SERVER-DETAILS (#/server/<id>) ===================== -->
-    <section class="page page--site" data-page="server-detail" aria-label="Server-Details" hidden>
-      <header class="site-head lines-bg sd-hero">
-        <div class="site-wrap" data-sd-head></div>
-      </header>
-      <div class="site-wrap sv-body" data-sd-body></div>
-    </section>
-
-    <!-- ===================== SPIELER ===================== -->
-    <section class="page page--site" data-page="spieler" aria-label="Spieler" hidden>
-      <header class="site-head lines-bg pl-hero">
-        <div class="site-wrap" data-players-head></div>
-      </header>
-      <div class="site-wrap sv-body" data-players></div>
-    </section>
-
-    <!-- ===================== STATISTIKEN ===================== -->
-    <section class="page" data-page="statistiken" aria-label="Statistiken" hidden>
-      <div class="page-head">
-        <div class="container">
-          <div class="appbar">
-            <div class="appbar__title">
-              <span class="appbar__label">Live aus dem Netz</span>
-              <h1 class="appbar__value">Statistiken</h1>
+            <div class="abschnitt-kopf">
+              <h2>Häufige Fragen</h2>
+              <a class="knopf knopf-klein" href="faq.html">Alle Fragen</a>
             </div>
+            <!-- app.js setzt die Fragen zum Aufklappen ein. -->
+            <div class="faq__list" data-faq="home"></div>
           </div>
-          <div class="head-figure">
-            <span>Besuche gesamt</span>
-            <strong data-bind="visits">0</strong>
-            <span class="delta delta--live" data-visits-delta hidden></span>
-          </div>
-        </div>
-      </div>
-      <div class="sheet">
-        <div class="container">
-          <div class="kpi-grid kpi-grid--6" data-kpis="stats"></div>
+          <aside class="hinweis-kasten">
+            <h2><span data-symbol="sprechblase"></span> Noch Fragen?</h2>
+            <ul class="pfeil-liste">
+              <li><a href="#" data-assistent-oeffnen><span>Frag den TSG-Assistenten<small>Infos, Fragen und Feedback – sofort hier</small></span><span data-symbol="pfeil"></span></a></li>
+              <li><a data-link="discord" href="#" target="_blank" rel="noopener"><span>Discord-Server<small>Community und Team</small></span><span data-symbol="pfeilExtern"></span></a></li>
+              <li><a href="team.html"><span>Das Team<small>Wer Train Sim Germany baut und betreibt</small></span><span data-symbol="pfeil"></span></a></li>
+            </ul>
+          </aside>
+        </section>
 
-          <div class="card chart-card">
-            <div class="card__head">
-              <div>
-                <h2 class="card__title">Spieler online</h2>
-                <p class="card__sub" data-chart-sub>Letzte 24 Stunden, stündlich</p>
-              </div>
-              <div class="segmented segmented--sm" role="tablist" aria-label="Zeitraum">
-                <button type="button" role="tab" aria-selected="true" data-range="24">24 Std.</button>
-                <button type="button" role="tab" aria-selected="false" data-range="7">7 Tage</button>
-                <button type="button" role="tab" aria-selected="false" data-range="30">30 Tage</button>
-              </div>
-            </div>
-            <div class="chart" data-chart="online" role="img" aria-label="Flächendiagramm der Spieler online"></div>
-          </div>
-
-          <div class="grid-2">
-            <div class="card">
-              <div class="card__head">
-                <div>
-                  <h2 class="card__title">Fahrten nach Zuggattung</h2>
-                  <p class="card__sub">Anteil an allen Fahrten heute</p>
-                </div>
-              </div>
-              <div class="hbars" data-hbars></div>
-            </div>
-            <div class="card">
-              <div class="card__head">
-                <div>
-                  <h2 class="card__title">Pünktlichkeit nach Netz</h2>
-                  <p class="card__sub">Züge mit weniger als 6 Min. Verspätung</p>
-                </div>
-              </div>
-              <ul class="meters" data-meters></ul>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card__head">
-              <div>
-                <h2 class="card__title">Meistbefahrene Strecken</h2>
-                <p class="card__sub">Fahrten in den letzten 7 Tagen</p>
-              </div>
-            </div>
-            <ol class="rank-list" data-top-routes></ol>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== NEWS ===================== -->
-    <section class="page" data-page="news" aria-label="Neuigkeiten" hidden>
-      <div class="page-head">
-        <div class="container">
-          <div class="appbar">
-            <div class="appbar__title">
-              <span class="appbar__label">Aus der Redaktion</span>
-              <h1 class="appbar__value">Neuigkeiten</h1>
-            </div>
-            <div class="appbar__actions">
-              <button class="btn btn--primary btn--sm" type="button" data-open="news-new" data-can-pr hidden><i class="i ph-plus ic" aria-hidden="true"></i>Neuigkeit</button>
-            </div>
-          </div>
-          <div class="head-tabs" role="tablist" aria-label="Kategorie" data-news-tabs>
-            <button type="button" role="tab" aria-selected="true" data-news-cat="all">Alle</button>
-          </div>
-        </div>
-      </div>
-      <div class="sheet">
-        <div class="container">
-          <div class="news-feed" data-news-feed></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== CHAT ===================== -->
-    <section class="page" data-page="chat" aria-label="Chat" hidden>
-      <div class="page-head">
-        <div class="container container--narrow" data-chat-head></div>
-      </div>
-      <div class="sheet">
-        <div class="container container--narrow" data-chat></div>
-      </div>
-    </section>
-
-    <!-- ===================== NETZ ===================== -->
-    <section class="page page--site" data-page="netz" aria-label="Netz" hidden>
-      <div class="site-head lines-bg">
-        <div class="site-wrap">
-          <p class="cr-eyebrow">Linien &amp; Strecken</p>
-          <h1 class="mega">Unser Netz.</h1>
-          <p class="site-head__lead">Vom Harz bis an die Oder: Diese Linien fährst du in Train Sim Germany. Tippe auf eine Strecke für den ganzen Verlauf mit Minuten und Spawnpunkten.</p>
-        </div>
-      </div>
-      <div class="site-body">
-        <div class="site-wrap">
-          <div class="sv-stats sv-stats--4" data-net-stats></div>
-          <div class="sv-filter" data-net-filter role="group" aria-label="Linien filtern"></div>
-          <div class="ln-grid" data-net-routes></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== STRECKE (#/netz/<R-Nummer>) ===================== -->
-    <section class="page page--site" data-page="net-route" aria-label="Strecke" hidden>
-      <div data-route></div>
-    </section>
-
-    <!-- ===================== FAQ ===================== -->
-    <section class="page page--site" data-page="faq" aria-label="Fragen" hidden>
-      <div class="site-head lines-bg">
-        <div class="site-wrap">
-          <h1 class="mega mega--stack">Fragen,<br><span>beantwortet.</span></h1>
-          <p class="site-head__lead">Alles Wichtige zu Train Sim Germany, Rängen, Trainings und der App. Nicht dabei? <a data-link="discord" href="#" target="_blank" rel="noopener">Frag auf Discord</a>.</p>
-        </div>
-      </div>
-      <div class="site-body">
-        <div class="site-wrap site-wrap--narrow">
-          <div class="faq__list" data-faq="page"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== ENTWICKLER (Team) ===================== -->
-    <section class="page page--site" data-page="entwickler" aria-label="Entwickler und Team" hidden>
-      <div class="site-head lines-bg">
-        <div class="site-wrap">
-                    <h1 class="mega">Lerne das<br>Team kennen.</h1>
-          <p class="site-head__lead">Leitung, Manager und Aufsicht – alle ab Junior Supervisor. Tippe auf eine Person für ihren Steckbrief.</p>
-        </div>
-        <div class="team-strip" data-team-strip aria-hidden="true"></div>
-      </div>
-      <div class="site-body">
-        <div class="site-wrap" data-team></div>
-      </div>
-    </section>
-
-    <!-- ===================== STECKBRIEF (#/entwickler/<id>) ===================== -->
-    <section class="page page--site" data-page="member" aria-label="Steckbrief" hidden>
-      <div data-member></div>
-    </section>
-
-    <!-- ===================== NEUIGKEIT (#/news/<id>) ===================== -->
-    <section class="page page--site" data-page="news-article" aria-label="Neuigkeit" hidden>
-      <article class="article lines-bg" data-article></article>
-    </section>
-
-    <!-- ===================== KARRIERE ===================== -->
-    <section class="page page--site" data-page="karriere" aria-label="Karriere" hidden>
-      <div class="career" data-career></div>
-    </section>
-    <!-- ===================== EINSTELLUNGEN ===================== -->
-    <section class="page page--site" data-page="einstellungen" aria-label="Einstellungen" hidden>
-      <div class="site-head lines-bg">
-        <div class="site-wrap site-wrap--narrow">
-          <h1 class="mega">Einstellungen</h1>
-        </div>
-      </div>
-      <div class="site-body">
-        <div class="site-wrap site-wrap--narrow settings-one" data-settings>
-          <section class="set-block" aria-labelledby="h-theme">
-            <h2 class="set-block__title" id="h-theme">Themes</h2>
-            <p class="set-block__sub">So sieht Train Sim Germany bei dir aus.</p>
-            <div class="theme-cards" role="group" aria-label="Farbschema">
-              <button type="button" class="theme-card" data-theme-set="light" aria-pressed="false">
-                <span class="theme-card__preview theme-card__preview--light" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="theme-card__label">Hell</span>
-              </button>
-              <button type="button" class="theme-card" data-theme-set="dark" aria-pressed="false">
-                <span class="theme-card__preview theme-card__preview--dark" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="theme-card__label">Dunkel</span>
-              </button>
-              <button type="button" class="theme-card" data-theme-set="system" aria-pressed="false">
-                <span class="theme-card__preview theme-card__preview--system" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="theme-card__label">Automatisch</span>
-              </button>
-            </div>
-          </section>
-          <section class="set-block" aria-labelledby="h-privacy">
-            <h2 class="set-block__title" id="h-privacy">Präferenzen</h2>
-            <p class="set-block__sub">Was andere Spieler von dir sehen dürfen.</p>
-            <div class="toggles" data-privacy></div>
-          </section>
-        </div>
       </div>
     </section>
   </main>
 
-  <!-- Fußzeile -->
-  <footer class="foot" data-tone="dark">
-    <div class="site-wrap foot__top">
-      <a class="foot__logo" href="#/" aria-label="Train Sim Germany – Startseite">
-        <img src="assets/img/logo-white.svg" alt="" width="72" height="36">
-        <span>Train Sim Germany</span>
-      </a>
-      <div class="foot__social">
-        <a data-link="play" href="#" target="_blank" rel="noopener" aria-label="Auf Roblox spielen" title="Roblox"><i class="i si-roblox ic" aria-hidden="true"></i></a>
-        <a data-link="discord" href="#" target="_blank" rel="noopener" aria-label="Discord" title="Discord"><i class="i si-discord ic" aria-hidden="true"></i></a>
+  <!-- ===================== 4. FUSSBEREICH (auf allen Seiten gleich) ===================== -->
+  <footer class="fussbereich">
+    <div class="seitenbreite">
+      <!-- Vier Spalten mit Links. -->
+      <div class="fussbereich-spalten">
+        <div>
+          <h3>Fahren</h3>
+          <ul>
+            <li><a href="netz.html">Unser Netz</a></li>
+            <li><a href="server.html">Server</a></li>
+            <li><a href="trainings.html">Trainings</a></li>
+            <li><a href="statistiken.html">Statistiken</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Community</h3>
+          <ul>
+            <li><a href="neuigkeiten.html">Neuigkeiten</a></li>
+            <li><a href="faq.html">Häufige Fragen</a></li>
+            <li><a href="chat.html">Chat</a></li>
+            <li><a href="spieler.html">Spieler</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Über uns</h3>
+          <ul>
+            <li><a href="team.html">Das Team</a></li>
+            <li><a href="karriere.html">Karriere</a></li>
+            <li><a href="symbole.html">Symbole zum Herunterladen</a></li>
+            <li><button class="fussbereich-installieren" type="button" data-install hidden><span data-symbol="herunterladen"></span>App installieren</button></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Kontakt</h3>
+          <ul>
+            <li><a data-link="play" href="#" target="_blank" rel="noopener">Auf Roblox spielen</a></li>
+            <li><a data-link="group" href="#" target="_blank" rel="noopener">Roblox-Gruppe</a></li>
+            <li><a data-link="discord" href="#" target="_blank" rel="noopener">Discord</a></li>
+            <li><a href="#" data-assistent-oeffnen>TSG-Assistent</a></li>
+          </ul>
+        </div>
+      </div>
+      <!-- Untere Zeile: Hinweis und rechtliche Links. -->
+      <div class="fussbereich-unten">
+        <!-- &copy; ist das ©-Zeichen. -->
+        <p>&copy; <span data-year>2026</span> Train Sim Germany · Ein Fan-Projekt auf Roblox, nicht verbunden mit der Deutschen Bahn AG oder der Roblox Corporation</p>
+        <nav aria-label="Rechtliches">
+          <a href="privacy.html">Datenschutz</a>
+          <a href="terms.html">Nutzungsbedingungen</a>
+        </nav>
       </div>
     </div>
-    <div class="site-wrap foot__grid">
-      <div class="foot__brand">
-        <p>Die Bahnsimulation für ganz Deutschland auf Roblox – gebaut von und mit der Community.</p>
-        <button class="foot__install" type="button" data-install hidden><i class="i ph-download-simple ic" aria-hidden="true"></i>App installieren</button>
-      </div>
-      <div class="foot__col">
-        <h3>Fahren</h3>
-        <a href="#/netz">Unser Netz</a>
-        <a href="#/server">Server</a>
-        <a href="#/trainings">Trainings</a>
-        <a href="#/statistiken">Statistiken</a>
-      </div>
-      <div class="foot__col">
-        <h3>Community</h3>
-        <a href="#/news">Neuigkeiten</a>
-        <a data-link="discord" href="#" target="_blank" rel="noopener">Discord<i class="i ph-arrow-up-right ic" aria-hidden="true"></i></a>
-        <a data-link="group" href="#" target="_blank" rel="noopener">Roblox-Gruppe<i class="i ph-arrow-up-right ic" aria-hidden="true"></i></a>
-        <a href="#/faq">FAQ</a>
-      </div>
-      <div class="foot__col">
-        <h3>Über uns</h3>
-        <a href="#/entwickler">Das Team</a>
-        <a href="#/karriere">Karriere</a>
-        <a href="privacy.html">Datenschutz</a>
-        <a href="terms.html">Nutzungsbedingungen</a>
-      </div>
-    </div>
-    <p class="site-wrap foot__legal">© <span data-year>2026</span> Train Sim Germany · Ein Fan-Projekt auf Roblox, nicht verbunden mit der Deutschen Bahn AG oder der Roblox Corporation · Icons: <a href="https://phosphoricons.com" target="_blank" rel="noopener">Phosphor Icons</a> und <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a></p>
   </footer>
 
-  <!-- Seitenwechsel: Streifen wischen über den Bildschirm, dann Ladebildschirm mit Logo -->
-  <div class="loader" data-loader aria-hidden="true" hidden>
-    <div class="loader__stripes"><i></i><i></i><i></i></div>
-    <div class="loader__screen">
-      <img class="loader__avatar" data-loader-avatar alt="" referrerpolicy="no-referrer" hidden>
-      <div class="loader__brand">
-        <svg class="loader__logo" viewBox="0 0 400 200" aria-hidden="true">
-          <path class="loader__train" d="M56 24H248C316 24 366 64 394 134C400 150 390 168 372 168H28C16 168 9 157 12 146L46 32C48 27 51 24 56 24Z"/>
-          <path class="loader__window" d="M68 54H262C304 56 340 78 362 110H68C61 110 56 105 56 98V66C56 59 61 54 68 54Z"/>
-          <rect class="loader__rail" x="2" y="188" width="394" height="11" rx="5.5"/>
-        </svg>
-        <span class="loader__name" data-loader-name></span>
-      </div>
-      <span class="loader__sub" data-loader-sub hidden></span>
-      <div class="loader__bar"><span></span></div>
-      <p class="loader__status" data-loader-status aria-live="polite" hidden></p>
-    </div>
-  </div>
-
-  <!-- Auswahl-Sheet (Rang, Datum, Filter, Training, Bahnhof) -->
+  <!-- ===================== 5. FENSTER, KURZHINWEIS, HILFE-KNOPF ===================== -->
+  <!-- Fenster (Dialog) für Auswahl, Training, Suche … – app.js füllt es. -->
   <div class="sheet-modal" data-modal hidden>
     <div class="sheet-modal__backdrop" data-modal-close></div>
     <div class="sheet-modal__panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="grip" aria-hidden="true"></div>
       <div class="sheet-modal__head">
         <h2 id="modal-title" data-modal-title></h2>
-        <button class="round-btn" type="button" data-modal-close aria-label="Schließen"><i class="i ph-x ic" aria-hidden="true"></i></button>
+        <button class="round-btn" type="button" data-modal-close aria-label="Schließen"><span data-symbol="schliessen"></span></button>
       </div>
       <div class="sheet-modal__body" data-modal-body></div>
     </div>
   </div>
 
+  <!-- Kurzhinweis unten in der Mitte (z. B. „Kopiert“). -->
   <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
   <div class="tooltip" data-tooltip hidden></div>
 
+  <!-- Roter Sprechblasen-Knopf unten rechts: öffnet den TSG-Assistenten (assistent.js). -->
+  <button class="hilfe-knopf" type="button" data-assistent-oeffnen aria-label="TSG-Assistent öffnen"><span data-symbol="sprechblase"></span></button>
+
+  <!-- ===================== 6. SKRIPTE =====================
+       Reihenfolge ist wichtig: jede Datei darf benutzen, was VOR ihr geladen wurde. -->
   <script src="assets/js/nozoom.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/data.js"></script>
+  <!-- Alle Symbole (Icons) mit rotem Akzent. -->
+  <script src="assets/js/symbole.js"></script>
+  <!-- Die App: Seiten, Trainings, Server, Chat, Karriere … -->
   <script src="assets/js/app.js"></script>
-  <div class="skin-deco" aria-hidden="true"><i class="skin-deco__web skin-deco__web--l"></i><i class="skin-deco__web skin-deco__web--r"></i><i class="skin-deco__spider"></i></div>
+  <!-- Der TSG-Assistent (das „Gehirn“ ist Python: assets/ki/assistent.py). -->
+  <script src="assets/js/assistent.js"></script>
 </body>
 </html>
