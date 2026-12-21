@@ -777,6 +777,17 @@ h3):not(.nie) {
   height: 56px;
 }
 
+.symbol-zustaende img {
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 8px;
+}
+
+/* Weiße Linien-Stile: Vorschau auf dunklem Grund */
+.symbol-vorschau.auf-dunkel,
+.symbol-zustaende img.auf-dunkel {
+  background: #131418;
+}
+
 .symbol-zustaende figcaption {
   margin-top: 4px;
   font-size: 0.8125rem;
@@ -1030,31 +1041,52 @@ h3):not(.nie) {
 
 
 /* ---------------------------------------------------------------------
-   Häufige Fragen: Einträge mit „+“ rechts bekommen KEINEN Hover-Effekt.
+   Häufige Fragen mit „+“ rechts:
+   – KEIN Hover-Effekt und KEIN Klick-Effekt (Farbe, Hintergrund, Plus bleiben gleich)
+   – nur beim Öffnen gleitet die Antwort kurz herein
    (Einträge mit Pfeil rechts – .pfeil-liste – behalten ihren Hover aus style.css.)
    --------------------------------------------------------------------- */
-.faq__item summary:hover {
+.faq__item summary,
+.faq__item summary:hover,
+.faq__item summary:active,
+.faq__item[open] summary {
   background: transparent;
+  color: var(--farbe-text);
+  transition: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Das Plus: zwei Striche, offen wird es zum Minus */
+.faq__item summary:focus {
+  outline: none;
+}
+
+.faq__item summary:focus-visible {
+  outline: 2px solid var(--farbe-tsg-rot);
+  outline-offset: 2px;
+}
+
+/* Das Plus: zwei Striche (etwas kleiner), offen wird es zum Minus – ohne Drehung */
 .faq__plus {
   position: relative;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  background: transparent;
 }
 
 .faq__plus::before,
 .faq__plus::after {
   content: "";
   position: absolute;
-  top: 8px;
+  top: 5px;
   left: 0;
-  width: 18px;
+  right: auto;
+  width: 12px;
   height: 2px;
   border-radius: 1px;
   background: var(--farbe-tsg-rot);
+  transition: none;
 }
 
 .faq__plus::after {
@@ -1065,24 +1097,52 @@ h3):not(.nie) {
   display: none;
 }
 
+/* Einzige Bewegung: die Antwort gleitet beim Öffnen kurz herein */
+.faq__item[open] .faq__a {
+  animation: faq-oeffnen 0.25s ease-out;
+}
+
+@keyframes faq-oeffnen {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq__item[open] .faq__a {
+    animation: none;
+  }
+}
+
 
 /* ---------------------------------------------------------------------
    Neuigkeiten-Karte mit Bild (bausteine.js Abschnitt 2)
-   Das Bild ist etwas durchsichtig. Beim Überfahren wird es ganz sichtbar
-   und wächst sanft in alle Richtungen gleich (von der Mitte aus).
+   Gleiche Karte wie bei der MVB – nur liegt statt des weißen Hintergrunds
+   das Bild dahinter. Darüber eine dunkle Schicht, damit die Schrift lesbar
+   bleibt. Beim Überfahren wird das Bild sanft größer (von der Mitte aus).
    --------------------------------------------------------------------- */
 .neuigkeit-mit-bild {
-  padding-top: 0;
+  min-height: 220px;
   overflow: hidden;
+  isolation: isolate;                  /* Bild und Schicht bleiben hinter dem Text */
+  border-color: transparent;
+  background: #1F2421;
+  color: #FFFFFF;
 }
 
+/* Das Bild füllt die ganze Karte */
 .neuigkeit-bild {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   display: block;
-  margin: 0 -20px 6px;
-  aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: var(--farbe-tsg-rot-hell);
 }
 
 .neuigkeit-bild img {
@@ -1090,37 +1150,54 @@ h3):not(.nie) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.82;                       /* leicht durchsichtig */
   transform: scale(1);
   transform-origin: center;            /* wächst von der Mitte aus in alle Richtungen */
-  transition: transform 0.45s ease, opacity 0.45s ease;
+  transition: transform 0.45s ease;
 }
 
-.neuigkeit:hover .neuigkeit-bild img,
-.neuigkeit:focus-visible .neuigkeit-bild img {
-  opacity: 1;
+/* Dunkle Schicht über dem Bild: oben und unten etwas dunkler (dort steht Text) */
+.neuigkeit-bild::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(19, 20, 24, 0.78) 0%, rgba(19, 20, 24, 0.45) 55%, rgba(19, 20, 24, 0.8) 100%);
+}
+
+.neuigkeit-mit-bild:hover {
+  border-color: var(--farbe-tsg-rot);
+}
+
+.neuigkeit-mit-bild:hover .neuigkeit-bild img,
+.neuigkeit-mit-bild:focus-visible .neuigkeit-bild img {
   transform: scale(1.06);
 }
 
-/* Kleiner roter Kreis mit Dreieck: die Neuigkeit hat ein Video */
+.neuigkeit-mit-bild .neuigkeit-text {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.neuigkeit-mit-bild .kachel-pfeil {
+  color: #FFFFFF;
+}
+
+/* Kleiner roter Kreis mit Dreieck unten links: die Neuigkeit hat ein Video */
 .neuigkeit-video {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: 20px;
+  bottom: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--farbe-tsg-rot);
-  color: var(--farbe-schrift-auf-rot);
+  color: #FFFFFF;
 }
 
 .neuigkeit-video .symbol {
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   --symbol-akzent: currentColor;
 }
 
@@ -1136,7 +1213,7 @@ h3):not(.nie) {
     transition: none;
   }
 
-  .neuigkeit:hover .neuigkeit-bild img {
+  .neuigkeit-mit-bild:hover .neuigkeit-bild img {
     transform: none;
   }
 }
@@ -1798,4 +1875,692 @@ button.spieler-zeile:hover {
 
 .theorie-ergebnis .theorie-auswertung {
   margin: 18px 0 22px;
+}
+
+
+/* ---------------------------------------------------------------------
+   YouTube als Link-Karte (keine Einbettung): Symbol, Text, Pfeil
+   --------------------------------------------------------------------- */
+.video-link-karte {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  color: var(--farbe-text);
+  text-decoration: none;
+}
+
+.video-link-karte:hover {
+  border-color: var(--farbe-tsg-rot);
+}
+
+.video-link-karte b,
+.video-link-karte small {
+  display: block;
+}
+
+.video-link-karte small {
+  color: var(--farbe-text-grau);
+}
+
+.video-link-karte > .symbol:last-child {
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+}
+
+.video-link-symbol {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--farbe-tsg-rot);
+  color: #FFFFFF;
+}
+
+.video-link-symbol .symbol {
+  width: 22px;
+  height: 22px;
+}
+
+
+/* ---------------------------------------------------------------------
+   Text markieren (mit der Maus auswählen): DB-Rot mit weißer Schrift.
+   Hinweis: Browser erlauben bei der Markierung nur Farben – eine Rundung
+   der Ecken ist dort technisch nicht möglich.
+   --------------------------------------------------------------------- */
+::selection {
+  background: #EC0016;
+  color: #FFFFFF;
+}
+
+::-moz-selection {
+  background: #EC0016;
+  color: #FFFFFF;
+}
+
+
+/* =====================================================================
+   LINIENZEICHEN (RE1, S5, ICE28 …) – modern und flach
+   Ein abgerundetes Schild in der Farbe der Zugart:
+   S-Bahn grün, Regionalverkehr DB-Rot, Fernverkehr dunkel.
+   Links die Zugart (etwas leichter), rechts die Nummer (fett).
+   ===================================================================== */
+.lmark {
+  --lm: #282D37;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 1px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--lm);
+  color: #FFFFFF;
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lmark--s {
+  --lm: #408335;
+}
+
+.lmark--rv {
+  --lm: #EC0016;
+}
+
+.lmark--fv {
+  --lm: #282D37;
+}
+
+.lmark__art {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.lmark__nr {
+  font-weight: 700;
+}
+
+/* Groß (Kopf einer Strecke) */
+.lmark--lg {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 22px;
+}
+
+:root[data-farbschema="dunkel"] .lmark--fv {
+  --lm: #F0F3F5;
+  color: #131418;
+}
+
+
+/* =====================================================================
+   STRECKEN-KARTEN (Seite „Unser Netz“, Startseite)
+   Oben ein schmaler Balken in der Linienfarbe, dann Linienzeichen und
+   Nummer, Start → Ziel, drei Fakten und der Pfeil unten rechts.
+   ===================================================================== */
+.linien-karten {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.linien-karte {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 20px 20px 18px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+  transition: border-color 0.15s;
+}
+
+/* Balken oben statt Streifen links */
+.linien-karte::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: auto;
+  width: auto;
+  height: 4px;
+}
+
+.linien-karte:hover {
+  border-color: var(--linienfarbe);
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+  transform: none;
+}
+
+.linien-karte-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.linien-karte-nr {
+  color: var(--farbe-text-grau);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.linien-karte .linien-karte-strecke {
+  font-size: 17px;
+}
+
+.linien-karte-fakten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 12px;
+  padding-right: 28px;
+  border-top: 1px solid var(--farbe-rahmen);
+  color: var(--farbe-text-grau);
+  font-size: 14px;
+}
+
+.linien-karte-fakten span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.linien-karte-fakten .symbol {
+  width: 16px;
+  height: 16px;
+}
+
+.linien-karte-weiter {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linien-karte {
+    transition: none;
+  }
+}
+
+
+/* =====================================================================
+   STARTSEITE – moderner Auftritt
+   ===================================================================== */
+
+/* Das Foto der Bühne steckt (wegen des ©-Kastens) in einem Rahmen:
+   der Rahmen füllt die ganze Bühne, das Foto darin auch. */
+.buehne > .bild-rahmen {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.buehne > .bild-rahmen > .buehne-bild {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;     /* oben ausrichten: unten wird abgeschnitten */
+}
+
+.buehne > .bild-rahmen > .bild-copyright {
+  right: 24px;
+  bottom: 88px;
+}
+
+/* Etwas dunklerer Verlauf links: der Kasten hebt sich besser ab */
+.buehne::after {
+  background: linear-gradient(90deg, rgba(19, 20, 24, 0.45) 0%, rgba(19, 20, 24, 0.1) 55%, rgba(19, 20, 24, 0) 100%);
+}
+
+.buehne-kasten {
+  max-width: 480px;
+  padding: 32px;
+  border-radius: 16px;
+}
+
+.buehne-dachzeile {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.buehne-schlagzeile {
+  margin-bottom: 12px;
+  color: #FFFFFF;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.buehne-text {
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.55;
+}
+
+/* Live-Kasten: drei große Zahlen mit Symbol, durch feine Linien getrennt */
+.live-kasten-zeile {
+  grid-template-columns: repeat(3, 1fr) auto auto;
+  gap: 0;
+  align-items: center;
+}
+
+.live-zahl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 2px;
+  padding: 4px 20px;
+  border-left: 1px solid var(--farbe-rahmen);
+}
+
+.live-zahl:first-child {
+  padding-left: 4px;
+  border-left: 0;
+}
+
+.live-zahl .feld-beschriftung {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 0;
+  color: var(--farbe-text-grau);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.live-zahl-wert {
+  display: contents;
+}
+
+/* Symbol links in einem roten Quadrat, Zahl groß daneben */
+.live-zahl-wert > .symbol,
+.live-zahl-wert > [data-symbol],
+.live-zahl-wert > .live-punkt {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.live-zahl-wert > b {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-zahl-wert > .symbol {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--farbe-tsg-rot-hell);
+  color: var(--farbe-text);
+}
+
+/* Spieler online: grüner Punkt in einem hellgrünen Quadrat */
+.live-zahl-wert > .live-punkt {
+  justify-self: center;
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: radial-gradient(circle, #408335 0 6px, #E6F2E3 7px);
+}
+
+.live-kasten-zeile > .knopf {
+  margin-left: 12px;
+}
+
+@media (max-width: 1000px) {
+  .live-kasten-zeile {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 16px;
+  }
+
+  .live-kasten-zeile > .knopf {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .live-kasten-zeile {
+    grid-template-columns: 1fr;
+  }
+
+  .live-zahl {
+    padding: 0;
+    border-left: 0;
+  }
+
+  .buehne-schlagzeile {
+    font-size: 30px;
+  }
+}
+
+
+/* =====================================================================
+   SERVER-SEITE – modern
+   ===================================================================== */
+
+/* Zahlen oben: drei Kacheln nebeneinander (wie auf „Unser Netz“) */
+.sv-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  border: 0;
+}
+
+/* Eine Server-Karte: weiß, feiner Rahmen, oben ein schmaler Balken */
+.sv-card {
+  gap: 12px;
+  padding: 22px 20px 18px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+  transition: border-color 0.15s;
+}
+
+.sv-card::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: auto;
+  width: auto;
+  height: 4px;
+  background: var(--farbe-tsg-rot);
+}
+
+.sv-card.is-private::before {
+  background: #282D37;
+}
+
+.sv-card:not(.is-offline):hover {
+  border-color: var(--farbe-tsg-rot);
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+  transform: none;
+}
+
+.sv-card__kind {
+  color: var(--farbe-text-grau);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.sv-card__title {
+  color: var(--farbe-text);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.sv-card__sub {
+  margin-top: -6px;
+  color: var(--farbe-text-grau);
+}
+
+/* Auslastung: Zahl und Balken – Balken als durchgehende, runde Leiste */
+.sv-card__count b {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.sv-meter {
+  gap: 3px;
+}
+
+.sv-meter i {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.sv-card__foot {
+  padding-top: 14px;
+  border-top: 1px solid var(--farbe-rahmen);
+}
+
+/* „Details“: roter Knopf wie überall auf der Seite */
+.sv-card__go {
+  height: 38px;
+  border-radius: 8px;
+  background: var(--farbe-tsg-rot);
+  color: #FFFFFF;
+  font-size: 14px;
+}
+
+.sv-card__go:hover {
+  background: #C50014;
+  color: #FFFFFF;
+}
+
+/* Server-Details: vier Kacheln mit Symbol */
+[data-sd-body] .stat-row {
+  gap: 16px;
+  border: 0;
+}
+
+[data-sd-body] .stat-row .stat,
+[data-sd-body] .stat-row .stat + .stat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+}
+
+[data-sd-body] .stat-row .stat .stat__symbol {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--farbe-tsg-rot-hell);
+  color: var(--farbe-text);
+}
+
+[data-sd-body] .stat-row .stat .stat__symbol .symbol {
+  width: 22px;
+  height: 22px;
+}
+
+[data-sd-body] .stat-row .stat > span:not(.stat__symbol) {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-sd-body] .stat-row .stat b,
+[data-sd-body] .stat-row--4 .stat b {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Linienzeichen in Zug-Karten und Listen (.line) im selben Stil wie .lmark */
+.line {
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: #EC0016;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.line--re,
+.line--rb,
+.line--ire {
+  background: #EC0016;
+}
+
+.line--ice,
+.line--ic,
+.line--ec {
+  background: #282D37;
+}
+
+.line--s {
+  min-width: 0;
+  border-radius: 7px;
+  background: #408335;
+}
+
+@media (max-width: 800px) {
+  .sv-stats,
+  [data-sd-body] .stat-row,
+  [data-sd-body] .stat-row--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* =====================================================================
+   STATISTIKEN – modern
+   ===================================================================== */
+
+/* Sechs Zahlen in drei Spalten (statt sechs enger Spalten) */
+.kpi-grid--6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kpi {
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.kpi__label {
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.kpi__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--farbe-tsg-rot-hell);
+  color: var(--farbe-text);
+}
+
+.kpi__icon .symbol {
+  width: 22px;
+  height: 22px;
+}
+
+.kpi__value {
+  margin-top: 10px;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Balken (Zuggattungen, Pünktlichkeit, Rangliste): dicker und rund */
+.hbar__track {
+  height: 10px;
+  border-radius: 5px;
+}
+
+.hbar__fill {
+  border-radius: 5px;
+  background: var(--farbe-tsg-rot);
+}
+
+.bar,
+.r-bar {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.bar > span,
+.r-bar > span {
+  border-radius: 4px;
+}
+
+.r-bar > span {
+  background: var(--farbe-tsg-rot);
+}
+
+.rank-list .r-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 800px) {
+  .kpi-grid--6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Diagramm „Spieler online“: Linie und Fläche in DB-Rot statt Blau */
+.chart {
+  --viz: #EC0016;
+}
+
+.chart .viz-line {
+  stroke-width: 2.5;
+}
+
+/* Symbole in Server-Karten und Abschnitts-Überschriften der Details */
+.sv-card__kind .symbol {
+  width: 15px;
+  height: 15px;
+}
+
+.sd-sec__title .symbol {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 640px) {
+  /* Handy: ©-Kasten der Bühne oben rechts, damit er nicht auf dem Knopf liegt */
+  .buehne > .bild-rahmen > .bild-copyright {
+    top: 16px;
+    bottom: auto;
+    right: 16px;
+  }
+
+  /* Zahlen-Kacheln (Netz, Server) zu zweit nebeneinander */
+  [data-net-stats],
+  .sv-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 }

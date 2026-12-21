@@ -566,4 +566,6 @@ window.TSG_I18N.en = {
   "<b>{n}</b> gerade im Team {team}": "<b>{n}</b> in the {team} team right now",
   "Deine Anmeldung beim Server ist abgelaufen. Melde dich einmal neu mit Roblox an, dann kannst du wieder Trainings und Neuigkeiten erstellen.": "Your sign-in with the server has expired. Sign in again with Roblox once and you can create trainings and news again.",
   "Deine Anmeldung ist abgelaufen. Bitte melde dich neu mit Roblox an.": "Your sign-in has expired. Please sign in again with Roblox.",
+  "Video auf YouTube ansehen": "Watch the video on YouTube",
+  "Öffnet sich in einem neuen Tab": "Opens in a new tab",
 };

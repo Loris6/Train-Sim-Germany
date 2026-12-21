@@ -14,13 +14,16 @@
      Discord: 128 × 128 (Emoji), 64 × 64 (Rollen-Symbol), 512 × 512 (Server-Bild)
 
    KLICK-STILE (für Knöpfe, z. B. Roblox-ImageButton)
-     „Normal“ ist das Symbol wie bisher. Die 5 Klick-Stile malen das Symbol auf
-     einen Knopf – jeweils in 3 Zuständen: normal, hover (Maus darüber) und
-     gedrückt. In Roblox: Image = normal, HoverImage = hover, PressedImage = gedrückt.
+     „Normal“ ist das Symbol wie bisher. Dazu gibt es 10 Klick-Stile, jeweils in
+     3 Zuständen: normal, hover (Maus darüber) und gedrückt.
+       – 5 Linien-Stile: das Symbol selbst reagiert (Linie dicker, rot, heller/dunkler,
+         Strich darunter) – ohne Fläche dahinter.
+       – 5 Knopf-Stile: das Symbol liegt auf einer Fläche (rot, umrandet, Kreis …). In Roblox: Image = normal, HoverImage = hover, PressedImage = gedrückt.
 
    LEGENDE
      1. Einstellungen aus dem Formular lesen
-     1b. Die 5 Klick-Stile
+     1b. Die Klick-Stile
+     1c. Zusatz für jedes Symbol (öffnen, schließen, an, aus, neu)
      2. SVG-Text für ein Symbol bauen
      3. SVG in ein PNG umwandeln
      4. Herunterladen (eine Datei)
@@ -39,7 +42,10 @@
   const PAKET_GRUPPEN = typeof SYMBOL_PAKET_GRUPPEN !== 'undefined' ? SYMBOL_PAKET_GRUPPEN : {};
 
   // Pfad(e) eines Symbols suchen – erst in den Symbolen der Webseite, dann im Paket
-  const eintragVon = (name) => SYMBOL_PFADE[name] || PAKET[name];
+  // Eigene, für TSG gezeichnete Symbole (symbole-eigene.js): Roblox-Steuerung, Bahnbetrieb, Fahrzeuge, Wahrzeichen
+  const EIGENE = typeof SYMBOL_EIGENE !== 'undefined' ? SYMBOL_EIGENE : {};
+  const EIGENE_GRUPPEN = typeof SYMBOL_EIGENE_GRUPPEN !== 'undefined' ? SYMBOL_EIGENE_GRUPPEN : {};
+  const eintragVon = (name) => SYMBOL_PFADE[name] || EIGENE[name] || PAKET[name];
 
   // Kleines Vorschaubild für die Kärtchen (gleiche Linie wie symbol() aus symbole.js)
   function vorschauBild(name) {
@@ -69,21 +75,99 @@
       form: $('[data-symbol-form]').value,
       // "normal" oder einer der Klick-Stile aus KLICK_STILE (1b)
       stil: $('[data-symbol-stil]') ? $('[data-symbol-stil]').value : 'normal',
+      // Zusatz unten rechts (z. B. „schließen“ = rotes × ) – siehe 1c
+      zusatz: $('[data-symbol-zusatz]') ? $('[data-symbol-zusatz]').value : '',
     };
   }
 
   /* ---------------------------------------------------------------------
+     1c. ZUSATZ FÜR JEDES SYMBOL (öffnen, schließen, an, aus, neu)
+     So wird aus jedem Symbol z. B. „Chat öffnen“ und „Chat schließen“:
+     unten rechts sitzt ein kleiner runder Kreis mit +, ×, Haken oder Minus
+     („neu“ = roter Punkt oben rechts). Damit sich Kreis und Linien nicht
+     berühren, wird um den Kreis herum ein Stück des Symbols ausgespart
+     (SVG-Maske: weiß = sichtbar, schwarz = ausgespart).
+     „paar“ = zwei Bilder auf einmal: öffnen UND schließen.
+     --------------------------------------------------------------------- */
+  const ZUSAETZE = {
+    oeffnen: { x: 18.5, y: 18.5, r: 4.3, zeichen: 'M18.5 16.4v4.2M16.4 18.5h4.2' },
+    schliessen: { x: 18.5, y: 18.5, r: 4.3, zeichen: 'M17 17l3 3M20 17l-3 3' },
+    an: { x: 18.5, y: 18.5, r: 4.3, zeichen: 'M16.6 18.6l1.3 1.3 2.5-2.6' },
+    aus: { x: 18.5, y: 18.5, r: 4.3, zeichen: 'M16.4 18.5h4.2' },
+    neu: { x: 19, y: 5, r: 3, zeichen: '' },
+  };
+  // Welche Bilder ein Symbol bekommt: [Namensteil, Einstellungen]
+  function zusatzVarianten(e) {
+    if (e.zusatz === 'paar') return [['oeffnen', { ...e, zusatz: 'oeffnen' }], ['schliessen', { ...e, zusatz: 'schliessen' }]];
+    return [[e.zusatz || '', e]];
+  }
+  // Maske (aussparen) und Kreis für einen Zusatz. flaecheRot = der Grund ist schon rot → Kreis weiß.
+  function zusatzTeile(zusatz, flaecheRot) {
+    const z = ZUSAETZE[zusatz];
+    if (!z) return { maske: '', kreis: '', maskeAn: '' };
+    const kreisFarbe = flaecheRot ? WEISS : ROT;
+    const zeichenFarbe = flaecheRot ? ROT : WEISS;
+    return {
+      maske: `<mask id="zusatz" maskUnits="userSpaceOnUse" x="-12" y="-12" width="48" height="48">`
+        + '<rect x="-12" y="-12" width="48" height="48" fill="#FFFFFF"/>'
+        + `<circle cx="${z.x}" cy="${z.y}" r="${(z.r + 1.4).toFixed(1)}" fill="#000000"/></mask>`,
+      maskeAn: ' mask="url(#zusatz)"',
+      kreis: `<circle cx="${z.x}" cy="${z.y}" r="${z.r}" fill="${kreisFarbe}"/>`
+        + (z.zeichen ? `<path d="${z.zeichen}" fill="none" stroke="${zeichenFarbe}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>` : ''),
+    };
+  }
+  const ROTE_FLAECHEN = [ROT, '#C50014', '#9E0012', '#F5303F'];
+
+  /* ---------------------------------------------------------------------
      1b. DIE 5 KLICK-STILE
      Jeder Stil hat 3 Zustände. Was ein Zustand bedeutet:
-       flaeche = Farbe des Knopfes      rand  = Farbe des Randes (leer = kein Rand)
+       flaeche = Farbe des Knopfes (leer = keine Fläche, nur Linien)
+       rand    = Farbe des Randes (leer = kein Rand)
        linie   = Farbe des Symbols      akzent = Farbe des roten Symbol-Teils
+       breite  = Dicke der Linien (normal 1.4)
+       deckkraft = 1 = voll sichtbar, 0.6 = etwas durchsichtig
+       balken  = Farbe eines Strichs unter dem Symbol (leer = kein Strich)
        klein   = Symbol etwas kleiner (sieht „eingedrückt“ aus)
        hoehe   = nur 3D-Knopf: wie weit der Knopf über seiner Kante steht
      form: "rund" (abgerundetes Quadrat) oder "kreis"
      --------------------------------------------------------------------- */
   const WEISS = '#FFFFFF';
   const DUNKEL = '#1F2421';
+  const GRAU = '#8A909A';
   const KLICK_STILE = {
+    // ----- Linien-Stile: keine Fläche, das Symbol selbst ändert sich -----
+    dicker: {
+      name: 'Linie wird dicker',
+      normal: { linie: DUNKEL, akzent: ROT, breite: 1.4 },
+      hover: { linie: DUNKEL, akzent: ROT, breite: 2 },
+      gedrueckt: { linie: ROT, akzent: ROT, breite: 2, klein: true },
+    },
+    linienrot: {
+      name: 'Linie wird rot',
+      normal: { linie: DUNKEL, akzent: ROT, breite: 1.4 },
+      hover: { linie: ROT, akzent: ROT, breite: 1.4 },
+      gedrueckt: { linie: '#9E0012', akzent: '#9E0012', breite: 1.6, klein: true },
+    },
+    hellDunkel: {
+      name: 'Grau → dunkel (wie Reiter)',
+      normal: { linie: GRAU, akzent: GRAU, breite: 1.4 },
+      hover: { linie: DUNKEL, akzent: ROT, breite: 1.4 },
+      gedrueckt: { linie: ROT, akzent: ROT, breite: 1.8 },
+    },
+    strich: {
+      name: 'Roter Strich darunter',
+      normal: { linie: DUNKEL, akzent: ROT, breite: 1.4 },
+      hover: { linie: DUNKEL, akzent: ROT, breite: 1.4, balken: ROT, balkenBreite: 10 },
+      gedrueckt: { linie: ROT, akzent: ROT, breite: 1.6, balken: ROT, balkenBreite: 24 },
+    },
+    weissLinie: {
+      name: 'Weiß für dunkle Roblox-Menüs',
+      dunklerGrund: true,   // Vorschau auf dunklem Grund zeigen (sonst unsichtbar)
+      normal: { linie: WEISS, akzent: WEISS, breite: 1.4, deckkraft: 0.65 },
+      hover: { linie: WEISS, akzent: ROT, breite: 1.8, deckkraft: 1 },
+      gedrueckt: { linie: ROT, akzent: ROT, breite: 1.8, klein: true },
+    },
+    // ----- Knopf-Stile: das Symbol liegt auf einer Fläche -----
     rot: {
       name: 'Rot gefüllt',
       form: 'rund',
@@ -130,10 +214,16 @@
     const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
     const stil = KLICK_STILE[e.stil];
     const z = stil[zustand];
-    const ecke = stil.form === 'kreis' ? 17 : 8;
+    const ecke = stil.form === 'kreis' ? 17 : 8;   // nur für Knopf-Stile
     let knopf = '';
     let verschiebung = 0; // nur beim 3D-Knopf: Symbol mit der Fläche nach unten schieben
-    if (z.kante) {
+    if (!z.flaeche) {
+      // Linien-Stil: keine Fläche. Höchstens ein roter Strich unter dem Symbol.
+      if (z.balken) {
+        const breite = z.balkenBreite || 12;
+        knopf = `<rect x="${12 - breite / 2}" y="27" width="${breite}" height="2" rx="1" fill="${z.balken}"/>`;
+      }
+    } else if (z.kante) {
       // 3D-Knopf: unten die dunkle Kante, darüber die Fläche (gedrückt = Fläche rutscht runter)
       const hoch = 34 - 2.5;
       const oben = -5 + (2.5 - z.hoehe);
@@ -147,12 +237,15 @@
     }
     // „klein“: Symbol um die Mitte (12, 12) auf 90 % verkleinern
     const lage = `translate(0 ${verschiebung})${z.klein ? ' translate(12 12) scale(0.9) translate(-12 -12)' : ''}`;
+    const zusatz = zusatzTeile(e.zusatz, ROTE_FLAECHEN.includes(z.flaeche));
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${e.groesse}" height="${e.groesse}" viewBox="-6 -6 36 36">`
+      + zusatz.maske
       + knopf
-      + `<g transform="${lage}" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
+      + `<g transform="${lage}">`
+      + `<g${zusatz.maskeAn} fill="none" stroke-width="${z.breite || 1.4}" opacity="${z.deckkraft || 1}" stroke-linecap="round" stroke-linejoin="round">`
       + `<path d="${pfad}" stroke="${z.linie}"/>`
       + (akzent ? `<path d="${akzent}" stroke="${z.akzent}"/>` : '')
-      + '</g></svg>';
+      + '</g>' + zusatz.kreis + '</g></svg>';
   }
 
   /* ---------------------------------------------------------------------
@@ -167,12 +260,26 @@
     const flaeche = 24 + rand * 2;
     const ecke = e.form === 'kreis' ? flaeche / 2 : e.form === 'rund' ? flaeche * 0.22 : 0;
     const hinten = e.hintergrund ? `<rect x="${-rand}" y="${-rand}" width="${flaeche}" height="${flaeche}" rx="${ecke}" fill="${e.hintergrund}"/>` : '';
+    const zusatz = zusatzTeile(e.zusatz, e.hintergrund === ROT);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${e.groesse}" height="${e.groesse}" viewBox="${-rand} ${-rand} ${flaeche} ${flaeche}">`
+      + zusatz.maske
       + hinten
-      + `<g fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
+      + `<g${zusatz.maskeAn} fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
       + `<path d="${pfad}" stroke="${e.linie}"/>`
       + (akzent ? `<path d="${akzent}" stroke="${e.linie === ROT ? ROT : e.akzent}"/>` : '')
-      + '</g></svg>';
+      + '</g>' + zusatz.kreis + '</svg>';
+  }
+
+  // Alle Bilder für ein Symbol: [[Namensteile], SVG-Text]
+  // Normal = 1 Bild. Klick-Stil = 3 (normal, hover, gedrückt). Zusatz „Paar“ = doppelt so viele.
+  function bilderFuer(name, e) {
+    const liste = [];
+    zusatzVarianten(e).forEach(([teil, ve]) => {
+      const vorne = teil ? [teil] : [];
+      if (istKlickStil(ve)) ZUSTAENDE.forEach((z) => liste.push([vorne.concat(z), knopfSvg(name, ve, z)]));
+      else liste.push([vorne, svgText(name, ve)]);
+    });
+    return liste;
   }
 
   /* ---------------------------------------------------------------------
@@ -212,20 +319,24 @@
 
   async function einzeln(name, art) {
     const e = einstellungen();
-    if (istKlickStil(e)) {
-      // Klick-Stil: 3 Bilder (normal, hover, gedrückt) zusammen in einer ZIP-Datei
-      const dateien = [];
-      for (const zustand of ZUSTAENDE) {
-        const svg = knopfSvg(name, e, zustand);
-        const daten = art === 'svg' ? new TextEncoder().encode(svg) : new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer());
-        dateien.push({ name: `tsg-${name}-${e.stil}-${zustand}-${e.groesse}.${art}`, daten });
-      }
-      speichern(zipBauen(dateien), `tsg-${name}-${e.stil}-${e.groesse}-${art}.zip`);
+    const bilder = bilderFuer(name, e);
+    const datenVon = async (svg) => (art === 'svg' ? new TextEncoder().encode(svg) : new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer()));
+    if (bilder.length === 1) {
+      // Ein Bild: direkt speichern
+      const [teile, svg] = bilder[0];
+      const extra = teile.length ? `-${teile.join('-')}` : '';
+      const datei = dateiname(name + extra, e, art);
+      if (art === 'svg') speichern(new Blob([svg], { type: 'image/svg+xml' }), datei);
+      else speichern(await pngAus(svg, e.groesse), datei);
       return;
     }
-    const svg = svgText(name, e);
-    if (art === 'svg') speichern(new Blob([svg], { type: 'image/svg+xml' }), dateiname(name, e, 'svg'));
-    else speichern(await pngAus(svg, e.groesse), dateiname(name, e, 'png'));
+    // Mehrere Bilder (Klick-Stil oder Paar): zusammen in einer ZIP-Datei
+    const dateien = [];
+    for (const [teile, svg] of bilder) {
+      dateien.push({ name: `tsg-${name}-${teile.join('-')}-${e.groesse}.${art}`, daten: await datenVon(svg) });
+    }
+    const stil = istKlickStil(e) ? `-${e.stil}` : '';
+    speichern(zipBauen(dateien), `tsg-${name}${stil}${e.zusatz ? `-${e.zusatz}` : ''}-${e.groesse}-${art}.zip`);
   }
 
   /* ---------------------------------------------------------------------
@@ -323,9 +434,10 @@
   async function alleAlsZip(knopf) {
     const e = einstellungen();
     const komplett = knopf.dataset.symbolAlle === 'komplett';
-    const namen = Object.keys(SYMBOL_PFADE).concat(komplett ? Object.keys(PAKET) : []);
+    // Webseite = Symbole der Webseite + eigene TSG-Symbole. Komplett = zusätzlich das Paket.
+    const namen = Object.keys(SYMBOL_PFADE).concat(Object.keys(EIGENE), komplett ? Object.keys(PAKET) : []);
     const klick = istKlickStil(e);
-    const ordner = `tsg-symbole-${komplett ? 'komplett-' : ''}${klick ? `${e.stil}-` : ''}${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
+    const ordner = `tsg-symbole-${komplett ? 'komplett-' : ''}${klick ? `${e.stil}-` : ''}${e.zusatz ? `${e.zusatz}-` : ''}${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
     const dateien = [];
     if (klick) {
       dateien.push({ name: `${ordner}/LIESMICH.txt`, daten: new TextEncoder().encode(LIESMICH_KLICK) });
@@ -337,9 +449,9 @@
     knopf.disabled = true;
     for (let i = 0; i < namen.length; i++) {
       knopf.textContent = `Erzeuge ${i + 1} von ${namen.length} …`;
-      // Normal: ein Bild pro Symbol. Klick-Stil: drei Bilder (je ein Ordner pro Zustand).
-      const teile = klick ? ZUSTAENDE.map((z) => [`${z}/`, knopfSvg(namen[i], e, z)]) : [['', svgText(namen[i], e)]];
-      for (const [unterordner, svg] of teile) {
+      // Normal: ein Bild pro Symbol. Klick-Stil / Paar: mehrere Bilder (je ein Unterordner).
+      for (const [teile, svg] of bilderFuer(namen[i], e)) {
+        const unterordner = teile.length ? `${teile.join('/')}/` : '';
         const png = new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer());
         dateien.push({ name: `${ordner}/png/${unterordner}${namen[i]}.png`, daten: png });
         dateien.push({ name: `${ordner}/svg/${unterordner}${namen[i]}.svg`, daten: new TextEncoder().encode(svg) });
@@ -371,6 +483,19 @@
   $('[data-symbol-anzahl]').textContent = `(${namen.length})`;
   raster.innerHTML = namen.map(kaertchen).join('');
 
+  // Eigene TSG-Symbole: Raster pro Thema
+  const eigeneBereich = $('[data-eigene-gruppen]');
+  const eigeneAnzahl = Object.keys(EIGENE).length;
+  if ($('[data-eigene-anzahl]')) $('[data-eigene-anzahl]').textContent = `(${eigeneAnzahl})`;
+  if (eigeneBereich) {
+    eigeneBereich.innerHTML = Object.keys(EIGENE_GRUPPEN).map((titel) => `<div class="symbol-gruppe" data-gruppe>
+        <h3>${titel} <small class="symbol-anzahl">(${EIGENE_GRUPPEN[titel].length})</small></h3>
+        <div class="symbol-raster">${EIGENE_GRUPPEN[titel].map(kaertchen).join('')}</div>
+      </div>`).join('');
+  }
+  const webseiteKnopf = $('[data-symbol-alle="webseite"]');
+  if (webseiteKnopf) webseiteKnopf.lastChild.textContent = `TSG-Symbole als ZIP (${namen.length + eigeneAnzahl} Symbole)`;
+
   /* ---------------------------------------------------------------------
      7. KOMPLETTPAKET: RASTER PRO THEMA
      --------------------------------------------------------------------- */
@@ -385,7 +510,7 @@
   }
   const komplettKnopf = $('[data-symbol-alle="komplett"]');
   if (komplettKnopf) {
-    if (paketAnzahl) komplettKnopf.lastChild.textContent = `Komplettpaket als ZIP (${(namen.length + paketAnzahl).toLocaleString('de-DE')} Symbole)`;
+    if (paketAnzahl) komplettKnopf.lastChild.textContent = `Komplettpaket als ZIP (${(namen.length + eigeneAnzahl + paketAnzahl).toLocaleString('de-DE')} Symbole)`;
     else komplettKnopf.hidden = true;
   }
 
@@ -396,26 +521,32 @@
   function vorschau() {
     const e = einstellungen();
     const klick = istKlickStil(e);
-    const klein = { ...e, groesse: 96 };
+    // Vorschau-Symbol: bei einem Zusatz der Chat (zeigt gut „öffnen/schließen“), sonst der Zug
+    const vorschauName = e.zusatz && EIGENE.chatOeffnen ? 'chatTippen' : 'zug';
+    const klein = { ...e, groesse: 96, zusatz: e.zusatz === 'paar' ? 'schliessen' : e.zusatz };
     // Bei Klick-Stilen bestimmt der Stil die Farben – die anderen Felder sind dann aus
     document.querySelectorAll('[data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form]').forEach((feld) => { feld.disabled = klick; });
     const zustaende = $('[data-symbol-zustaende]');
     if (klick) {
       vorschauBilder = {};
-      ZUSTAENDE.forEach((z) => { vorschauBilder[z] = alsBild(knopfSvg('zug', klein, z)); });
+      ZUSTAENDE.forEach((z) => { vorschauBilder[z] = alsBild(knopfSvg(vorschauName, klein, z)); });
       $('[data-symbol-vorschau]').src = vorschauBilder.normal;
-      zustaende.innerHTML = ZUSTAENDE.map((z) => `<figure><img src="${vorschauBilder[z]}" data-ohne-copyright alt="" width="56" height="56"><figcaption>${ZUSTAND_NAME[z]}</figcaption></figure>`).join('');
+      const dunkel = KLICK_STILE[e.stil].dunklerGrund ? ' class="auf-dunkel"' : '';
+      zustaende.innerHTML = ZUSTAENDE.map((z) => `<figure><img${dunkel} src="${vorschauBilder[z]}" data-ohne-copyright alt="" width="56" height="56"><figcaption>${ZUSTAND_NAME[z]}</figcaption></figure>`).join('');
       zustaende.hidden = false;
+      $('[data-symbol-vorschau]').classList.toggle('auf-dunkel', Boolean(dunkel));
     } else {
       vorschauBilder = {};
-      $('[data-symbol-vorschau]').src = alsBild(svgText('zug', klein));
+      $('[data-symbol-vorschau]').classList.remove('auf-dunkel');
+      $('[data-symbol-vorschau]').src = alsBild(svgText(vorschauName, klein));
       zustaende.hidden = true;
     }
     $('[data-symbol-hinweis]').textContent = `Download: ${e.groesse} × ${e.groesse} Pixel${e.zweck === 'roblox' ? ' – passt für Roblox' : e.zweck === 'discord' ? ' – passt für Discord' : ''}.`
       + (klick ? ` Stil „${KLICK_STILE[e.stil].name}“: pro Symbol 3 Bilder (normal, hover, gedrückt) – fahr mit der Maus über die große Vorschau und klick darauf.` : '')
-      + (!klick && e.hintergrund === ROT ? ' Auf rotem Hintergrund sind die Linien weiß.' : '');
+      + (!klick && e.hintergrund === ROT ? ' Auf rotem Hintergrund sind die Linien weiß.' : '')
+      + (e.zusatz === 'paar' ? ' Zusatz „Paar“: jedes Symbol zweimal – mit + (öffnen) und mit × (schließen).' : '');
   }
-  document.querySelectorAll('[data-symbol-groesse], [data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form], [data-symbol-stil]')
+  document.querySelectorAll('[data-symbol-groesse], [data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form], [data-symbol-stil], [data-symbol-zusatz]')
     .forEach((feld) => feld.addEventListener('change', vorschau));
   vorschau();
 

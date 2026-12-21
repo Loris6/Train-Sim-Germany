@@ -47,9 +47,9 @@ Alle Seiten haben denselben Kopf (Leiste oben) und denselben Fuß (dunkler Berei
 
 Die Seite ist eine installierbare Web-App (PWA): Auf dem Handy über „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ im Menü, am PC über das Installieren-Symbol in der Adressleiste. Danach startet sie wie eine eigene App mit Icon und funktioniert auch offline.
 
-**Logo:** `assets/img/logo.svg` ist das Zeichen – ohne Kachel oder Hintergrund: ein Zug von der Seite mit dunklem Fensterband und Streifen in Schwarz-Rot-Gold auf der Schiene. Es funktioniert auf hellem und dunklem Hintergrund. `assets/img/logo-white.svg` ist die einfarbig weiße Variante für rote oder dunkle Flächen, `assets/img/favicon.svg` die quadratische Fassung für den Browser-Tab. Die App heißt überall nur **„Train Sim Germany“** (Titel, Startbildschirm, Manifest). Als PNG mit transparentem Hintergrund: `assets/icons/logo-1024.png` und `logo-white-1024.png`.
+**Logo:** `assets/img/logo.svg` ist das Zeichen – bewusst schlicht und flach (keine Verläufe, kein Glanz): eine Zugnase von der Seite in DB-Rot mit ausgespartem Fensterband, darunter die Schiene. `assets/img/logo-white.svg` ist die einfarbig weiße Variante für rote oder dunkle Flächen, `assets/img/favicon.svg` die quadratische Fassung (weiß auf Rot) für den Browser-Tab. Die App heißt überall nur **„Train Sim Germany“** (Titel, Startbildschirm, Manifest). Als PNG mit transparentem Hintergrund: `assets/icons/logo-1024.png` und `logo-white-1024.png`.
 
-Das App-Icon ist gleichzeitig das Spielbild auf Roblox. Vorlage ist `assets/img/app-icon.svg` (das Zeichen mittig auf Weiß – Startbildschirme brauchen eine Fläche), daraus sind alle Größen erzeugt:
+Das App-Icon ist gleichzeitig das Spielbild auf Roblox. Vorlage ist `assets/img/app-icon.svg` (das Zeichen in Weiß mittig auf DB-Rot – Startbildschirme brauchen eine Fläche), daraus sind alle Größen erzeugt:
 
 | Datei | Wofür |
 |---|---|
@@ -218,7 +218,15 @@ meinSymbol: ["M4 12h16", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
 
 Das neue Symbol erscheint automatisch auch auf `symbole.html` zum Herunterladen. Die Haupt-Symbole der Seiten heißen `netz`, `server`, `training`, `linie`, `zug`, `spieler`, `haus`, `zeitung` und `diagramm`.
 
-**Klick-Stile:** Auf `symbole.html` gibt es neben „Normal“ fünf klickbare Stile (Rot gefüllt, Umrandet, Kreis, Dunkel, 3D-Knopf). Jedes Symbol kommt dann als Knopf in 3 Bildern: `normal`, `hover` und `gedrueckt` – in Roblox für `Image`, `HoverImage` und `PressedImage` eines ImageButtons. Die Stile stehen in `KLICK_STILE` in `assets/js/symbol-download.js`.
+**Klick-Stile:** Auf `symbole.html` gibt es neben „Normal“ zehn klickbare Stile, je mit 3 Bildern `normal`, `hover` und `gedrueckt` (in Roblox für `Image`, `HoverImage` und `PressedImage` eines ImageButtons):
+- **5 Linien-Stile** – das Symbol selbst reagiert: Linie wird dicker, Linie wird rot, grau → dunkel (wie Reiter), roter Strich darunter, weiß für dunkle Roblox-Menüs.
+- **5 Knopf-Stile** – das Symbol liegt auf einer Fläche: rot gefüllt, umrandet, Kreis, dunkel, 3D-Knopf.
+
+Die Stile stehen in `KLICK_STILE` in `assets/js/symbol-download.js`.
+
+**Zusatz für jedes Symbol:** „Öffnen (+)“, „Schließen (×)“, „An (Haken)“, „Aus (Minus)“ und „Neu (roter Punkt)“ setzen einen kleinen Kreis unten rechts an jedes Symbol – so wird z. B. aus `chatOeffnen` auch „Chat schließen“. „Paar“ lädt beide Varianten (öffnen und schließen) auf einmal.
+
+**Eigene TSG-Symbole** (`assets/js/symbole-eigene.js`, 103 Stück, selbst gezeichnet): Roblox-Steuerung (Chat öffnen/schließen, Nachricht, Ton/Mikrofon an/aus, Vollbild, Inventar, Teleport …), Bahnbetrieb (Türen, Stromabnehmer, Signal, Weiche, Zugfunk …), Fahrzeuge (ICE, Regionalzug, S-Bahn, U-Bahn, Tram, Loks, Güterwagen, Schwebebahn …) und Wahrzeichen (Magdeburger Dom, Brandenburger Tor, Fernsehturm, Kölner Dom, Elbphilharmonie, Holstentor, Frauenkirche …). Neues Symbol: eine Zeile in `SYMBOL_EIGENE` und den Namen in `SYMBOL_EIGENE_GRUPPEN` eintragen.
 
 Das **Komplettpaket** (`assets/js/symbole-paket.js`, 2.318 weitere Symbole) ist aus den freien [Tabler Icons](https://tabler.io/icons) (MIT-Lizenz, © Paweł Kuna, Lizenz in `assets/symbole-paket-LIZENZ.txt`) in den Stil der Webseite umgewandelt: Linie 1,4 und das kleinste Detail in DB-Rot. Es wird nur auf `symbole.html` geladen. Die Seite zeigt den Download nur dem Rang Chief Engineer – das ist eine Sperre in der Anzeige, die Dateien selbst sind öffentlich.
 
@@ -229,6 +237,14 @@ npm install --prefix /tmp/icons @phosphor-icons/web simple-icons-font
 pip install fonttools brotli
 python3 tools/build_icons.py /tmp/icons/node_modules
 ```
+
+## Linienzeichen
+
+Linien wie RE1, S5 oder ICE28 erscheinen überall als flaches, abgerundetes Schild in der Farbe der Zugart: **S-Bahn grün**, **Regionalverkehr DB-Rot**, **Fernverkehr dunkel**. Links steht die Zugart, rechts fett die Nummer (`lineMark()` in `app.js`, Aussehen `.lmark` in `tsg.css`).
+
+## Keine Einbettungen
+
+Auf der Webseite ist nichts Fremdes eingebettet (keine YouTube-Player, keine Widgets). Gehört zu einer Neuigkeit ein YouTube-Video, zeigt die Seite nur eine Link-Karte; YouTube öffnet sich erst nach dem Antippen in einem neuen Tab. Eigene Videos laufen im eigenen Player.
 
 ## Lokal starten
 

@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200">
-  <!-- Logo von Train Sim Germany, einfarbig weiß (für rote oder dunkle Flächen). Fensterband und Streifen sind ausgespart. -->
-  <defs><mask id="tsgw"><path d="M56 24H248C316 24 366 64 394 134C400 150 390 168 372 168H28C16 168 9 157 12 146L46 32C48 27 51 24 56 24Z" fill="#fff"/><path d="M68 54H262C304 56 340 78 362 110H68C61 110 56 105 56 98V66C56 59 61 54 68 54Z" fill="#000"/><g fill="#000"><rect x="0" y="126" width="400" height="12"/><rect x="0" y="144" width="400" height="12"/></g></mask></defs>
-  <rect width="400" height="200" fill="#FFFFFF" mask="url(#tsgw)"/>
-  <rect x="34" y="188" width="362" height="11" rx="5.5" fill="#FFFFFF"/><rect x="2" y="188" width="20" height="11" rx="5.5" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 8 76 37" width="304" height="148">
+  <!-- Logo von Train Sim Germany – einfarbig weiß für dunkle oder rote Flächen. -->
+  <!-- Zugnase von der Seite: eine Fläche mit gerader Oberseite und runder Front, das Fensterband ist ausgespart. -->
+  <path fill-rule="evenodd" d="M8 10H54A26 26 0 0 1 80 36H8ZM8 17H54a2 2 0 0 1 0 4H8Z" fill="#FFFFFF"/>
+  <!-- Darunter die Schiene. -->
+  <rect x="8" y="40" width="72" height="3" rx="1.5" fill="#FFFFFF"/>
 </svg>

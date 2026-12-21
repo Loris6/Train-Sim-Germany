@@ -396,10 +396,11 @@
   // exact: genaue Zahl wie bei Roblox (ab 10 Millionen kurz)
   const FORMATS = { fmt: (n) => fmt(Math.round(n)), exact: (n) => (n >= 1e7 ? compact(Math.round(n)) : fmt(Math.round(n))), compact: (n) => compact(Math.round(n)), pct: (n) => pct(n, 1), km: (n) => compact(Math.round(n)) };
   const countHtml = (n, format = 'fmt', key = '') => `<span data-count="${+n || 0}" data-fmt="${format}" data-count-key="${esc(key)}">${FORMATS[format](+n || 0)}</span>`;
-  function kpi({ label, num, format = 'fmt', ic, live = false, spark = null, note = '', key = '', bindKey = '' }) {
+  // sym = Name eines Symbols aus symbole.js (modern, mit rotem Akzent); ic = altes Schrift-Symbol (z. B. Discord-Logo)
+  function kpi({ label, num, format = 'fmt', ic, sym = '', live = false, spark = null, note = '', key = '', bindKey = '' }) {
     const value = bindKey ? `<span data-bind="${bindKey}">${FORMATS[format](num)}</span>` : countHtml(num, format, key || label);
     return `<div class="kpi">
-      <span class="kpi__label"><span class="kpi__icon">${icon(ic)}</span>${label}</span>
+      <span class="kpi__label"><span class="kpi__icon">${sym ? window.symbol(sym) : icon(ic)}</span>${label}</span>
       <span class="kpi__value">${value}</span>
       <span class="kpi__foot">${live ? `<span class="delta delta--live"><span class="live-dot live-dot--sm"></span>${t('Live')}</span>` : `<span class="delta delta--note">${note}</span>`}${spark ? sparkline(spark) : ''}</span>
     </div>`;
@@ -429,12 +430,12 @@
     }
     const box = $('[data-kpis="stats"]');
     box.innerHTML = [
-      kpi({ label: t('Besuche gesamt'), num: s.visits, format: 'exact', live: L && !s.restricted, note: s.restricted ? t('verschiedene Spieler') : t('laut Roblox'), ic: 'ph-game-controller', key: 'st-visits' }),
-      kpi({ label: t('Favoriten'), num: s.favorites, format: 'exact', live: L, ic: 'ph-star', key: 'st-favs' }),
-      kpi({ label: t('Gruppenmitglieder'), num: s.groupMembers, format: 'compact', live: L, ic: 'ph-users-three', key: 'st-group' }),
+      kpi({ label: t('Besuche gesamt'), num: s.visits, format: 'exact', live: L && !s.restricted, note: s.restricted ? t('verschiedene Spieler') : t('laut Roblox'), sym: 'spielkonsole', key: 'st-visits' }),
+      kpi({ label: t('Favoriten'), num: s.favorites, format: 'exact', live: L, sym: 'stern', key: 'st-favs' }),
+      kpi({ label: t('Gruppenmitglieder'), num: s.groupMembers, format: 'compact', live: L, sym: 'gruppe', key: 'st-group' }),
       kpi({ label: 'Discord', num: s.discordMembers, format: 'compact', live: L, ic: 'si-discord', key: 'st-discord' }),
-      kpi({ label: t('Gefahrene km'), num: g.total.km, format: 'km', note: t('gesamt'), ic: 'ph-path', key: 'st-km' }),
-      kpi({ label: t('Fahrten heute'), num: g.today.trips, note: t('heute'), ic: 'ph-train', key: 'st-trips' }),
+      kpi({ label: t('Gefahrene km'), num: g.total.km, format: 'km', note: t('gesamt'), sym: 'linie', key: 'st-km' }),
+      kpi({ label: t('Fahrten heute'), num: g.today.trips, note: t('heute'), sym: 'zug', key: 'st-trips' }),
     ].join('');
     countUp(box);
   }
@@ -548,7 +549,7 @@
   // Streifendiagramm als Rangliste (Statistikseite und Meine Statistik)
   const routeList = (rows, max) => rows.map((d, i) => `<li>
       <span class="rank-num">${i + 1}</span>
-      <span class="r-main">${routeNo(d.route)}<span>${esc(t(d.route.title))}</span></span>
+      <span class="r-main">${d.route.line ? lineMark(d.route.cat, d.route.line) : routeNo(d.route)}<span>${esc(t(d.route.title))}</span></span>
       <span class="r-val">${fmt(d.value)} <small>${t('Fahrten')}</small></span>
       <span class="r-bar"><span style="width:${max ? (d.value / max) * 100 : 0}%"></span></span>
     </li>`).join('');
@@ -999,7 +1000,7 @@
     const full = c.max && c.players >= c.max;
     return `<article class="sv-card${c.private ? ' is-private' : ''}">
       <div class="sv-card__top">
-        <span class="sv-card__kind">${icon(c.private ? 'ph-lock' : 'ph-cell-signal-high')}${kind}</span>
+        <span class="sv-card__kind">${window.symbol(c.private ? 'schloss' : 'wlan')}${kind}</span>
         <span class="sv-card__live"><i></i>${full ? t('Voll') : t('Live')}</span>
       </div>
       <h3 class="sv-card__title">${esc(c.title)}</h3>
@@ -1027,10 +1028,9 @@
     const all = list0 || [];
     const players = isLive ? Math.max(state.online, live.data ? live.data.online : 0) : state.online;
     const free = all.reduce((sum, x) => sum + Math.max(0, x.max - x.players), 0);
-    $('[data-server-stats]').innerHTML = `
-      <div class="sv-stat"><b data-bind="online">${fmt(players)}</b><span>${t('Spieler online')}</span></div>
-      <div class="sv-stat"><b>${fmt(all.length)}</b><span>${t('Server')}</span></div>
-      <div class="sv-stat"><b>${fmt(free)}</b><span>${t('Freie Plätze')}</span></div>`;
+    // Drei Kacheln wie auf „Unser Netz“: Symbol, große Zahl, Beschriftung
+    $('[data-server-stats]').innerHTML = [[players, t('Spieler online'), 'spieler'], [all.length, t('Server'), 'server'], [free, t('Freie Plätze'), 'sitzplatz']]
+      .map(([n, label, sym]) => `<div class="kachel kachel-zahl"><span class="kachel-symbol">${window.symbol(sym)}</span><h3>${fmt(n)}</h3><span class="kachel-text">${label}</span></div>`).join('');
     const types = isLive ? [['all', t('Alle')], ['public', t('Öffentlich')], ['private', t('Privat')], ['free', t('Freie Plätze')]]
       : [['all', t('Alle')], ['public', t('Öffentlich')], ['free', t('Freie Plätze')], ['event', t('Event')], ['training', t('Training')], ['vip', 'VIP']];
     if (!types.some(([id]) => id === state.serverType)) state.serverType = 'all';
@@ -1069,7 +1069,7 @@
   function offlineCard(p) {
     return `<article class="sv-card is-private is-offline">
       <div class="sv-card__top">
-        <span class="sv-card__kind">${icon('ph-lock')}${t('Privat')}</span>
+        <span class="sv-card__kind">${window.symbol('schloss')}${t('Privat')}</span>
         <span class="sv-card__live is-off"><i></i>${t('Offline')}</span>
       </div>
       <h3 class="sv-card__title">${esc(p.name)}</h3>
@@ -1230,6 +1230,9 @@
     return `<ol class="stoplist stoplist--live" aria-label="${esc(t('Weitere Halte'))}">${rest.map((n, k) => `<li class="stoplist__row is-${k === 0 ? 'next' : 'future'}"><i aria-hidden="true"></i><span class="stoplist__name">${esc(n)}</span></li>`).join('')}</ol>`;
   }
 
+  // Eine Zahl in den Server-Details: Symbol, Beschriftung, Wert
+  const statKachel = (sym, label, wert) => `<div class="stat"><span class="stat__symbol">${window.symbol(sym)}</span><span>${label}</span><b>${wert}</b></div>`;
+
   // Server-Details mit echten Daten: Spieler nach Rollen und Züge
   function renderLiveDetail() {
     const id = state.serverId;
@@ -1266,14 +1269,15 @@
       </div>
       ${p && p.ownerName ? `<p class="sd-net">${icon('ph-user')}${t('Privater Server von {name}', { name: esc(p.ownerName) })}</p>` : ''}`;
     const stats = `<div class="stat-row stat-row--4">
-      <div class="stat"><span>${t('Spieler')}</span><b>${s.players}/${s.max}</b></div>
-      <div class="stat"><span>${t('Züge unterwegs')}</span><b>${s.trainList.length}</b></div>
-      <div class="stat"><span>${t('Laufzeit')}</span><b>${uptime(Math.max(1, Math.round((Date.now() - s.since) / 60000)))}</b></div>
-      <div class="stat"><span>${t('Version')}</span><b>${s.version ? `v${esc(s.version)}` : '–'}</b></div>
+      ${statKachel('spieler', t('Spieler'), `${s.players}/${s.max}`)}
+      ${statKachel('zug', t('Züge unterwegs'), s.trainList.length)}
+      ${statKachel('uhr', t('Laufzeit'), uptime(Math.max(1, Math.round((Date.now() - s.since) / 60000))))}
+      ${statKachel('server', t('Version'), s.version ? `v${esc(s.version)}` : '–')}
     </div>`;
     const row = (x) => `<li><button class="sp-row" type="button" data-player="${esc(x.id)}">
       ${personPic(x, avatars)}<span class="sp-row__main"><b>${personName(x)}</b><span class="sp-row__doing">${doingHtml(x)}</span></span>${icon('ph-caret-right', 'sp-row__chev')}</button></li>`;
-    const secHead = (ic, label, n, color = '') => `<h2 class="sd-sec__title">${color ? `<i class="sd-sec__dot" style="--rc:${esc(color)}"></i>` : icon(ic)}<span>${label}</span>${n ? `<small>${n}</small>` : ''}</h2>`;
+    // ic: Symbol aus symbole.js (z. B. 'zug') oder altes Schrift-Symbol ('ph-…')
+    const secHead = (ic, label, n, color = '') => `<h2 class="sd-sec__title">${color ? `<i class="sd-sec__dot" style="--rc:${esc(color)}"></i>` : ic.startsWith('ph-') ? icon(ic) : window.symbol(ic)}<span>${label}</span>${n ? `<small>${n}</small>` : ''}</h2>`;
     // 1. Abfertigung: Bahnhöfe, an denen gerade jemand aus dem Team mit der Zahl 2 abfertigt (ohne Teams: Bahnsteigpersonal)
     const dt = dispatchTeam(s.teams);
     const staff = s.people.filter((x) => (dt ? sameTeam(x.team, dt.name) : !s.teams && x.role === 'Platform Staff'));
@@ -1282,7 +1286,7 @@
     const nextAt = (name) => s.trainList.filter((tr) => name && tr.next === name);
     const lineTag = (tr) => (tr.line ? `<span class="line line--${(lineByName(tr.line) || {}).cat || catOfTrain(tr.veh) || 're'}">${esc(tr.line)}</span>` : '');
     const dispatch = `<section class="sd-sec">
-      ${secHead('ph-flag', dt ? t('Abfertigung · {team}', { team: esc(dt.name) }) : t('Abfertigung'), stations.size ? t('{n} Bahnhöfe', { n: stations.size }) : '', dt ? teamColor(dt) : '')}
+      ${secHead('flagge', dt ? t('Abfertigung · {team}', { team: esc(dt.name) }) : t('Abfertigung'), stations.size ? t('{n} Bahnhöfe', { n: stations.size }) : '', dt ? teamColor(dt) : '')}
       ${stations.size ? `<div class="disp-grid" data-reveal>${[...stations].map(([name, list]) => `<article class="disp" style="--rc:${esc(dt ? teamColor(dt) : roleRank('Platform Staff').color)}">
           <header class="disp__head"><span class="disp__ic">${icon('ph-map-pin')}</span><div><h3>${name ? esc(name) : t('Bahnhof nicht gemeldet')}</h3><small>${list.length === 1 ? t('1 Person fertigt ab') : t('{n} Personen fertigen ab', { n: list.length })}</small></div></header>
           ${nextAt(name).length ? `<p class="disp__next">${icon('ph-train')}<span>${nextAt(name).map((tr) => `${lineTag(tr)} ${tr.dest ? t('nach {to}', { to: esc(tr.dest) }) : esc(tr.train || '')}`).join(' · ')}</span></p>` : ''}
@@ -1293,7 +1297,7 @@
     // 2. Züge
     const byId = new Map(s.people.map((x) => [x.id, x]));
     const teamOf = (x) => (s.teams || []).find((tm) => sameTeam(tm.name, x.team));
-    const trains = `<section class="sd-sec">${secHead('ph-train', t('Züge'), s.trainList.length ? fmt(s.trainList.length) : '')}
+    const trains = `<section class="sd-sec">${secHead('zug', t('Züge'), s.trainList.length ? fmt(s.trainList.length) : '')}
       ${s.trainList.length ? `<div class="train-grid" data-reveal>${s.trainList.map((tr) => {
         const L = lineByName(tr.line);
         const cat = L ? L.cat : catOfTrain(tr.veh) || 're';
@@ -1308,7 +1312,7 @@
     </section>`;
     // 3. Alle Teams aus dem Teams-Service, auch leere; wer neu dazukommt, steht unter den Spielern, die schon im Team sind
     const groups = teamGroups(s.people, s.teams);
-    const teams = `<section class="sd-sec">${secHead('ph-users-three', s.teams ? t('Teams') : t('Spieler'), t('{n} Spieler', { n: fmt(s.people.length) }))}
+    const teams = `<section class="sd-sec">${secHead('gruppe', s.teams ? t('Teams') : t('Spieler'), t('{n} Spieler', { n: fmt(s.people.length) }))}
       ${groups.length ? `<div data-reveal>${groups.map((g) => `<section class="pgroup${g.list.length ? '' : ' is-empty'}">
           <h3 class="pgroup__title"><i style="--rc:${esc(g.color)}"></i>${esc(g.name)}<small>${g.sub ? `${esc(g.sub)} · ` : ''}${g.list.length}</small></h3>
           ${g.list.length ? `<ul class="sp-list sp-list--card">${g.list.map(row).join('')}</ul>` : `<p class="team-empty">${t('Noch niemand in diesem Team')}</p>`}
@@ -1470,10 +1474,10 @@
       </div>`;
 
     const stats = `<div class="stat-row stat-row--4">
-      <div class="stat"><span>${t('Spieler')}</span><b>${s.players}/${s.max}</b></div>
-      <div class="stat"><span>${t('Züge unterwegs')}</span><b>${m.trains.length}</b></div>
-      <div class="stat"><span>${t('Laufzeit')}</span><b>${uptime(s.uptime)}</b></div>
-      <div class="stat"><span>Ping</span><b>${s.ping} ms</b></div>
+      ${statKachel('spieler', t('Spieler'), `${s.players}/${s.max}`)}
+      ${statKachel('zug', t('Züge unterwegs'), m.trains.length)}
+      ${statKachel('uhr', t('Laufzeit'), uptime(s.uptime))}
+      ${statKachel('echtzeit', 'Ping', `${s.ping} ms`)}
     </div>`;
     let content = '';
     if (tab === 'trains') {
@@ -3594,8 +3598,8 @@
   const newsImage = (n) => {
     if (n.image) return n.image;
     if (n.img) return `assets/img/${n.img}`;
-    const yt = youtubeId(n.video);
-    return yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : n.poster || 'assets/img/play.svg';
+    // Keine Bilder von YouTube laden (keine Einbettungen) – eigenes Vorschaubild oder Platzhalter
+    return n.poster || 'assets/img/play.svg';
   };
   function newsButtons(n) {
     const list = n.buttons && n.buttons.length ? n.buttons : [{ type: 'discord', url: D.links.discord }];
@@ -4757,11 +4761,15 @@
   function mediaHtml(n) {
     // Bild: bekommt automatisch den ©-Kasten und die große Ansicht (bausteine.js Abschnitt 3)
     if (!n.video) return `<img class="artikel-bild" src="${esc(newsImage(n))}" alt="${esc(t(n.title))}" referrerpolicy="no-referrer">`;
-    // Video: Platzhalter, aus dem bausteine.js (Abschnitt 4) den eigenen Player im TSG-Design baut.
-    // YouTube lädt erst nach dem Antippen (Datenschutz).
+    // Video: eigene Datei → eigener Player im TSG-Design (bausteine.js Abschnitt 4).
+    // YouTube wird NICHT eingebettet: nur eine Karte mit Link, das Video öffnet sich auf YouTube.
     const yt = youtubeId(n.video);
     return yt
-      ? `<div class="video-spieler" data-art="youtube" data-quelle="${esc(yt)}"></div>`
+      ? `<a class="video-link-karte" href="https://www.youtube.com/watch?v=${esc(yt)}" target="_blank" rel="noopener">
+          <span class="video-link-symbol">${window.symbol('abspielen')}</span>
+          <span><b>${esc(t('Video auf YouTube ansehen'))}</b><small>${esc(t('Öffnet sich in einem neuen Tab'))}</small></span>
+          ${window.symbol('pfeilExtern')}
+        </a>`
       : `<div class="video-spieler" data-art="datei" data-quelle="${esc(n.video)}"></div>`;
   }
   // Wechsel zwischen Zug und Bahnhof im offenen Dialog: vorige Ansicht merken (Zurück-Knopf)
@@ -4791,7 +4799,7 @@
     if (modal.hidden || !modalView) return;
     $('[data-modal-title]').textContent = modalTitle(modalView);
     // Laufendes Video nicht neu laden
-    if (!$('[data-modal-body] video, [data-modal-body] iframe')) $('[data-modal-body]').innerHTML = modalBody(modalView.name, modalView.arg);
+    if (!$('[data-modal-body] video')) $('[data-modal-body]').innerHTML = modalBody(modalView.name, modalView.arg);
     countUp($('[data-modal-body]'));
   }
   function closeModal() {
@@ -5256,14 +5264,15 @@
 
   // Netz: Kennzahlen, Linien als Bänder mit allen Halten, Strecken als Karten
   // ---------- Netz: Linien als Karten, jede Strecke mit eigener Seite (#/netz/R001) ----------
-  // Zeichen der Linie: S-Bahn mit rundem S-Logo (weißer Rand) in Grün, Regionalverkehr dunkelgrau mit Regionalzug,
-  // Fernverkehr schwarz mit Fernzug; daneben ein abgerundeter Kasten in derselben Farbe mit der Linie.
+  // Zeichen der Linie (modern, flach): ein abgerundetes Schild in der Farbe der Zugart –
+  // S-Bahn grün, Regionalverkehr DB-Rot, Fernverkehr dunkel. Links die Zugart (RE, S, ICE), rechts die Nummer.
   const lineKind = (cat) => (cat === 's' ? 's' : ['ice', 'ic', 'ec'].includes(cat) ? 'fv' : 'rv');
   const KIND_NAME = { s: 'S-Bahn', rv: 'Regionalverkehr', fv: 'Fernverkehr' };
   function lineMark(cat, name, cls = '') {
     const k = lineKind(cat);
-    const logo = k === 's' ? '<b class="lmark__s">S</b>' : icon(k === 'fv' ? 'ph-train' : 'ph-train-regional');
-    return `<span class="lmark lmark--${k} ${cls}" title="${esc(t(KIND_NAME[k]))}"><span class="lmark__logo" aria-hidden="true">${logo}</span><span class="lmark__pill">${esc(String(name).replace(/\s+/g, ''))}</span></span>`;
+    const text = String(name).replace(/\s+/g, '');
+    const teile = text.match(/^([A-Za-z]+)(.*)$/) || [text, text, ''];
+    return `<span class="lmark lmark--${k} ${cls}" title="${esc(t(KIND_NAME[k]))}"><span class="lmark__art">${esc(teile[1])}</span>${teile[2] ? `<span class="lmark__nr">${esc(teile[2])}</span>` : ''}</span>`;
   }
   const routeLine = (r) => (r.lineId && D.lines[r.lineId]) || Object.values(D.lines).find((L) => L.name === r.line) || null;
   const sameStop = (a, b) => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
@@ -5300,16 +5309,19 @@
     </a>`;
   }
   // Farbe einer Linie (Streifen der Karte): S-Bahn grün, Regionalverkehr grau, Fernverkehr schwarz
-  const LINIENFARBE = { s: '#408335', rv: '#646973', fv: '#282D37' };
-  // Linien-Karte wie bei der MVB: Farbstreifen links, Linienzeichen, Start und Ziel, Halte · Fahrzeit · km, Pfeil
+  const LINIENFARBE = { s: '#408335', rv: '#EC0016', fv: '#282D37' };
+  // Strecken-Karte: oben Linienzeichen und Streckennummer, in der Mitte Start → Ziel mit kleiner Linie,
+  // unten drei Fakten (Halte, Fahrzeit, km) und der Pfeil. Oben ein schmaler Balken in der Linienfarbe.
   function routeCard(r) {
     const course = routeCourse(r);
     const end = course.length ? course[course.length - 1].min : 0;
     return `<a class="linien-karte" href="#/netz/${esc(r.no)}" style="--linienfarbe:${LINIENFARBE[lineKind(r.cat)]}">
-      ${lineMark(r.cat, r.line)}
-      <span class="linien-karte-text">
-        <span class="linien-karte-strecke"><span>${esc(r.from)}</span><span>${esc(r.to)}</span></span>
-        <small>${esc(r.no)} · ${t('{n} Halte', { n: course.length || '–' })} · ${durText(end)} · ${fmt(r.km)} km</small>
+      <span class="linien-karte-kopf">${lineMark(r.cat, r.line)}<small class="linien-karte-nr">${esc(r.no)}</small></span>
+      <span class="linien-karte-strecke"><span>${esc(r.from)}</span><span>${esc(r.to)}</span></span>
+      <span class="linien-karte-fakten">
+        <span>${window.symbol('haltestelle')}${t('{n} Halte', { n: course.length || '–' })}</span>
+        <span>${window.symbol('uhr')}${durText(end)}</span>
+        <span>${window.symbol('linie')}${fmt(r.km)} km</span>
       </span>
       ${window.symbol('pfeil', 'linien-karte-weiter')}
     </a>`;
@@ -5323,7 +5335,7 @@
     // Zahlen als Kacheln (Symbol, große Zahl, Beschriftung)
     const stats = $('[data-net-stats]');
     if (stats) {
-      stats.innerHTML = [[D.routes.length, t('Strecken'), 'route'], [lines.length, t('Linien'), 'ebenen'], [stations.size, t('Bahnhöfe'), 'haltestelle'], [km, t('Kilometer Strecke'), 'karte']]
+      stats.innerHTML = [[D.routes.length, t('Strecken'), 'linie'], [lines.length, t('Linien'), 'netz'], [stations.size, t('Bahnhöfe'), 'haltestelle'], [km, t('Kilometer Strecke'), 'karte']]
         .map(([n, label, sym]) => `<div class="kachel kachel-zahl"><span class="kachel-symbol">${window.symbol(sym)}</span><h3>${fmt(n)}</h3><span class="kachel-text">${label}</span></div>`).join('');
     }
     const f = state.netFilter || 'all';
@@ -5867,12 +5879,6 @@
       if (!b) return;
       state.netFilter = b.dataset.netFilterSet;
       renderNet();
-    });
-    // YouTube erst nach dem Antippen laden
-    document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-youtube]');
-      if (!b) return;
-      b.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.youtube)}?autoplay=1&rel=0" title="${esc(t('Video'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     });
     // Stellen verwalten
     document.addEventListener('click', (e) => {

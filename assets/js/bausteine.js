@@ -42,15 +42,16 @@ function datumKurz(wert) {
 
 /* ---------------------------------------------------------------------
    2. NEUIGKEITEN-KARTE MIT BILD
-   Wie die Karten der MVB (Datum mit rotem Strich, fetter Titel, Pfeil unten),
-   nur mit einem Bild oben. Das Bild ist leicht durchsichtig und wird beim
-   Überfahren mit der Maus sanft in alle Richtungen gleich größer (style.css, tsg.css).
+   Genau wie die Karten der MVB (Rahmen, Rundung, Datum mit rotem Strich,
+   fetter Titel, Pfeil unten rechts) – nur ist der Hintergrund statt Weiß
+   das Bild der Neuigkeit. Eine dunkle Schicht darüber hält die weiße Schrift
+   lesbar. Beim Überfahren wird das Bild sanft etwas größer (tsg.css).
    meldung = { link, bild, datum, titel, text, video }
    --------------------------------------------------------------------- */
 function neuigkeitKarte(meldung) {
   const bild = meldung.bild
-    ? '<span class="neuigkeit-bild"><img src="' + sichererText(meldung.bild) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-ohne-copyright>' +
-      (meldung.video ? '<span class="neuigkeit-video">' + symbol("abspielen") + "</span>" : "") + "</span>"
+    ? '<span class="neuigkeit-bild" aria-hidden="true"><img src="' + sichererText(meldung.bild) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-ohne-copyright></span>' +
+      (meldung.video ? '<span class="neuigkeit-video" aria-label="Mit Video">' + symbol("abspielen") + "</span>" : "")
     : "";
   return '<a class="neuigkeit' + (meldung.bild ? " neuigkeit-mit-bild" : "") + '" href="' + sichererText(meldung.link) + '">' +
     bild +
@@ -288,34 +289,13 @@ function oeffneBildansicht(bild) {
 /* ---------------------------------------------------------------------
    4. EIGENER VIDEOPLAYER IM TSG-DESIGN
    bereiteVideosVor(behaelter) macht aus jedem Platzhalter
-     <div class="video-spieler" data-art="youtube|datei" data-quelle="…"></div>
+     <div class="video-spieler" data-art="datei" data-quelle="…"></div>
    einen Player mit eigener Steuerung: kleiner roter Start-Knopf in der Mitte,
    Leiste mit Abspielen/Pause, Zeit, Fortschritt, Ton und Vollbild.
    – „datei“: MP4-Datei mit dem <video>-Element des Browsers.
-   – „youtube“: YouTube spielt nur das Bild ab, gesteuert wird über unsere Leiste.
+   Eingebettete fremde Player (YouTube usw.) gibt es auf der Webseite nicht:
+   YouTube-Videos erscheinen als Link-Karte (app.js, mediaHtml).
    --------------------------------------------------------------------- */
-let youtubeSchnittstelle = null;   // wird beim ersten YouTube-Video geladen
-
-function ladeYoutubeSchnittstelle() {
-  if (!youtubeSchnittstelle) {
-    youtubeSchnittstelle = new Promise(function (fertig, fehler) {
-      if (window.YT && window.YT.Player) {
-        fertig(window.YT);
-        return;
-      }
-      // YouTube ruft diese Funktion auf, sobald die Schnittstelle bereit ist.
-      window.onYouTubeIframeAPIReady = function () {
-        fertig(window.YT);
-      };
-      const skript = document.createElement("script");
-      skript.src = "https://www.youtube.com/iframe_api";
-      skript.onerror = fehler;
-      document.head.appendChild(skript);
-    });
-  }
-  return youtubeSchnittstelle;
-}
-
 // Sekunden → „1:05“
 function videoZeit(sekunden) {
   sekunden = Math.max(0, Math.floor(sekunden || 0));
@@ -333,9 +313,7 @@ function baueVideoplayer(spieler) {
   spieler.tabIndex = 0;   // mit der Tastatur erreichbar (Leertaste = Abspielen/Pause)
   spieler.setAttribute("aria-label", "Video");
   // Vorschaubild: bei YouTube das Standbild von YouTube, bei Dateien das erste Bild des Videos.
-  const vorschau = art === "youtube"
-    ? '<img class="video-vorschau" alt="" draggable="false" src="https://i.ytimg.com/vi/' + encodeURIComponent(quelle) + '/hqdefault.jpg">'
-    : "";
+  const vorschau = "";
   spieler.innerHTML =
     '<div class="video-buehne">' +
       (art === "datei" ? '<video class="video-bild" preload="metadata" playsinline src="' + sichererText(quelle) + '#t=0.1"></video>' : '<div class="video-bild"></div>') +
@@ -421,57 +399,6 @@ function baueVideoplayer(spieler) {
       });
       video.play();
       return;
-    }
-    // YouTube
-    const laden = spieler.querySelector(".video-laden");
-    laden.hidden = false;
-    try {
-      const YT = await ladeYoutubeSchnittstelle();
-      await new Promise(function (fertig) {
-        const player = new YT.Player(spieler.querySelector(".video-bild"), {
-          host: "https://www.youtube-nocookie.com",   // ohne Cookies
-          videoId: quelle,
-          playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, modestbranding: 1, playsinline: 1, rel: 0 },
-          events: {
-            onReady: function () {
-              steuerung.abspielen = function () { player.playVideo(); };
-              steuerung.pause = function () { player.pauseVideo(); };
-              steuerung.laeuft = function () { return player.getPlayerState() === YT.PlayerState.PLAYING; };
-              steuerung.zeit = function () { return player.getCurrentTime(); };
-              steuerung.dauer = function () { return player.getDuration(); };
-              steuerung.springe = function (sekunden) { player.seekTo(sekunden, true); };
-              steuerung.stumm = function (an) {
-                if (an) {
-                  player.mute();
-                } else {
-                  player.unMute();
-                }
-                setTimeout(zeigeZustand, 50);
-              };
-              steuerung.istStumm = function () { return player.isMuted(); };
-              player.playVideo();
-              fertig();
-            },
-            onStateChange: function (ereignis) {
-              laden.hidden = ereignis.data !== YT.PlayerState.BUFFERING;
-              spieler.classList.toggle("zu-ende", ereignis.data === YT.PlayerState.ENDED);
-              zeigeZustand();
-            }
-          }
-        });
-      });
-      // YouTube meldet die Zeit nicht von selbst → viermal pro Sekunde nachfragen.
-      setInterval(zeigeZeit, 250);
-    } catch (fehler) {
-      laden.hidden = true;
-      spieler.classList.add("fehler");
-      spieler.classList.remove("gestartet");
-      if (!buehne.querySelector(".video-fehler")) {
-        buehne.insertAdjacentHTML("beforeend", '<p class="video-fehler">Das Video kann gerade nicht geladen werden. Zum erneuten Versuchen tippen.</p>');
-      }
-      // Beim nächsten Klick noch einmal versuchen.
-      gestartet = false;
-      youtubeSchnittstelle = null;
     }
   }
   function umschalten() {
