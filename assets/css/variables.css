@@ -103,9 +103,9 @@
 /* ---------- 7. Scrollbar (der Balken rechts) – heller Modus ----------
    Eigene Variablen, damit du die Farbe nach Laune ändern kannst. */
 :root {
-  --scrollbar-breite: 12px;                /* wie breit der Balken ist */
+  --scrollbar-breite: 8px;                 /* Platz der Scrollleiste (der Schieber selbst ist 4px schmal) */
   --scrollbar-rundung: 10px;               /* wie rund die Ecken des Schiebers sind */
-  --scrollbar-schiene: #F3F4F3;            /* Farbe der Schiene, in der der Schieber läuft */
+  --scrollbar-schiene: transparent;        /* keine Schiene: nur der rote Schieber ist zu sehen */
   --scrollbar-schieber: #EC0016;           /* Farbe des Schiebers, den man mit der Maus zieht */
   --scrollbar-schieber-darueber: #C50014;  /* Farbe des Schiebers, wenn die Maus darüber ist */
 }
@@ -143,9 +143,9 @@
 
 /* ---------- 9. Scrollbar – dunkler Modus (eigene Farbe!) ---------- */
 :root[data-farbschema="dunkel"] {
-  --scrollbar-schiene: #151917;            /* dunkle Schiene */
-  --scrollbar-schieber: #FF4D5E;           /* leuchtendes Rot, damit man den Schieber im Dunkeln sieht */
-  --scrollbar-schieber-darueber: #FF8A95;  /* noch heller beim Darüberfahren */
+  --scrollbar-schiene: transparent;        /* auch im Dunkeln keine Schiene */
+  --scrollbar-schieber: #EC0016;           /* DB-Rot wie im hellen Modus */
+  --scrollbar-schieber-darueber: #FF4D5E;  /* etwas heller beim Darüberfahren */
 }
 
 

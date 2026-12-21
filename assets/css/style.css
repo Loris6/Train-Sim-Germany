@@ -195,8 +195,19 @@ button {
    2. SCROLLBAR (Farben in variables.css, Abschnitt 7 und 9)
    ===================================================================== */
 
+/* Schmale Scrollleiste: nur ein dünner, runder Schieber in DB-Rot – ohne Schiene und Hintergrund. */
 html {
-  scrollbar-color: var(--scrollbar-schieber) var(--scrollbar-schiene); /* Firefox: erst Schieber-, dann Schienenfarbe. */
+  scrollbar-color: var(--scrollbar-schieber) transparent; /* Firefox: erst Schieber-, dann Schienenfarbe (durchsichtig). */
+  scrollbar-width: thin;           /* Firefox: schmale Leiste */
+}
+
+/* Chrome/Edge/Safari lesen „::-webkit-scrollbar“ nur, wenn scrollbar-width/-color NICHT gesetzt sind –
+   deshalb dort die beiden Angaben wieder zurücksetzen. */
+@supports selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -204,14 +215,20 @@ html {
   height: var(--scrollbar-breite); /* … Höhe der waagerechten Scrollbar. */
 }
 
-::-webkit-scrollbar-track {
-  background: var(--scrollbar-schiene); /* Die Schiene, in der der Schieber läuft. */
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;         /* keine Schiene, keine Ecke */
+}
+
+::-webkit-scrollbar-button {
+  display: none;                   /* keine Pfeil-Knöpfe oben und unten */
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-schieber); /* Der Schieber. */
+  background: var(--scrollbar-schieber); /* Der Schieber in DB-Rot. */
+  background-clip: padding-box;    /* Farbe nur innen – der durchsichtige Rand macht ihn schmal (4px) */
+  border: 2px solid transparent;   /* 2px Luft auf jeder Seite → schwebt mit Abstand zum Rand */
   border-radius: var(--scrollbar-rundung); /* Runde Enden. */
-  border: 3px solid var(--scrollbar-schiene); /* Rand in Schienenfarbe – so wirkt der Schieber schmaler und schwebend. */
 }
 
 ::-webkit-scrollbar-thumb:hover {
