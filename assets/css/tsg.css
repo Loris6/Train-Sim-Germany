@@ -1662,7 +1662,7 @@ button.spieler-zeile:hover {
   display: none;
 }
 
-.seitenkopf + .seitenbreite > [data-symbole-inhalt] > .symbol-einstellungen {
+.seitenkopf + .seitenbreite > [data-symbole-inhalt] .symbol-einstellungen {
   margin-top: 24px;
 }
 
@@ -3511,5 +3511,284 @@ button.spieler-zeile:hover {
   .kopf-such-ergebnisse {
     transition: none;
     animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   SYMBOLE: SPRUNGLEISTE, PLATTFORM-DICKE UND FARBEN (symbole.html)
+   Links eine schmale Leiste mit kleinen Knöpfen (ein Knopf pro Thema),
+   rechts Einstellungen, Farben und alle Symbole.
+   --------------------------------------------------------------------- */
+.symbol-seite {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.symbol-seite[hidden] {
+  display: none;
+}
+
+/* Die Leiste bleibt beim Scrollen stehen (unter der Kopfleiste). */
+.sprungleiste {
+  position: sticky;
+  top: 124px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-height: calc(100vh - 140px);
+  margin-top: 24px;
+  padding: 6px 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+}
+
+.sprungleiste::-webkit-scrollbar {
+  display: none;
+}
+
+/* Kleine Zwischenüberschrift in der Leiste (Start, TSG, Paket). */
+.sprung-titel {
+  margin: 6px 0 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--farbe-text-grau);
+}
+
+.sprung-knopf {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: var(--farbe-text);
+  text-decoration: none;
+}
+
+.sprung-knopf .symbol {
+  width: 22px;
+  height: 22px;
+}
+
+.sprung-knopf:hover {
+  background: var(--farbe-hintergrund-grau);
+  color: var(--farbe-tsg-rot);
+}
+
+/* Das Thema, das gerade oben im Fenster steht */
+.sprung-knopf.ist-aktiv {
+  background: var(--farbe-tsg-rot);
+  color: #fff;
+}
+
+.sprung-knopf.ist-aktiv .symbol-akzent {
+  stroke: #fff;
+}
+
+/* Thema hat bei der Suche keine Treffer */
+.sprung-knopf.ist-leer {
+  opacity: 0.3;
+}
+
+/* Name des Themas erscheint neben dem Knopf (nur mit Maus). */
+@media (hover: hover) {
+  .sprungleiste {
+    overflow: visible;
+  }
+
+  .sprung-knopf::after {
+    content: attr(data-name);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    z-index: 20;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--farbe-text);
+    color: var(--farbe-hintergrund);
+    font-size: 13px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 0.15s;
+  }
+
+  .sprung-knopf:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Wenn die Leiste höher als das Fenster ist, darf sie doch scrollen (Namen dann über title). */
+@media (hover: hover) and (max-height: 900px) {
+  .sprungleiste {
+    overflow-y: auto;
+  }
+
+  .sprung-knopf::after {
+    display: none;
+  }
+}
+
+/* Beim Springen nicht unter der Kopfleiste verschwinden */
+.symbol-gruppe,
+#symbol-einstellungen,
+#symbol-farben {
+  scroll-margin-top: 128px;
+}
+
+/* Liniendicke der Kärtchen = gewählte Plattform (symbol-download.js setzt --symbol-strich) */
+.symbol-kaertchen .symbol {
+  stroke-width: var(--symbol-strich, 1.4);
+}
+
+/* Farben: eine Karte pro Farbe, hell und dunkel nebeneinander */
+#symbol-farben h3 {
+  margin: 20px 0 12px;
+  font-size: 19px;
+}
+
+.farb-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.farb-karte {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+}
+
+.farb-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.farb-seite {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+}
+
+/* Farbfeld links über alle Zeilen, rechts Modus und die drei Werte untereinander */
+.farb-feld {
+  grid-row: span 4;
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 8px;
+}
+
+.farb-modus {
+  font-size: 13px;
+  color: var(--farbe-text-grau);
+}
+
+.farb-modus {
+  font-weight: 700;
+}
+
+.farb-wert,
+.farb-variable {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--farbe-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.farb-variable {
+  padding: 2px 6px;
+}
+
+.farb-wert small {
+  flex-shrink: 0;
+  width: 30px;
+  font-size: 11px;
+  color: var(--farbe-text-grau);
+}
+
+.farb-wert code,
+.farb-variable code {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.farb-wert:hover,
+.farb-variable:hover {
+  border-color: var(--farbe-tsg-rot);
+  color: var(--farbe-tsg-rot);
+}
+
+/* Kurz grün nach dem Kopieren */
+.farb-wert.ist-kopiert,
+.farb-variable.ist-kopiert {
+  border-color: var(--farbe-puenktlich);
+  color: var(--farbe-puenktlich);
+}
+
+.farb-gleich {
+  margin: 0;
+  font-size: 13px;
+  color: var(--farbe-text-grau);
+}
+
+/* Handy: Leiste wird eine waagrechte Reihe oben, die mitscrollt */
+@media (max-width: 760px) {
+  .symbol-seite {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .sprungleiste {
+    top: 76px;
+    z-index: 5;
+    flex-direction: row;
+    max-height: none;
+    margin-top: 16px;
+    padding: 4px 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .sprung-titel,
+  .sprung-knopf::after {
+    display: none;
+  }
+
+  .symbol-gruppe,
+  #symbol-einstellungen,
+  #symbol-farben {
+    scroll-margin-top: 140px;
   }
 }

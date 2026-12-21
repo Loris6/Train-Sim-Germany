@@ -144,11 +144,26 @@
       </aside>
 
       <!-- Der eigentliche Download – erst sichtbar, wenn app.js den Rang geprüft hat -->
-      <div data-symbole-inhalt hidden>
+      <div class="symbol-seite" data-symbole-inhalt hidden>
+        <!-- ===================== SPRUNGLEISTE (links) =====================
+             symbol-download.js legt hier pro Thema einen kleinen Knopf mit Symbol an.
+             Klick = springt zum Thema. Das Thema, das gerade oben steht, ist rot. -->
+        <nav class="sprungleiste" aria-label="Zu einem Thema springen" data-symbol-sprungleiste></nav>
+
+        <div class="symbol-hauptteil">
         <!-- ===================== EINSTELLUNGEN FÜR DEN DOWNLOAD =====================
              symbol-download.js liest diese Felder, bevor es ein Bild erzeugt. -->
-        <section class="rahmen-kasten symbol-einstellungen" aria-label="Einstellungen für den Download">
+        <section class="rahmen-kasten symbol-einstellungen" id="symbol-einstellungen" aria-label="Einstellungen für den Download">
           <div class="symbol-einstellungen-raster">
+            <!-- Plattform: gleiche Symbole, aber dickere Linien (auf Roblox und Discord sind Symbole oft klein) -->
+            <label class="feld">
+              <span class="feld-beschriftung">Plattform</span>
+              <select class="feld-eingabe" data-symbol-plattform>
+                <option value="normal">Normal (Linie 1,4 – wie auf der Webseite)</option>
+                <option value="discord">Discord (dicker, Linie 2,1)</option>
+                <option value="roblox">Roblox (am dicksten, Linie 2,6)</option>
+              </select>
+            </label>
             <!-- Stil: „Normal“ = nur das Symbol. Alle anderen sind klickbar: 3 Bilder (normal, hover, gedrückt).
                  Linien-Stile: das Symbol selbst ändert sich. Knopf-Stile: das Symbol liegt auf einer Fläche. -->
             <label class="feld">
@@ -256,23 +271,24 @@
           <input class="feld-eingabe" type="search" placeholder="z. B. zug, train, pfeil, arrow, map" data-symbol-suche>
         </label>
 
-        <!-- ===================== SYMBOLE DER WEBSEITE ===================== -->
-        <section class="abschnitt">
+        <!-- ===================== FARBEN =====================
+             Alle Farben der Webseite – hell und dunkel. Klick auf einen Wert kopiert ihn. -->
+        <section class="abschnitt" id="symbol-farben">
           <div class="abschnitt-kopf">
-            <h2>Symbole der Webseite <small class="symbol-anzahl" data-symbol-anzahl></small></h2>
+            <h2>Farben</h2>
           </div>
-          <!-- symbol-download.js füllt das Raster mit Kärtchen: Bild, Name, Knöpfe PNG und SVG -->
-          <div class="symbol-raster" data-symbol-raster></div>
+          <p class="abschnitt-text">Klick auf HEX, RGB oder HSL kopiert den Wert. „Dunkel“ ist die Farbe im dunklen Modus.</p>
+          <div data-symbol-farben></div>
         </section>
 
-        <!-- ===================== EIGENE TSG-SYMBOLE ===================== -->
+        <!-- ===================== TSG-SYMBOLE NACH THEMEN ===================== -->
         <section class="abschnitt">
           <div class="abschnitt-kopf">
-            <h2>Eigene TSG-Symbole <small class="symbol-anzahl" data-eigene-anzahl></small></h2>
+            <h2>TSG-Symbole <small class="symbol-anzahl" data-tsg-anzahl></small></h2>
           </div>
-          <p class="abschnitt-text">Für Train Sim Germany gezeichnet: Roblox-Steuerung (Chat öffnen und schließen, Ton an und aus …), Bahnbetrieb, Fahrzeuge und Wahrzeichen wie Magdeburger Dom, Brandenburger Tor und Fernsehturm. Mit „Zusatz“ oben bekommt jedes Symbol eine Öffnen-, Schließen-, An- oder Aus-Variante.</p>
+          <p class="abschnitt-text">Nach Themen sortiert: UI-Interface, Roblox-Steuerung, Mauszeiger, Smileys, Server, Währungen, Bücher, Marken und mehr. „mauszeigerRoblox“ hat die Spitze genau in der Mitte – so passt er als eigener Mauszeiger in Roblox (Mouse.Icon bzw. UserInputService.MouseIcon).</p>
           <!-- symbol-download.js legt hier pro Thema eine Überschrift und ein Raster an -->
-          <div data-eigene-gruppen></div>
+          <div data-tsg-themen></div>
         </section>
 
         <!-- ===================== KOMPLETTPAKET ===================== -->
@@ -284,6 +300,7 @@
           <!-- symbol-download.js legt hier pro Thema eine Überschrift und ein Raster an -->
           <div data-paket-gruppen></div>
         </section>
+        </div>
       </div>
     </div>
   </main>

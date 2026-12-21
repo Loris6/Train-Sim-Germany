@@ -13,6 +13,11 @@
               150 × 150 (Gruppen-Symbol)
      Discord: 128 × 128 (Emoji), 64 × 64 (Rollen-Symbol), 512 × 512 (Server-Bild)
 
+   PLATTFORM: Normal, Roblox oder Discord
+     Gleiche Symbole, nur die Linien sind unterschiedlich dick:
+       Normal 1,4 · Discord 2,1 · Roblox 2,6 (in Roblox sind feine Linien schlecht zu sehen).
+     Das gilt für ALLE Symbole – in der Vorschau, beim Herunterladen und im ZIP.
+
    KLICK-STILE (für Knöpfe, z. B. Roblox-ImageButton)
      „Normal“ ist das Symbol wie bisher. Dazu gibt es 10 Klick-Stile, jeweils in
      3 Zuständen: normal, hover (Maus darüber) und gedrückt.
@@ -28,8 +33,9 @@
      3. SVG in ein PNG umwandeln
      4. Herunterladen (eine Datei)
      5. Alle als ZIP (ohne fremde Bibliothek) – Webseite oder Komplettpaket
-     6. Raster mit allen Symbolen, Suche und Klicks
-     7. Komplettpaket: Raster pro Thema
+     6. Kategorien (UI-Interface, Smileys, Server, Währungen …) und Sprungleiste links
+     7. Farben zum Kopieren (hell und dunkel)
+     8. Vorschau, Klicks und Suche
    ===================================================================== */
 (function () {
   'use strict';
@@ -46,13 +52,24 @@
   const EIGENE = typeof SYMBOL_EIGENE !== 'undefined' ? SYMBOL_EIGENE : {};
   const EIGENE_GRUPPEN = typeof SYMBOL_EIGENE_GRUPPEN !== 'undefined' ? SYMBOL_EIGENE_GRUPPEN : {};
   const eintragVon = (name) => SYMBOL_PFADE[name] || EIGENE[name] || PAKET[name];
+  // Innen gefüllte Symbole (Mauszeiger): weiße Fläche mit dunklem Rand – auf dunklen Linien umgekehrt
+  const GEFUELLT = new Set(typeof SYMBOL_GEFUELLT !== 'undefined' ? SYMBOL_GEFUELLT : []);
+  const fuellungVon = (name, linie) => (GEFUELLT.has(name) ? (linie === '#FFFFFF' ? '#1F2421' : '#FFFFFF') : 'none');
+
+  // Plattform: gleiche Symbole, nur dickere Linien (Roblox und Discord zeigen Symbole oft klein)
+  const PLATTFORMEN = {
+    normal: { name: 'Normal', breite: 1.4 },
+    discord: { name: 'Discord', breite: 2.1 },
+    roblox: { name: 'Roblox', breite: 2.6 },
+  };
 
   // Kleines Vorschaubild für die Kärtchen (gleiche Linie wie symbol() aus symbole.js)
   function vorschauBild(name) {
     const eintrag = eintragVon(name);
     const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
+    const fuellung = GEFUELLT.has(name) ? ' fill="#FFFFFF"' : '';
     return '<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      + `<path d="${pfad}"/>${akzent ? `<path class="symbol-akzent" d="${akzent}"/>` : ''}</svg>`;
+      + `<path d="${pfad}"${fuellung}/>${akzent ? `<path class="symbol-akzent" d="${akzent}"/>` : ''}</svg>`;
   }
 
   /* ---------------------------------------------------------------------
@@ -65,9 +82,16 @@
     let linie = $('[data-symbol-linie]').value;
     // Auf rotem Hintergrund wären rote Teile unsichtbar: dann alles weiß
     if (hintergrund === ROT) linie = '#FFFFFF';
+    // Plattform-Auswahl (Normal, Discord, Roblox) – fehlt sie, gilt „Normal“
+    const plattformFeld = $('[data-symbol-plattform]');
+    const plattform = plattformFeld && PLATTFORMEN[plattformFeld.value] ? plattformFeld.value : 'normal';
     return {
       groesse: +groesseFeld.value,
-      zweck: option.dataset.zweck || '',
+      // Dateiname: Plattform (roblox, discord) oder – bei „Normal“ – der Zweck der Größe
+      zweck: plattform !== 'normal' ? plattform : option.dataset.zweck || '',
+      plattform,
+      breite: PLATTFORMEN[plattform].breite,          // Liniendicke für dieses Bild
+      faktor: PLATTFORMEN[plattform].breite / 1.4,    // so viel dicker als normal (für die Klick-Stile)
       linie,
       // Der Akzent ist rot – außer auf rotem Hintergrund (dann weiß)
       akzent: hintergrund === ROT ? '#FFFFFF' : ROT,
@@ -102,7 +126,7 @@
     return [[e.zusatz || '', e]];
   }
   // Maske (aussparen) und Kreis für einen Zusatz. flaecheRot = der Grund ist schon rot → Kreis weiß.
-  function zusatzTeile(zusatz, flaecheRot) {
+  function zusatzTeile(zusatz, flaecheRot, strich = 1.4) {
     const z = ZUSAETZE[zusatz];
     if (!z) return { maske: '', kreis: '', maskeAn: '' };
     const kreisFarbe = flaecheRot ? WEISS : ROT;
@@ -113,7 +137,7 @@
         + `<circle cx="${z.x}" cy="${z.y}" r="${(z.r + 1.4).toFixed(1)}" fill="#000000"/></mask>`,
       maskeAn: ' mask="url(#zusatz)"',
       kreis: `<circle cx="${z.x}" cy="${z.y}" r="${z.r}" fill="${kreisFarbe}"/>`
-        + (z.zeichen ? `<path d="${z.zeichen}" fill="none" stroke="${zeichenFarbe}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>` : ''),
+        + (z.zeichen ? `<path d="${z.zeichen}" fill="none" stroke="${zeichenFarbe}" stroke-width="${strich}" stroke-linecap="round" stroke-linejoin="round"/>` : ''),
     };
   }
   const ROTE_FLAECHEN = [ROT, '#C50014', '#9E0012', '#F5303F'];
@@ -237,13 +261,15 @@
     }
     // „klein“: Symbol um die Mitte (12, 12) auf 90 % verkleinern
     const lage = `translate(0 ${verschiebung})${z.klein ? ' translate(12 12) scale(0.9) translate(-12 -12)' : ''}`;
-    const zusatz = zusatzTeile(e.zusatz, ROTE_FLAECHEN.includes(z.flaeche));
+    const faktor = e.faktor || 1;
+    const zusatz = zusatzTeile(e.zusatz, ROTE_FLAECHEN.includes(z.flaeche), Math.min(2.2, 1.4 * faktor));
+    const strich = ((z.breite || 1.4) * faktor).toFixed(2);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${e.groesse}" height="${e.groesse}" viewBox="-6 -6 36 36">`
       + zusatz.maske
       + knopf
       + `<g transform="${lage}">`
-      + `<g${zusatz.maskeAn} fill="none" stroke-width="${z.breite || 1.4}" opacity="${z.deckkraft || 1}" stroke-linecap="round" stroke-linejoin="round">`
-      + `<path d="${pfad}" stroke="${z.linie}"/>`
+      + `<g${zusatz.maskeAn} fill="none" stroke-width="${strich}" opacity="${z.deckkraft || 1}" stroke-linecap="round" stroke-linejoin="round">`
+      + `<path d="${pfad}" stroke="${z.linie}" fill="${fuellungVon(name, z.linie)}"/>`
       + (akzent ? `<path d="${akzent}" stroke="${z.akzent}"/>` : '')
       + '</g>' + zusatz.kreis + '</g></svg>';
   }
@@ -256,16 +282,17 @@
     const eintrag = eintragVon(name);
     const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
     // Fläche 24 × 24. Mit Hintergrund oder Kreis: Symbol etwas kleiner in der Mitte.
-    const rand = e.hintergrund || e.form === 'kreis' ? 4 : 1;
+    const rand = e.hintergrund || e.form === 'kreis' ? 4 : Math.max(1, (e.breite || 1.4) / 2 + 0.3);
     const flaeche = 24 + rand * 2;
     const ecke = e.form === 'kreis' ? flaeche / 2 : e.form === 'rund' ? flaeche * 0.22 : 0;
     const hinten = e.hintergrund ? `<rect x="${-rand}" y="${-rand}" width="${flaeche}" height="${flaeche}" rx="${ecke}" fill="${e.hintergrund}"/>` : '';
-    const zusatz = zusatzTeile(e.zusatz, e.hintergrund === ROT);
+    const breite = e.breite || 1.4;
+    const zusatz = zusatzTeile(e.zusatz, e.hintergrund === ROT, Math.min(2.2, breite));
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${e.groesse}" height="${e.groesse}" viewBox="${-rand} ${-rand} ${flaeche} ${flaeche}">`
       + zusatz.maske
       + hinten
-      + `<g${zusatz.maskeAn} fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
-      + `<path d="${pfad}" stroke="${e.linie}"/>`
+      + `<g${zusatz.maskeAn} fill="none" stroke-width="${breite}" stroke-linecap="round" stroke-linejoin="round">`
+      + `<path d="${pfad}" stroke="${e.linie}" fill="${fuellungVon(name, e.linie)}"/>`
       + (akzent ? `<path d="${akzent}" stroke="${e.linie === ROT ? ROT : e.akzent}"/>` : '')
       + '</g>' + zusatz.kreis + '</svg>';
   }
@@ -435,7 +462,7 @@
     const e = einstellungen();
     const komplett = knopf.dataset.symbolAlle === 'komplett';
     // Webseite = Symbole der Webseite + eigene TSG-Symbole. Komplett = zusätzlich das Paket.
-    const namen = Object.keys(SYMBOL_PFADE).concat(Object.keys(EIGENE), komplett ? Object.keys(PAKET) : []);
+    const namen = TSG_NAMEN.concat(komplett ? Object.keys(PAKET) : []);
     const klick = istKlickStil(e);
     const ordner = `tsg-symbole-${komplett ? 'komplett-' : ''}${klick ? `${e.stil}-` : ''}${e.zusatz ? `${e.zusatz}-` : ''}${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
     const dateien = [];
@@ -463,11 +490,49 @@
   }
 
   /* ---------------------------------------------------------------------
-     6. RASTER MIT ALLEN SYMBOLEN, SUCHE UND KLICKS
+     6. KATEGORIEN UND SPRUNGLEISTE
+     Alle TSG-Symbole (Webseite + eigene) stehen nach Themen sortiert untereinander.
+     Links ist eine Leiste mit kleinen Knöpfen: ein Klick springt zum Thema.
+     Neues Thema: eine Zeile in WEB_THEMEN oder eine Gruppe in symbole-eigene.js.
      --------------------------------------------------------------------- */
-  const raster = $('[data-symbol-raster]');
+  const bereich = $('[data-tsg-themen]');
   // SYMBOL_PFADE kommt aus symbole.js (muss vorher geladen sein)
-  if (!raster || typeof SYMBOL_PFADE === 'undefined') return;
+  if (!bereich || typeof SYMBOL_PFADE === 'undefined') return;
+
+  // Symbole der Webseite (symbole.js) → Thema
+  const WEB_THEMEN = {
+    'UI-Interface': ['menue', 'menuePunkte', 'raster', 'regler', 'filter', 'zahnrad', 'plus', 'minus', 'schliessen', 'haken', 'hakenKreis', 'suche', 'info', 'warnung', 'frage', 'auge', 'augeZu', 'kopieren', 'bearbeiten', 'teilen', 'link', 'muelleimer', 'hochladen', 'herunterladen', 'drucker', 'vollbild', 'vollbildEnde', 'ladekreis', 'listeHaken', 'verboten', 'tauschen', 'neuLaden', 'ebenen', 'klammer', 'lesezeichen', 'palette', 'raute', 'kalender', 'uhr', 'wecker', 'glocke'],
+    Pfeile: ['pfeil', 'pfeilLinks', 'pfeilHoch', 'pfeilRunter', 'pfeilExtern', 'pfeilKreis', 'winkelRechts', 'winkelLinks', 'winkelRunter', 'winkelHoch', 'zurueckSpulen', 'vorSpulen'],
+    Server: ['server', 'terminal', 'wlan', 'steckdose', 'blitz', 'roboter', 'spielkonsole', 'datei', 'ordner', 'qrcode', 'echtzeit', 'diagramm'],
+    'Währungen': ['euro', 'muenzen', 'preis', 'kreditkarte', 'geldboerse', 'geschenk'],
+    Kommunikation: ['senden', 'sprechblase', 'brief', 'telefon', 'handy', 'megafon', 'uebersetzen', 'discord'],
+    'Medien & Ton': ['abspielen', 'pause', 'lautsprecher', 'stumm', 'kamera', 'kopfhoerer'],
+    'Konto & Personen': ['person', 'personPlus', 'personMinus', 'gruppe', 'spieler', 'ausweis', 'anmelden', 'abmelden', 'schloss', 'schluessel', 'krone', 'pokal', 'stern', 'herz'],
+    'Bahn & Verkehr': ['zug', 'training', 'linie', 'netz', 'route', 'depot', 'haltestelle', 'abfahrtstafel', 'fahrkarte', 'handyticket', 'tacho', 'ampel', 'schild', 'baustelle', 'fahrrad', 'auto', 'parken', 'escooter', 'schiff', 'fussgaenger', 'rollstuhl', 'kinderwagen', 'aufzug', 'sitzplatz', 'rollkoffer', 'koffer', 'barrierefreiheit'],
+    Fahrzeuge: ['strassenbahn', 'flexity', 'ngt8d', 'ngt10d', 'bus', 'man12', 'man18'],
+    'Alltag & Orte': ['karte', 'ort', 'kompass', 'ziel', 'flagge', 'welt', 'haus', 'gebaeude', 'tuer', 'kaffee', 'besteck', 'sonne', 'mond', 'thermometer', 'klima', 'gluehbirne', 'blatt', 'funkeln', 'rakete', 'zeitung', 'ersteHilfe', 'logo', 'copyright'],
+  };
+  // Reihenfolge der Themen und das Symbol im Knopf der Sprungleiste
+  const THEMEN_REIHENFOLGE = [
+    ['UI-Interface', 'raster'], ['Pfeile', 'pfeil'], ['Roblox-Steuerung', 'spielkonsole'], ['Mauszeiger', 'mauszeiger'],
+    ['Smileys', 'smileyLaecheln'], ['Server', 'server'], ['Währungen', 'waehrungEuro'], ['Bücher', 'buchOffen'],
+    ['Kommunikation', 'sprechblase'], ['Medien & Ton', 'abspielen'], ['Konto & Personen', 'person'],
+    ['Bahn & Verkehr', 'zug'], ['Bahnbetrieb', 'signal'], ['Fahrzeuge', 'ice'], ['Wahrzeichen', 'brandenburgerTor'],
+    ['Alltag & Orte', 'haus'], ['Marken', 'markeRoblox'], ['Weitere', 'menuePunkte'],
+  ];
+  // Themen zusammenbauen: Webseite + eigene Gruppen mit gleichem Namen landen im selben Thema
+  const themen = new Map(THEMEN_REIHENFOLGE.map(([titel, sym]) => [titel, { titel, sym, namen: [] }]));
+  const hinzu = (titel, namen) => {
+    if (!themen.has(titel)) themen.set(titel, { titel, sym: namen[0], namen: [] });
+    themen.get(titel).namen.push(...namen.filter((n) => eintragVon(n)));
+  };
+  Object.entries(WEB_THEMEN).forEach(([titel, namen]) => hinzu(titel, namen));
+  Object.entries(EIGENE_GRUPPEN).forEach(([titel, namen]) => hinzu(titel, namen));
+  // Was keinem Thema zugeordnet ist, kommt unter „Weitere“
+  const schonDa = new Set([...themen.values()].flatMap((x) => x.namen));
+  hinzu('Weitere', Object.keys(SYMBOL_PFADE).filter((n) => !schonDa.has(n)));
+  const TSG_THEMEN = [...themen.values()].filter((x) => x.namen.length);
+  const TSG_NAMEN = [...new Set(TSG_THEMEN.flatMap((x) => x.namen))];
 
   // Ein Kärtchen: Bild, Name und zwei Knöpfe
   const kaertchen = (name) => `<div class="symbol-kaertchen" data-name="${name}">
@@ -478,42 +543,153 @@
         <button class="knopf knopf-klein" type="button" data-symbol-svg="${name}" aria-label="${name} als SVG herunterladen">SVG</button>
       </span>
     </div>`;
+  // Anker für ein Thema: „Smileys“ → „thema-smileys“
+  const anker = (vorne, titel) => `${vorne}-${titel.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+  const themaHtml = (id, titel, namen) => `<div class="symbol-gruppe" id="${id}" data-gruppe>
+      <h3>${titel} <small class="symbol-anzahl">(${namen.length})</small></h3>
+      <div class="symbol-raster">${namen.map(kaertchen).join('')}</div>
+    </div>`;
 
-  const namen = Object.keys(SYMBOL_PFADE);
-  $('[data-symbol-anzahl]').textContent = `(${namen.length})`;
-  raster.innerHTML = namen.map(kaertchen).join('');
-
-  // Eigene TSG-Symbole: Raster pro Thema
-  const eigeneBereich = $('[data-eigene-gruppen]');
-  const eigeneAnzahl = Object.keys(EIGENE).length;
-  if ($('[data-eigene-anzahl]')) $('[data-eigene-anzahl]').textContent = `(${eigeneAnzahl})`;
-  if (eigeneBereich) {
-    eigeneBereich.innerHTML = Object.keys(EIGENE_GRUPPEN).map((titel) => `<div class="symbol-gruppe" data-gruppe>
-        <h3>${titel} <small class="symbol-anzahl">(${EIGENE_GRUPPEN[titel].length})</small></h3>
-        <div class="symbol-raster">${EIGENE_GRUPPEN[titel].map(kaertchen).join('')}</div>
-      </div>`).join('');
-  }
+  bereich.innerHTML = TSG_THEMEN.map((x) => themaHtml(anker('thema', x.titel), x.titel, x.namen)).join('');
+  if ($('[data-tsg-anzahl]')) $('[data-tsg-anzahl]').textContent = `(${TSG_NAMEN.length})`;
   const webseiteKnopf = $('[data-symbol-alle="webseite"]');
-  if (webseiteKnopf) webseiteKnopf.lastChild.textContent = `TSG-Symbole als ZIP (${namen.length + eigeneAnzahl} Symbole)`;
+  if (webseiteKnopf) webseiteKnopf.lastChild.textContent = `TSG-Symbole als ZIP (${TSG_NAMEN.length} Symbole)`;
 
-  /* ---------------------------------------------------------------------
-     7. KOMPLETTPAKET: RASTER PRO THEMA
-     --------------------------------------------------------------------- */
+  // Komplettpaket: Raster pro Thema
   const paketBereich = $('[data-paket-gruppen]');
   const paketAnzahl = Object.keys(PAKET).length;
   if ($('[data-paket-anzahl]')) $('[data-paket-anzahl]').textContent = `(${paketAnzahl.toLocaleString('de-DE')})`;
-  if (paketBereich) {
-    paketBereich.innerHTML = Object.keys(PAKET_GRUPPEN).map((titel) => `<div class="symbol-gruppe" data-gruppe>
-        <h3>${titel} <small class="symbol-anzahl">(${PAKET_GRUPPEN[titel].length})</small></h3>
-        <div class="symbol-raster">${PAKET_GRUPPEN[titel].map(kaertchen).join('')}</div>
-      </div>`).join('');
-  }
+  if (paketBereich) paketBereich.innerHTML = Object.keys(PAKET_GRUPPEN).map((titel) => themaHtml(anker('paket', titel), titel, PAKET_GRUPPEN[titel])).join('');
   const komplettKnopf = $('[data-symbol-alle="komplett"]');
   if (komplettKnopf) {
-    if (paketAnzahl) komplettKnopf.lastChild.textContent = `Komplettpaket als ZIP (${(namen.length + eigeneAnzahl + paketAnzahl).toLocaleString('de-DE')} Symbole)`;
+    if (paketAnzahl) komplettKnopf.lastChild.textContent = `Komplettpaket als ZIP (${(TSG_NAMEN.length + paketAnzahl).toLocaleString('de-DE')} Symbole)`;
     else komplettKnopf.hidden = true;
   }
 
+  // Sprungleiste links: kleine Knöpfe mit Symbol. Name erscheint beim Darüberfahren.
+  const leiste = $('[data-symbol-sprungleiste]');
+  const sprungKnopf = (id, titel, sym) => `<a class="sprung-knopf" href="#${id}" data-sprung="${id}" data-name="${titel}" aria-label="${titel}" title="${titel}">${vorschauBild(sym)}</a>`;
+  if (leiste) {
+    leiste.innerHTML = '<span class="sprung-titel">Start</span>'
+      + sprungKnopf('symbol-einstellungen', 'Einstellungen', 'regler')
+      + sprungKnopf('symbol-farben', 'Farben', 'palette')
+      + '<span class="sprung-titel">TSG</span>'
+      + TSG_THEMEN.map((x) => sprungKnopf(anker('thema', x.titel), x.titel, x.sym)).join('')
+      + (paketAnzahl ? '<span class="sprung-titel">Paket</span>' + Object.keys(PAKET_GRUPPEN).map((titel) => sprungKnopf(anker('paket', titel), titel, PAKET_GRUPPEN[titel][0])).join('') : '');
+    // Klick: weich zum Thema scrollen (die feste Kopfleiste wird über scroll-margin-top berücksichtigt)
+    leiste.addEventListener('click', (ereignis) => {
+      const knopf = ereignis.target.closest('[data-sprung]');
+      if (!knopf) return;
+      ereignis.preventDefault();
+      const ziel = document.getElementById(knopf.dataset.sprung);
+      if (ziel) ziel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      history.replaceState(null, '', `#${knopf.dataset.sprung}`);
+    });
+    // Das Thema, das gerade oben im Fenster steht, ist in der Leiste rot markiert
+    const knoepfe = new Map([...leiste.querySelectorAll('[data-sprung]')].map((k) => [k.dataset.sprung, k]));
+    const sichtbar = new Set();
+    const beobachter = new IntersectionObserver((eintraege) => {
+      eintraege.forEach((x) => { if (x.isIntersecting) sichtbar.add(x.target.id); else sichtbar.delete(x.target.id); });
+      const oben = [...knoepfe.keys()].find((id) => sichtbar.has(id));
+      knoepfe.forEach((k, id) => k.classList.toggle('ist-aktiv', id === oben));
+      const aktiv = oben && knoepfe.get(oben);
+      // Markierten Knopf in der Leiste sichtbar halten (die Leiste scrollt selbst, wenn sie zu lang ist)
+      if (aktiv && leiste.scrollHeight > leiste.clientHeight) {
+        const lo = aktiv.offsetTop - leiste.scrollTop;
+        if (lo < 0 || lo > leiste.clientHeight - aktiv.offsetHeight) leiste.scrollTop = aktiv.offsetTop - leiste.clientHeight / 2;
+      }
+    }, { rootMargin: '-110px 0px -55% 0px' });
+    knoepfe.forEach((k, id) => { const ziel = document.getElementById(id); if (ziel) beobachter.observe(ziel); });
+  }
+
+  /* ---------------------------------------------------------------------
+     7. FARBEN ZUM KOPIEREN (hell und dunkel)
+     Gleiche Werte wie in assets/css/variables.css und den Rang-Farben im Spiel.
+     Ein Klick auf HEX, RGB oder HSL kopiert den Wert.
+     --------------------------------------------------------------------- */
+  const FARBEN = [
+    ['Marke', [
+      ['DB-Rot (Hauptfarbe)', '--farbe-tsg-rot', '#EC0016', '#EC0016'],
+      ['Rot beim Darüberfahren', '--farbe-tsg-rot-dunkel', '#C50014', '#C50014'],
+      ['Rot gedrückt', '', '#9E0012', '#9E0012'],
+      ['Helles Rot (Flächen)', '--farbe-tsg-rot-hell', '#FDE6E8', '#3A1C20'],
+      ['Link', '--farbe-link', '#C50014', '#FF8A95'],
+    ]],
+    ['Schrift und Flächen', [
+      ['Schrift', '--farbe-text', '#1F2421', '#EEF1EF'],
+      ['Schrift grau', '--farbe-text-grau', '#5B635F', '#A9B2AD'],
+      ['Hintergrund', '--farbe-hintergrund', '#FFFFFF', '#131418'],
+      ['Hintergrund grau', '--farbe-hintergrund-grau', '#F3F4F3', '#1B211E'],
+      ['Kachel', '--farbe-kachel', '#FFFFFF', '#1E2522'],
+      ['Rahmen', '--farbe-rahmen', '#D5DAD7', '#36403B'],
+      ['Rahmen dunkel', '--farbe-rahmen-dunkel', '#7A837E', '#7F8984'],
+      ['Fußbereich', '--farbe-fussbereich', '#2B312E', '#0B0E0D'],
+    ]],
+    ['Status', [
+      ['Pünktlich / Erfolg', '--farbe-puenktlich', '#1E8E3E', '#86EA8C'],
+      ['Verspätet / Fehler', '--farbe-verspaetet', '#C62828', '#F07068'],
+    ]],
+    ['Ränge (Roblox-Gruppe)', [
+      ['Guest', '', '#AFB4BB', '#AFB4BB'], ['Learning Driver', '', '#F0646B', '#F0646B'], ['Qualified Driver', '', '#D3212D', '#D3212D'],
+      ['Platform Staff', '', '#E2A512', '#E2A512'], ['Conductor', '', '#E8702A', '#E8702A'], ['Signaller', '', '#2FA65A', '#2FA65A'],
+      ['Junior Supervisor', '', '#55C3DD', '#55C3DD'], ['Supervisor', '', '#1FA9C9', '#1FA9C9'], ['Manager', '', '#9C72DB', '#9C72DB'],
+      ['Public Relations', '', '#2346D8', '#2346D8'], ['Project Engineer', '', '#E479AE', '#E479AE'], ['Operation Manager', '', '#8A5CD0', '#8A5CD0'],
+      ['Community Director', '', '#3CB98C', '#3CB98C'], ['Chief Engineer', '', '#D12FC8', '#D12FC8'],
+    ]],
+  ];
+  // #EC0016 → „rgb(236, 0, 22)“ und „hsl(354, 100%, 46%)“
+  function rgbVon(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function hslVon(hex) {
+    const [r, g, b] = rgbVon(hex).map((x) => x / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    let h = 0;
+    let sat = 0;
+    if (max !== min) {
+      const d = max - min;
+      sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return `hsl(${Math.round(h)}, ${Math.round(sat * 100)}%, ${Math.round(l * 100)}%)`;
+  }
+  const kopierKnopf = (art, wert) => `<button class="farb-wert" type="button" data-kopieren="${wert}" title="${art} kopieren"><small>${art}</small><code>${wert}</code></button>`;
+  const farbSeite = (modus, hex) => `<div class="farb-seite farb-seite--${modus}">
+      <span class="farb-feld" style="background:${hex}"></span>
+      <span class="farb-modus">${modus === 'hell' ? 'Hell' : 'Dunkel'}</span>
+      ${kopierKnopf('HEX', hex)}${kopierKnopf('RGB', `rgb(${rgbVon(hex).join(', ')})`)}${kopierKnopf('HSL', hslVon(hex))}
+    </div>`;
+  const farbBereich = $('[data-symbol-farben]');
+  if (farbBereich) {
+    farbBereich.innerHTML = FARBEN.map(([gruppe, liste]) => `<h3>${gruppe}</h3><div class="farb-raster">${liste.map(([name, variable, hell, dunkel]) => `<div class="farb-karte">
+        <div class="farb-kopf"><b>${name}</b>${variable ? `<button class="farb-variable" type="button" data-kopieren="var(${variable})" title="CSS-Variable kopieren"><code>${variable}</code></button>` : ''}</div>
+        ${farbSeite('hell', hell)}${hell !== dunkel ? farbSeite('dunkel', dunkel) : '<p class="farb-gleich">Im dunklen Modus gleich.</p>'}
+      </div>`).join('')}</div>`).join('');
+    farbBereich.addEventListener('click', async (ereignis) => {
+      const knopf = ereignis.target.closest('[data-kopieren]');
+      if (!knopf) return;
+      try {
+        await navigator.clipboard.writeText(knopf.dataset.kopieren);
+      } catch (fehler) {
+        // Ohne Erlaubnis für die Zwischenablage: altes Verfahren über ein unsichtbares Feld
+        const feld = Object.assign(document.createElement('textarea'), { value: knopf.dataset.kopieren });
+        document.body.appendChild(feld);
+        feld.select();
+        document.execCommand('copy');
+        feld.remove();
+      }
+      knopf.classList.add('ist-kopiert');
+      setTimeout(() => knopf.classList.remove('ist-kopiert'), 1200);
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     8. VORSCHAU, KLICKS UND SUCHE
+     --------------------------------------------------------------------- */
   // Vorschau oben neu malen, wenn sich eine Einstellung ändert
   const alsBild = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   let vorschauBilder = {}; // Zustand → Bild-Adresse (zum Ausprobieren mit der Maus)
@@ -521,6 +697,9 @@
   function vorschau() {
     const e = einstellungen();
     const klick = istKlickStil(e);
+    // Alle Kärtchen zeigen die Linien so dick wie beim Herunterladen (Normal, Discord, Roblox)
+    document.documentElement.style.setProperty('--symbol-strich', e.breite);
+    const plattformHinweis = e.plattform !== 'normal' ? ` ${PLATTFORMEN[e.plattform].name}: alle Linien ${String(e.breite).replace('.', ',')} statt 1,4 dick.` : '';
     // Vorschau-Symbol: bei einem Zusatz der Chat (zeigt gut „öffnen/schließen“), sonst der Zug
     const vorschauName = e.zusatz && EIGENE.chatOeffnen ? 'chatTippen' : 'zug';
     const klein = { ...e, groesse: 96, zusatz: e.zusatz === 'paar' ? 'schliessen' : e.zusatz };
@@ -544,10 +723,22 @@
     $('[data-symbol-hinweis]').textContent = `Download: ${e.groesse} × ${e.groesse} Pixel${e.zweck === 'roblox' ? ' – passt für Roblox' : e.zweck === 'discord' ? ' – passt für Discord' : ''}.`
       + (klick ? ` Stil „${KLICK_STILE[e.stil].name}“: pro Symbol 3 Bilder (normal, hover, gedrückt) – fahr mit der Maus über die große Vorschau und klick darauf.` : '')
       + (!klick && e.hintergrund === ROT ? ' Auf rotem Hintergrund sind die Linien weiß.' : '')
-      + (e.zusatz === 'paar' ? ' Zusatz „Paar“: jedes Symbol zweimal – mit + (öffnen) und mit × (schließen).' : '');
+      + (e.zusatz === 'paar' ? ' Zusatz „Paar“: jedes Symbol zweimal – mit + (öffnen) und mit × (schließen).' : '')
+      + plattformHinweis;
   }
   document.querySelectorAll('[data-symbol-groesse], [data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form], [data-symbol-stil], [data-symbol-zusatz]')
     .forEach((feld) => feld.addEventListener('change', vorschau));
+  // Plattform gewählt: passende Größe gleich mit auswählen (Roblox 512, Discord-Emoji 128)
+  const plattformFeld = $('[data-symbol-plattform]');
+  if (plattformFeld) {
+    plattformFeld.addEventListener('change', () => {
+      const groesse = $('[data-symbol-groesse]');
+      const passend = { roblox: 'option[data-zweck="roblox"][value="512"]', discord: 'option[data-zweck="discord"][value="128"]' }[plattformFeld.value];
+      const option = passend && groesse.querySelector(passend);
+      if (option) option.selected = true;
+      vorschau();
+    });
+  }
   vorschau();
 
   // Große Vorschau zum Ausprobieren: Maus darüber = hover, Maustaste gedrückt = gedrückt
@@ -571,6 +762,11 @@
   $('[data-symbol-suche]').addEventListener('input', (ereignis) => {
     const suche = ereignis.target.value.trim().toLowerCase();
     document.querySelectorAll('.symbol-kaertchen').forEach((k) => { k.hidden = suche !== '' && !k.dataset.name.toLowerCase().includes(suche); });
-    document.querySelectorAll('[data-gruppe]').forEach((g) => { g.hidden = !g.querySelector('.symbol-kaertchen:not([hidden])'); });
+    document.querySelectorAll('[data-gruppe]').forEach((g) => {
+      g.hidden = !g.querySelector('.symbol-kaertchen:not([hidden])');
+      // Knopf in der Sprungleiste blasser, wenn das Thema gerade leer ist
+      const k = leiste && leiste.querySelector(`[data-sprung="${g.id}"]`);
+      if (k) k.classList.toggle('ist-leer', g.hidden);
+    });
   });
 })();
