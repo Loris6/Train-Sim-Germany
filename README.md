@@ -116,6 +116,7 @@ Für alles, was ein Server braucht, liegt im Ordner [`backend/`](backend/README.
 | **Private Server** | Vom Spiel gemeldet; Einstellungen des Besitzers (Name, Begrüßung, Link, sichtbar), Beitreten über die App oder nur über Roblox |
 | **Benachrichtigungen** | Geräte pro Konto (bis zu 6) für Bewerbungen und Team – Web-Push auch bei geschlossener App |
 | **E-Mails** | Bewerbung nach dem Absenden und Ergebnis nach der Auswertung an die E-Mail des Bewerbers (Brevo oder Resend) |
+| **Theorie-Prüfung** | `GET /api/theory` (eigener Stand + Anforderungen), `POST /api/theory/start` und `/submit` für die Webseite; `POST /api/game/theory/<userId>/sync`, `/start`, `/submit` für Roblox (mit `GAME_API_KEY`). Die Fragen stehen in `backend/fragen.js`, die Auswertung mit KI-Prüfung in `backend/theory.js` |
 | **Sitzung** | Nach dem Login schickt die App das von Roblox signierte ID-Token; das Backend prüft Signatur, Client-ID und Ablauf und gibt eine eigene Sitzung (30 Tage, Abmelden beendet alle) |
 
 **Einrichten in 5 Minuten:** Cloudflare-Konto anlegen, API-Token erstellen und auf GitHub unter *Settings → Secrets → Actions* `CLOUDFLARE_API_TOKEN` und `CLOUDFLARE_ACCOUNT_ID` eintragen, dann unter *Actions* „Backend veröffentlichen“ starten – die Adresse landet automatisch in `config.js`. Schritt für Schritt in [`backend/README.md`](backend/README.md). Gespeichert wird in einem Durable Object (im kostenlosen Tarif enthalten, nichts weiter anzulegen).
@@ -129,6 +130,14 @@ Im Roblox-Menü (`StarterGui.Menu.container.Training`) durchläuft jeder Spieler
 1. **Anforderungen** – je Rang im Modul `TSGTrainingKonfig` (beliebig viele, eine Zeile kopieren reicht). Standard: Rang 1 (Guest/Learning Driver → Qualified Driver) Gruppe beitreten (Zeile antippen öffnet den Beitritt), 1 h Spielzeit, 50 XP · Rang 2 (→ Platform Staff) 300 XP und 6 h · Rang 3 (→ Conductor) 600 XP · Rang 4 (→ Signaller) 1000 XP und 72 h Spielzeit. XP kommen aus `player.playerStats.Erfahrung`, die Spielzeit zählt das Skript selbst. Rote Balken laufen von links nach rechts bis zum Fortschritt.
 2. **Theorie** – höchstens 10 gewichtete Fragen zum nächsten Rang (Auswahl, Mehrfachauswahl, Texteingabe), Bestehen ab 90 %. Ergebnis als Meldung in `container.notify`. Nicht bestanden: genau 4 Tage gesperrt (ab Absende-Uhrzeit), dann ist nur noch das TextLabel mit der Restzeit sichtbar.
 3. **Praktisch** – wer besteht, bekommt eine Nummer in der Warteschlange (`#1902`). Jeder Server teilt daraus dasselbe zu: kleinste Nummer → frühestes Training des Rangs mit freiem Platz, jeder steht in genau einem Training. Trainings, Uhrzeit, Leitung (rot umrandet) und Supervisors (schwarz umrandet) kommen aus der App. Tags: Ziel-Rang in seiner Teamfarbe, Belegung, Warteschlangen-Nummer, Offen/Geschlossen. „Join Assessment“ ist nur grün und klickbar, solange der Trainingsserver offen ist (15 Minuten vor Beginn bis Ende), und teleportiert in einen reservierten Server je Training. Der Kalender zeigt alle kommenden Trainings des Rangs, das zugewiesene oben („zugewiesen 09.11.2026 — 18:00 (in 21 min)“).
+
+### Theorie: Fragenkatalog, Webseite und Roblox
+
+- **Fragen** – je Rang bis Signaller 10 Fragen in `backend/fragen.js` (eine Datei für Webseite und Spiel). Fragearten: eine richtige Antwort (`auswahl`), mehrere richtige (`mehrfach`), Auswahlliste (`liste`), Wahr/Falsch (`wahrfalsch`), Textfeld (`text`) und Zahl (`zahl`). Bestehen ab **90 %**.
+- **KI-Prüfung** – Textantworten prüft `kiPruefen()` in `backend/theory.js`: genaue Antwort, kleine Tippfehler (bis 1 Fehler je 5 Buchstaben) oder alle Stichworte im Satz (z. B. „die Türen werden geschlossen“). Das Ergebnis zeigt pro Frage, warum sie als richtig oder falsch gezählt wurde.
+- **Webseite und Roblox gleich** – der Stand liegt im Backend. Wer auf der Webseite besteht, ist auch im Spiel fertig, und umgekehrt. Auf `trainings.html` sieht jeder nur seinen eigenen Stand und darunter die kommenden Trainings für seinen nächsten Rang. Die Prüfung startet auf der Webseite erst, wenn das Spiel die Anforderungen (XP, Spielzeit …) einmal gemeldet hat.
+- **Sperre** – nicht bestanden: genau 4 Tage ab der Sekunde des Absendens (Webseite und Spiel zählen sekundengenau herunter).
+- **Ersatz-Fragen fürs Spiel** – ist die App nicht erreichbar, nutzt Roblox die Fragen aus `TSGTrainingKonfig`. Nach jeder Änderung an `backend/fragen.js` einmal `node tools/fragen_nach_lua.mjs` ausführen, dann sind sie dort gleich.
 
 „← Return“ schließt das Training und zeigt die Buttons wieder (im Kalender geht es zurück zum Assessment). Knöpfe spielen einen leisen, modernen Klick (Roblox_UI_Bright_Click), Abschnitte gleiten weich herein.
 
@@ -199,16 +208,17 @@ Das Netz liegt im Osten: Magdeburg, Halle, Leipzig und Berlin, dazu der EC 95 Be
 ## Symbole hinzufügen
 
 1. `assets/js/symbole.js` öffnen.
-2. In `SYMBOL_PFADE` einen neuen Eintrag anlegen – Name und SVG-Inhalt (Zeichenfläche 24 × 24, nur Linien):
+2. In `SYMBOL_PFADE` einen neuen Eintrag anlegen – Name und Pfad (Zeichenfläche 24 × 24, nur Linien). Mit zwei Pfaden wird der zweite rot (Akzent):
 
 ```js
-meinSymbol: '<path d="M4 12h16"/><circle class="symbol-akzent" cx="12" cy="12" r="2"/>',
+meinSymbol: ["M4 12h16", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
 ```
 
-   Alles mit `class="symbol-akzent"` wird rot, der Rest bekommt die Schriftfarbe.
 3. Benutzen: im HTML `<span data-symbol="meinSymbol"></span>`, im JavaScript `symbol('meinSymbol')`.
 
-Das neue Symbol erscheint automatisch auch auf `symbole.html` zum Herunterladen.
+Das neue Symbol erscheint automatisch auch auf `symbole.html` zum Herunterladen. Die Haupt-Symbole der Seiten heißen `netz`, `server`, `training`, `linie`, `zug`, `spieler`, `haus`, `zeitung` und `diagramm`.
+
+**Klick-Stile:** Auf `symbole.html` gibt es neben „Normal“ fünf klickbare Stile (Rot gefüllt, Umrandet, Kreis, Dunkel, 3D-Knopf). Jedes Symbol kommt dann als Knopf in 3 Bildern: `normal`, `hover` und `gedrueckt` – in Roblox für `Image`, `HoverImage` und `PressedImage` eines ImageButtons. Die Stile stehen in `KLICK_STILE` in `assets/js/symbol-download.js`.
 
 Das **Komplettpaket** (`assets/js/symbole-paket.js`, 2.318 weitere Symbole) ist aus den freien [Tabler Icons](https://tabler.io/icons) (MIT-Lizenz, © Paweł Kuna, Lizenz in `assets/symbole-paket-LIZENZ.txt`) in den Stil der Webseite umgewandelt: Linie 1,4 und das kleinste Detail in DB-Rot. Es wird nur auf `symbole.html` geladen. Die Seite zeigt den Download nur dem Rang Chief Engineer – das ist eine Sperre in der Anzeige, die Dateien selbst sind öffentlich.
 

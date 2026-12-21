@@ -759,6 +759,34 @@ h3):not(.nie) {
   background: repeating-conic-gradient(var(--farbe-hintergrund-grau) 0% 25%, var(--farbe-kachel) 0% 50%) 50% / 16px 16px;
 }
 
+/* Klick-Stile: die 3 Zustände (normal, hover, gedrückt) nebeneinander */
+
+.symbol-zustaende {
+  display: flex;
+  gap: 12px;
+}
+
+.symbol-zustaende figure {
+  margin: 0;
+  text-align: center;
+}
+
+.symbol-zustaende img {
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+
+.symbol-zustaende figcaption {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--farbe-text-grau);
+}
+
+.symbol-vorschau[src*="viewBox%3D%22-6%20-6"] {
+  cursor: pointer;
+}
+
 .symbol-hinweis {
   flex: 1;
   min-width: 200px;
@@ -1515,4 +1543,259 @@ button.spieler-zeile:hover {
 
 .seitenkopf + .seitenbreite > [data-symbole-inhalt] > .symbol-einstellungen {
   margin-top: 24px;
+}
+
+/* ---------------------------------------------------------------------
+   Theorie für den nächsten Rang (trainings.html, app.js „THEORIE“)
+   Status links, nächste Trainings rechts; Fragebogen in einem Formular-Kasten.
+   --------------------------------------------------------------------- */
+.theorie-kasten {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .theorie-kasten {
+    grid-template-columns: 1fr;
+  }
+}
+
+.theorie-kasten .formular-kasten {
+  max-width: none;
+  margin: 0;
+}
+
+.theorie-kasten h3,
+.theorie-ergebnis h3 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+
+.theorie-status h3 + * {
+  margin-bottom: 24px;
+}
+
+/* Status-Zeile: Symbol, Text und rechts Knopf oder Countdown */
+.theorie-stand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--farbe-rahmen);
+  border-left: 4px solid var(--farbe-text-grau);
+  border-radius: 12px;
+  background: var(--farbe-hintergrund-grau);
+}
+
+.theorie-stand > .symbol {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.theorie-stand p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.theorie-stand small {
+  display: block;
+  margin-top: 2px;
+  color: var(--farbe-text-grau);
+}
+
+.theorie-stand.ist-offen {
+  border-left-color: var(--farbe-link);
+}
+
+.theorie-stand.ist-bestanden {
+  border-left-color: #408335;
+}
+
+.theorie-stand.ist-gesperrt {
+  border-left-color: var(--farbe-link);
+}
+
+/* Restzeit der Sperre: große, ruhige Ziffern (Sekunden zählen mit) */
+.theorie-countdown {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--farbe-link);
+}
+
+/* Anforderungen und Auswertung: Liste mit Haken bzw. Kreuz/Uhr */
+.theorie-anforderungen,
+.theorie-auswertung {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theorie-anforderungen li,
+.theorie-auswertung li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.theorie-anforderungen .symbol,
+.theorie-auswertung .symbol {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.theorie-anforderungen small,
+.theorie-auswertung small {
+  display: block;
+  color: var(--farbe-text-grau);
+}
+
+.ist-richtig > .symbol {
+  color: #408335;
+}
+
+.ist-falsch > .symbol {
+  color: var(--farbe-link);
+}
+
+.theorie-trainings .tg-card + .tg-card {
+  margin-top: 10px;
+}
+
+/* Fragebogen */
+.theorie-formular {
+  max-width: 820px;
+  margin: 0;
+}
+
+.theorie-frage {
+  margin: 0 0 22px;
+  padding: 0 0 22px;
+  border: 0;
+  border-bottom: 1px solid var(--farbe-rahmen);
+}
+
+.theorie-frage.fehlt {
+  border-bottom-color: var(--farbe-link);
+}
+
+.theorie-frage-kopf {
+  display: block;
+  margin-bottom: 12px;
+  padding: 0;
+}
+
+.theorie-frage-kopf b {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+}
+
+.theorie-nr {
+  color: var(--farbe-link);
+  font-weight: 700;
+}
+
+.theorie-punkte {
+  margin-left: 8px;
+  color: var(--farbe-text-grau);
+  font-size: 14px;
+}
+
+.theorie-hinweis {
+  margin: 6px 0 10px;
+  color: var(--farbe-text-grau);
+  font-size: 14px;
+}
+
+.theorie-optionen {
+  display: grid;
+  gap: 8px;
+}
+
+.theorie-optionen-zwei {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Eine Antwort: ganze Zeile anklickbar, gewählt = roter Rahmen (wie die Knöpfe der MVB) */
+.theorie-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 10px;
+  background: var(--farbe-kachel);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.theorie-option:hover {
+  border-color: var(--farbe-link);
+}
+
+.theorie-option:has(input:checked) {
+  border-color: var(--farbe-link);
+  background: var(--farbe-hintergrund-grau);
+}
+
+.theorie-option input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--farbe-tsg-rot, #EC0016);
+}
+
+.theorie-zahl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 260px;
+}
+
+.theorie-fehlt {
+  color: var(--farbe-link);
+  font-weight: 600;
+}
+
+.theorie-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Ergebnis */
+.theorie-ergebnis {
+  max-width: 820px;
+  margin: 0;
+}
+
+.theorie-prozent {
+  margin: 0 0 6px;
+  color: var(--farbe-text-grau);
+}
+
+.theorie-prozent b {
+  margin-right: 6px;
+  font-size: 40px;
+  color: var(--farbe-text);
+}
+
+.theorie-ergebnis.ist-bestanden .theorie-prozent b {
+  color: #408335;
+}
+
+.theorie-ergebnis.ist-gesperrt .theorie-prozent b {
+  color: var(--farbe-link);
+}
+
+.theorie-ergebnis .theorie-auswertung {
+  margin: 18px 0 22px;
 }

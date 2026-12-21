@@ -165,6 +165,10 @@ local function datum(t)
 	local d = berlin(t or 0)
 	return string.format("%02d.%02d.%04d — %02d:%02d", d.day, d.month, d.year, d.hour, d.min)
 end
+local function datumSekunden(t) -- Ende der Sperre: sekundengenau
+	local d = berlin(t or 0)
+	return string.format("%02d.%02d.%04d — %02d:%02d:%02d", d.day, d.month, d.year, d.hour, d.min, d.sec)
+end
 local function uhrzeit(t)
 	local d, zone = berlin(t or 0)
 	return string.format("%02d:%02d %s", d.hour, d.min, zone)
@@ -196,7 +200,7 @@ local function rest(sek)
 	sek = math.max(0, math.floor(sek))
 	local d, h, m, s = sek // 86400, (sek % 86400) // 3600, (sek % 3600) // 60, sek % 60
 	if d > 0 then
-		return string.format("%dd %02dh %02dm", d, h, m)
+		return string.format("%dd %02dh %02dm %02ds", d, h, m, s) -- Sperre: sekundengenau
 	elseif h > 0 then
 		return string.format("%dh %02dm %02ds", h, m, s)
 	end
@@ -646,10 +650,11 @@ local function theorieText()
 		tInfo.Text = string.format("Theory Quiz for <b>%s</b>: answer all %d questions. You need at least %d %% to pass.",
 			esc(z.Ziel.Name), #(th.Fragen or {}), math.floor((z.Grenze or 0.9) * 100 + 0.5))
 	elseif th.Status == "sperre" then
-		tInfo.Text = string.format("You did not pass the theory%s.<br/>Next attempt in <font color='#ff0000'>%s</font> (on %s).",
-			th.Prozent and (" (" .. th.Prozent .. " %)") or "", rest((th.Bis or 0) - jetzt()), datum(th.Bis or 0))
+		tInfo.Text = string.format("You did not pass the theory%s%s.<br/>Next attempt in <font color='#ff0000'>%s</font> (on %s).",
+			th.Quelle == "web" and " on the website" or "", th.Prozent and (" (" .. th.Prozent .. " %)") or "", rest((th.Bis or 0) - jetzt()), datumSekunden(th.Bis or 0))
 	elseif th.Status == "bestanden" then
-		tInfo.Text = string.format("Theory passed%s. Continue with the practical training.", th.Prozent and (" with " .. th.Prozent .. " %") or "")
+		local wo = th.Quelle == "web" and " on the website" or ""
+		tInfo.Text = string.format("Theory passed%s%s. Continue with the practical training.", wo, th.Prozent and (" with " .. th.Prozent .. " %") or "")
 	else
 		tInfo.Text = "Complete all requirements first."
 	end

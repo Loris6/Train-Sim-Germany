@@ -8,7 +8,10 @@
   Echtzeit (K.Echtzeit = true):
   • Rang aus der Roblox-Gruppe (Kürzel in eckigen Klammern, „[QD] Qualified Driver“), nicht in der Gruppe = Guest.
   • XP aus player.playerStats.Erfahrung, Spielzeit zählt dieses Skript selbst.
-  • Theorie: höchstens 10 Fragen, gewichtet, Bestehen ab 90 %. Nicht bestanden = genau 4 Tage gesperrt.
+  • Theorie: 10 Fragen, gewichtet, Bestehen ab 90 %. Nicht bestanden = genau 4 Tage ab der Sekunde des Absendens gesperrt.
+  • Gleicher Stand wie auf der Webseite: Fragen, Bewertung (mit KI-Prüfung) und Ergebnis kommen vom Backend
+    (POST /api/game/theory/<userId>/sync|start|submit, Secret K.SecretName = GAME_API_KEY). Wer auf der Webseite
+    besteht, ist hier bestanden – und umgekehrt. Ohne Backend gelten die Ersatz-Fragen aus der Konfig.
   • Warteschlange: Wer die Theorie besteht, bekommt eine Nummer (#1902). Jeder Server rechnet daraus dieselbe
     Zuteilung: kleinste Nummer → frühestes Training seines Rangs mit freiem Platz, jeder steht in genau einem Training.
   • Trainings, Leitung und Supervisors kommen aus der App (GET /api/content). „Join“ teleportiert in einen
@@ -564,6 +567,24 @@ local function fragenFuerClient(s)
 	return out
 end
 
+-- Wie viele Buchstaben muss man ändern, damit aus a b wird? (für Tippfehler)
+local function abstand(a, b)
+	local zeile = {}
+	for j = 0, #b do
+		zeile[j] = j
+	end
+	for i = 1, #a do
+		local links, oben = i, i - 1
+		for j = 1, #b do
+			local neu = math.min(zeile[j] + 1, links + 1, oben + (a:sub(i, i) == b:sub(j, j) and 0 or 1))
+			oben = zeile[j]
+			zeile[j] = neu
+			links = neu
+		end
+	end
+	return zeile[#b]
+end
+
 local function richtig(e, antwort)
 	local q, perm = e.q, e.perm
 	if q.Typ == "Auswahl" then
@@ -594,13 +615,103 @@ local function richtig(e, antwort)
 			return false
 		end
 		local a = textNorm(antwort:sub(1, 200))
+		if a == "" then
+			return false
+		end
 		for _, r in ipairs(q.Antworten or {}) do
-			if a ~= "" and textNorm(r) == a then
+			local soll = textNorm(r)
+			-- genau gleich – oder ab 4 Buchstaben ein Tippfehler pro 5 Buchstaben
+			if soll == a or (#a >= 4 and abstand(a, soll) <= math.floor(#soll / 5)) then
 				return true
 			end
 		end
+		-- Stichworte: aus jeder Gruppe muss ein Wortanfang vorkommen (auch in einem ganzen Satz)
+		if type(q.Stichworte) == "table" and #q.Stichworte > 0 then
+			for _, gruppe in ipairs(q.Stichworte) do
+				local drin = false
+				for _, w in ipairs(gruppe) do
+					drin = drin or string.find(a, textNorm(w), 1, true) ~= nil
+				end
+				if not drin then
+					return false
+				end
+			end
+			return true
+		end
 	end
 	return false
+end
+
+-- ===== Verbindung zur App (Theorie auf Webseite und im Spiel gemeinsam) =====
+local appAuth -- Secret mit „Bearer “ davor (wird nie ausgegeben)
+local function appAnfrage(pfad, daten)
+	if not ECHT then
+		return nil
+	end
+	if not appAuth then
+		local ok, secret = pcall(function()
+			return HttpService:GetSecret(K.SecretName or "tsg_game_key")
+		end)
+		if not ok then
+			return nil
+		end
+		appAuth = secret:AddPrefix("Bearer ")
+	end
+	local ok, res = pcall(function()
+		return HttpService:RequestAsync({
+			Url = K.Backend .. pfad,
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json", ["Authorization"] = appAuth },
+			Body = HttpService:JSONEncode(daten or {}),
+		})
+	end)
+	if not ok then
+		return nil
+	end
+	local ok2, body = pcall(HttpService.JSONDecode, HttpService, res.Body)
+	if not ok2 or type(body) ~= "table" then
+		return nil
+	end
+	body._ok = res.Success
+	return body
+end
+
+-- Stand mit der App abgleichen: Anforderungen hinschicken, Ergebnisse von der Webseite übernehmen
+local function appAbgleich(player, p, kuerzel, ziel, liste, alle)
+	local anf = nil
+	if ziel then
+		local l = {}
+		for i, a in ipairs(liste or {}) do
+			l[i] = { text = a.Text, ok = a.Fertig, anzeige = a.Anzeige }
+		end
+		anf = { ziel = ziel, ok = alle == true, liste = l }
+	end
+	local res = appAnfrage("/api/game/theory/" .. player.UserId .. "/sync", { rank = kuerzel, anf = anf, lokal = p.d.Theorie })
+	p.abgleichAm = os.time()
+	if not res or not res._ok or type(res.stufen) ~= "table" then
+		return
+	end
+	for z, r in pairs(res.stufen) do
+		local l = p.d.Theorie[z]
+		local lokalBestanden = type(l) == "table" and l.Bestanden
+		if r.Bestanden and not lokalBestanden then
+			p.d.Theorie[z] = { Bestanden = r.Bestanden, Prozent = r.Prozent, Versuche = r.Versuche, Quelle = r.Quelle }
+			p.dirty = true
+		elseif not lokalBestanden and r.GesperrtBis and r.GesperrtBis > ((type(l) == "table" and l.GesperrtBis) or 0) then
+			p.d.Theorie[z] = { GesperrtBis = r.GesperrtBis, Prozent = r.Prozent, Versuche = r.Versuche, Quelle = r.Quelle }
+			p.dirty = true
+		end
+	end
+end
+
+-- Fragen für einen Versuch von der App holen (dieselben wie auf der Webseite, auf Englisch)
+local function appFragen(player, p, kuerzel, ziel)
+	local res = appAnfrage("/api/game/theory/" .. player.UserId .. "/start", { rank = kuerzel })
+	if not res or not res._ok or type(res.fragen) ~= "table" or res.ziel ~= ziel then
+		return nil
+	end
+	p.sitzung = { ziel = ziel, id = tostring(res.id), app = true, fragen = res.fragen }
+	return p.sitzung
 end
 
 -- ===== Zustand für das Menü =====
@@ -715,20 +826,28 @@ local function zustand(player, frisch, aktion)
 	end
 	aus.Anforderungen = liste
 	aus.AnforderungenFertig = alle
+	-- Mit der App abgleichen (beim Öffnen des Menüs, sonst höchstens alle 30 Sekunden)
+	if ECHT and (frisch or os.time() - (p.abgleichAm or 0) >= 30) then
+		appAbgleich(player, p, rang.kuerzel, ziel, liste, alle)
+	end
 
 	-- 2. Theorie
 	local status, t = theorieStatus(p, ziel)
 	if status ~= "bestanden" and not alle then
 		status = "gesperrt"
 	end
-	aus.Theorie = { Status = status, Bis = t and t.GesperrtBis or nil, Prozent = t and t.Prozent or nil }
+	aus.Theorie = { Status = status, Bis = t and t.GesperrtBis or nil, Prozent = t and t.Prozent or nil, Quelle = t and t.Quelle or nil }
 	if status == "sperre" and t and t.GesperrtBis then
 		aus.Aktualisieren = math.min(aus.Aktualisieren or math.huge, t.GesperrtBis)
 	end
 	if status == "offen" then
-		local s = fragenAuswahl(p, ziel, stufe)
+		local s = p.sitzung
+		if not (s and s.ziel == ziel) then
+			-- Erst die App fragen; ohne Verbindung die Ersatz-Fragen aus der Konfig
+			s = (ECHT and appFragen(player, p, rang.kuerzel, ziel)) or fragenAuswahl(p, ziel, stufe)
+		end
 		aus.Theorie.Id = s.id
-		aus.Theorie.Fragen = fragenFuerClient(s)
+		aus.Theorie.Fragen = s.app and s.fragen or fragenFuerClient(s)
 	end
 
 	-- 3. Praktisch: Warteschlange und Zuteilung
@@ -804,6 +923,36 @@ rAbsenden.OnServerInvoke = function(player, sitzungId, antworten)
 		if type(antworten) ~= "table" then
 			antworten = {}
 		end
+		-- Fragen kamen von der App: dort bewerten (KI-Prüfung, gleicher Stand wie auf der Webseite)
+		if s.app then
+			local res = appAnfrage("/api/game/theory/" .. player.UserId .. "/submit", { rank = z.Rang.Kuerzel, id = s.id, antworten = antworten })
+			if not res then
+				return { Ok = false, Text = "Could not reach the app – please try again." }
+			end
+			if not res._ok then
+				p.sitzung = nil
+				return { Ok = false, Text = "The quiz has changed – please open it again." }
+			end
+			local ziel = s.ziel
+			p.sitzung = nil
+			local versuche = ((type(p.d.Theorie[ziel]) == "table" and tonumber(p.d.Theorie[ziel].Versuche)) or 0) + 1
+			if res.bestanden then
+				p.d.Theorie[ziel] = { Bestanden = os.time(), Prozent = res.prozent, Versuche = versuche, Quelle = "roblox" }
+				p.dirty = true
+				local n = queueBetreten(ziel, player.UserId)
+				if n then
+					p.d.Warteschlange = { Ziel = ziel, Nummer = n, Seit = os.time() }
+				end
+				task.spawn(speichern, player, p)
+				return { Ok = true, Bestanden = true, Prozent = res.prozent, Nummer = n }
+			end
+			-- Sperre genau wie die App: 4 Tage ab der Sekunde des Absendens (Millisekunden → Sekunden)
+			local bis = math.ceil((tonumber(res.bis) or 0) / 1000)
+			p.d.Theorie[ziel] = { GesperrtBis = bis, Prozent = res.prozent, Versuche = versuche, Quelle = "roblox" }
+			p.dirty = true
+			task.spawn(speichern, player, p)
+			return { Ok = true, Bestanden = false, Prozent = res.prozent, Bis = bis }
+		end
 		local punkte, max = 0, 0
 		for i, e in ipairs(s.auswahl) do
 			local gewicht = tonumber(e.q.Punkte) or 1
@@ -826,6 +975,7 @@ rAbsenden.OnServerInvoke = function(player, sitzungId, antworten)
 				p.d.Warteschlange = { Ziel = ziel, Nummer = n, Seit = os.time() }
 			end
 			task.spawn(speichern, player, p)
+			p.abgleichAm = 0 -- beim nächsten Öffnen an die App melden
 			return { Ok = true, Bestanden = true, Prozent = prozent, Nummer = n }
 		end
 		-- Echtzeit: exakt 4 Tage ab jetzt, Simulation: 10 Sekunden

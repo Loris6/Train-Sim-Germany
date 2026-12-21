@@ -13,8 +13,14 @@
               150 × 150 (Gruppen-Symbol)
      Discord: 128 × 128 (Emoji), 64 × 64 (Rollen-Symbol), 512 × 512 (Server-Bild)
 
+   KLICK-STILE (für Knöpfe, z. B. Roblox-ImageButton)
+     „Normal“ ist das Symbol wie bisher. Die 5 Klick-Stile malen das Symbol auf
+     einen Knopf – jeweils in 3 Zuständen: normal, hover (Maus darüber) und
+     gedrückt. In Roblox: Image = normal, HoverImage = hover, PressedImage = gedrückt.
+
    LEGENDE
      1. Einstellungen aus dem Formular lesen
+     1b. Die 5 Klick-Stile
      2. SVG-Text für ein Symbol bauen
      3. SVG in ein PNG umwandeln
      4. Herunterladen (eine Datei)
@@ -61,7 +67,92 @@
       akzent: hintergrund === ROT ? '#FFFFFF' : ROT,
       hintergrund,
       form: $('[data-symbol-form]').value,
+      // "normal" oder einer der Klick-Stile aus KLICK_STILE (1b)
+      stil: $('[data-symbol-stil]') ? $('[data-symbol-stil]').value : 'normal',
     };
+  }
+
+  /* ---------------------------------------------------------------------
+     1b. DIE 5 KLICK-STILE
+     Jeder Stil hat 3 Zustände. Was ein Zustand bedeutet:
+       flaeche = Farbe des Knopfes      rand  = Farbe des Randes (leer = kein Rand)
+       linie   = Farbe des Symbols      akzent = Farbe des roten Symbol-Teils
+       klein   = Symbol etwas kleiner (sieht „eingedrückt“ aus)
+       hoehe   = nur 3D-Knopf: wie weit der Knopf über seiner Kante steht
+     form: "rund" (abgerundetes Quadrat) oder "kreis"
+     --------------------------------------------------------------------- */
+  const WEISS = '#FFFFFF';
+  const DUNKEL = '#1F2421';
+  const KLICK_STILE = {
+    rot: {
+      name: 'Rot gefüllt',
+      form: 'rund',
+      normal: { flaeche: ROT, linie: WEISS, akzent: WEISS },
+      hover: { flaeche: '#C50014', linie: WEISS, akzent: WEISS },
+      gedrueckt: { flaeche: '#9E0012', linie: WEISS, akzent: WEISS, klein: true },
+    },
+    umrandet: {
+      name: 'Umrandet',
+      form: 'rund',
+      normal: { flaeche: WEISS, rand: ROT, linie: DUNKEL, akzent: ROT },
+      hover: { flaeche: '#FDECEE', rand: ROT, linie: DUNKEL, akzent: ROT },
+      gedrueckt: { flaeche: '#F9D3D8', rand: '#C50014', linie: DUNKEL, akzent: '#C50014', klein: true },
+    },
+    kreis: {
+      name: 'Kreis',
+      form: 'kreis',
+      normal: { flaeche: '#F0F3F5', linie: DUNKEL, akzent: ROT },
+      hover: { flaeche: '#E1E6EA', linie: DUNKEL, akzent: ROT },
+      gedrueckt: { flaeche: ROT, linie: WEISS, akzent: WEISS, klein: true },
+    },
+    dunkel: {
+      name: 'Dunkel (Roblox-Menü)',
+      form: 'rund',
+      normal: { flaeche: '#131418', linie: WEISS, akzent: ROT },
+      hover: { flaeche: '#282D37', rand: '#454B57', linie: WEISS, akzent: ROT },
+      gedrueckt: { flaeche: ROT, linie: WEISS, akzent: WEISS, klein: true },
+    },
+    plastisch: {
+      name: '3D-Knopf',
+      form: 'rund',
+      normal: { flaeche: ROT, kante: '#9E0012', hoehe: 2.5, linie: WEISS, akzent: WEISS },
+      hover: { flaeche: '#F5303F', kante: '#9E0012', hoehe: 2.5, linie: WEISS, akzent: WEISS },
+      gedrueckt: { flaeche: '#C50014', kante: '#9E0012', hoehe: 0.6, linie: WEISS, akzent: WEISS },
+    },
+  };
+  const ZUSTAENDE = ['normal', 'hover', 'gedrueckt'];
+  const ZUSTAND_NAME = { normal: 'Normal', hover: 'Hover', gedrueckt: 'Gedrückt' };
+  const istKlickStil = (e) => Boolean(KLICK_STILE[e.stil]);
+
+  // Ein Symbol als Knopf in einem Zustand. Fläche 36 × 36, das Symbol (24 × 24) liegt in der Mitte.
+  function knopfSvg(name, e, zustand) {
+    const eintrag = eintragVon(name);
+    const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
+    const stil = KLICK_STILE[e.stil];
+    const z = stil[zustand];
+    const ecke = stil.form === 'kreis' ? 17 : 8;
+    let knopf = '';
+    let verschiebung = 0; // nur beim 3D-Knopf: Symbol mit der Fläche nach unten schieben
+    if (z.kante) {
+      // 3D-Knopf: unten die dunkle Kante, darüber die Fläche (gedrückt = Fläche rutscht runter)
+      const hoch = 34 - 2.5;
+      const oben = -5 + (2.5 - z.hoehe);
+      knopf = `<rect x="-5" y="-2.5" width="34" height="${hoch}" rx="${ecke}" fill="${z.kante}"/>`
+        + `<rect x="-5" y="${oben}" width="34" height="${hoch}" rx="${ecke}" fill="${z.flaeche}"/>`;
+      verschiebung = -1.25 + (2.5 - z.hoehe);
+    } else if (z.rand) {
+      knopf = `<rect x="-4.25" y="-4.25" width="32.5" height="32.5" rx="${ecke - 0.75}" fill="${z.flaeche}" stroke="${z.rand}" stroke-width="1.5"/>`;
+    } else {
+      knopf = `<rect x="-5" y="-5" width="34" height="34" rx="${ecke}" fill="${z.flaeche}"/>`;
+    }
+    // „klein“: Symbol um die Mitte (12, 12) auf 90 % verkleinern
+    const lage = `translate(0 ${verschiebung})${z.klein ? ' translate(12 12) scale(0.9) translate(-12 -12)' : ''}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${e.groesse}" height="${e.groesse}" viewBox="-6 -6 36 36">`
+      + knopf
+      + `<g transform="${lage}" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
+      + `<path d="${pfad}" stroke="${z.linie}"/>`
+      + (akzent ? `<path d="${akzent}" stroke="${z.akzent}"/>` : '')
+      + '</g></svg>';
   }
 
   /* ---------------------------------------------------------------------
@@ -121,6 +212,17 @@
 
   async function einzeln(name, art) {
     const e = einstellungen();
+    if (istKlickStil(e)) {
+      // Klick-Stil: 3 Bilder (normal, hover, gedrückt) zusammen in einer ZIP-Datei
+      const dateien = [];
+      for (const zustand of ZUSTAENDE) {
+        const svg = knopfSvg(name, e, zustand);
+        const daten = art === 'svg' ? new TextEncoder().encode(svg) : new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer());
+        dateien.push({ name: `tsg-${name}-${e.stil}-${zustand}-${e.groesse}.${art}`, daten });
+      }
+      speichern(zipBauen(dateien), `tsg-${name}-${e.stil}-${e.groesse}-${art}.zip`);
+      return;
+    }
     const svg = svgText(name, e);
     if (art === 'svg') speichern(new Blob([svg], { type: 'image/svg+xml' }), dateiname(name, e, 'svg'));
     else speichern(await pngAus(svg, e.groesse), dateiname(name, e, 'png'));
@@ -199,13 +301,35 @@
     return 'Tabler Icons – MIT License – Copyright (c) 2020-2026 Paweł Kuna – https://tabler.io/icons';
   }
 
+  // Kurze Anleitung, die bei Klick-Stilen mit ins ZIP kommt
+  const LIESMICH_KLICK = [
+    'TSG-Symbole als Knöpfe – je 3 Zustände',
+    '',
+    'normal/     = so sieht der Knopf aus',
+    'hover/      = die Maus ist über dem Knopf',
+    'gedrueckt/  = der Knopf wird gerade gedrückt',
+    '',
+    'Roblox (ImageButton):',
+    '  Image        = Bild aus normal/',
+    '  HoverImage   = Bild aus hover/',
+    '  PressedImage = Bild aus gedrueckt/',
+    '  BackgroundTransparency = 1',
+    '',
+    'Webseite (CSS): Hintergrundbild bei :hover und :active tauschen.',
+    '',
+  ].join('\n');
+
   // welche: "webseite" (nur die Symbole der Webseite) oder "komplett" (alle, auch das Paket)
   async function alleAlsZip(knopf) {
     const e = einstellungen();
     const komplett = knopf.dataset.symbolAlle === 'komplett';
     const namen = Object.keys(SYMBOL_PFADE).concat(komplett ? Object.keys(PAKET) : []);
-    const ordner = `tsg-symbole-${komplett ? 'komplett-' : ''}${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
+    const klick = istKlickStil(e);
+    const ordner = `tsg-symbole-${komplett ? 'komplett-' : ''}${klick ? `${e.stil}-` : ''}${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
     const dateien = [];
+    if (klick) {
+      dateien.push({ name: `${ordner}/LIESMICH.txt`, daten: new TextEncoder().encode(LIESMICH_KLICK) });
+    }
     if (komplett) {
       dateien.push({ name: `${ordner}/LIZENZ-Tabler-Icons.txt`, daten: new TextEncoder().encode(await lizenzText()) });
     }
@@ -213,10 +337,13 @@
     knopf.disabled = true;
     for (let i = 0; i < namen.length; i++) {
       knopf.textContent = `Erzeuge ${i + 1} von ${namen.length} …`;
-      const svg = svgText(namen[i], e);
-      const png = new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer());
-      dateien.push({ name: `${ordner}/png/${namen[i]}.png`, daten: png });
-      dateien.push({ name: `${ordner}/svg/${namen[i]}.svg`, daten: new TextEncoder().encode(svg) });
+      // Normal: ein Bild pro Symbol. Klick-Stil: drei Bilder (je ein Ordner pro Zustand).
+      const teile = klick ? ZUSTAENDE.map((z) => [`${z}/`, knopfSvg(namen[i], e, z)]) : [['', svgText(namen[i], e)]];
+      for (const [unterordner, svg] of teile) {
+        const png = new Uint8Array(await (await pngAus(svg, e.groesse)).arrayBuffer());
+        dateien.push({ name: `${ordner}/png/${unterordner}${namen[i]}.png`, daten: png });
+        dateien.push({ name: `${ordner}/svg/${unterordner}${namen[i]}.svg`, daten: new TextEncoder().encode(svg) });
+      }
     }
     speichern(zipBauen(dateien), `${ordner}.zip`);
     knopf.disabled = false;
@@ -263,15 +390,42 @@
   }
 
   // Vorschau oben neu malen, wenn sich eine Einstellung ändert
+  const alsBild = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  let vorschauBilder = {}; // Zustand → Bild-Adresse (zum Ausprobieren mit der Maus)
+
   function vorschau() {
     const e = einstellungen();
-    $('[data-symbol-vorschau]').src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText('zug', { ...e, groesse: 96 }))}`;
+    const klick = istKlickStil(e);
+    const klein = { ...e, groesse: 96 };
+    // Bei Klick-Stilen bestimmt der Stil die Farben – die anderen Felder sind dann aus
+    document.querySelectorAll('[data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form]').forEach((feld) => { feld.disabled = klick; });
+    const zustaende = $('[data-symbol-zustaende]');
+    if (klick) {
+      vorschauBilder = {};
+      ZUSTAENDE.forEach((z) => { vorschauBilder[z] = alsBild(knopfSvg('zug', klein, z)); });
+      $('[data-symbol-vorschau]').src = vorschauBilder.normal;
+      zustaende.innerHTML = ZUSTAENDE.map((z) => `<figure><img src="${vorschauBilder[z]}" data-ohne-copyright alt="" width="56" height="56"><figcaption>${ZUSTAND_NAME[z]}</figcaption></figure>`).join('');
+      zustaende.hidden = false;
+    } else {
+      vorschauBilder = {};
+      $('[data-symbol-vorschau]').src = alsBild(svgText('zug', klein));
+      zustaende.hidden = true;
+    }
     $('[data-symbol-hinweis]').textContent = `Download: ${e.groesse} × ${e.groesse} Pixel${e.zweck === 'roblox' ? ' – passt für Roblox' : e.zweck === 'discord' ? ' – passt für Discord' : ''}.`
-      + (e.hintergrund === ROT ? ' Auf rotem Hintergrund sind die Linien weiß.' : '');
+      + (klick ? ` Stil „${KLICK_STILE[e.stil].name}“: pro Symbol 3 Bilder (normal, hover, gedrückt) – fahr mit der Maus über die große Vorschau und klick darauf.` : '')
+      + (!klick && e.hintergrund === ROT ? ' Auf rotem Hintergrund sind die Linien weiß.' : '');
   }
-  document.querySelectorAll('[data-symbol-groesse], [data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form]')
+  document.querySelectorAll('[data-symbol-groesse], [data-symbol-linie], [data-symbol-hintergrund], [data-symbol-form], [data-symbol-stil]')
     .forEach((feld) => feld.addEventListener('change', vorschau));
   vorschau();
+
+  // Große Vorschau zum Ausprobieren: Maus darüber = hover, Maustaste gedrückt = gedrückt
+  const grosseVorschau = $('[data-symbol-vorschau]');
+  const zeigeZustand = (z) => { if (vorschauBilder[z]) grosseVorschau.src = vorschauBilder[z]; };
+  grosseVorschau.addEventListener('pointerenter', () => zeigeZustand('hover'));
+  grosseVorschau.addEventListener('pointerleave', () => zeigeZustand('normal'));
+  grosseVorschau.addEventListener('pointerdown', () => zeigeZustand('gedrueckt'));
+  grosseVorschau.addEventListener('pointerup', () => zeigeZustand('hover'));
 
   document.addEventListener('click', (ereignis) => {
     const png = ereignis.target.closest('[data-symbol-png]');

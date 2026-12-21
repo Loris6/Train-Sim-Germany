@@ -41,7 +41,11 @@
  *   POST   /api/applications/announce    { ids } Bestandene an Discord senden (ab PRD)
  *   GET    /api/push/key                 Öffentlicher Schlüssel für Web-Push
  *   POST   /api/push/reminders           { subscription, reminders } – Erinnerungen für Trainings
- *   POST   /api/game/sync                Abgleich mit dem Spiel (Schlüssel GAME_API_KEY): Coins, Besitz, Käufe
+ *   POST   /api/game/sync                Abgleich mit dem Spiel (Schlüssel GAME_API_KEY): Server, Spieler, Fahrten
+ *   GET    /api/theory                   Eigene Theorie: nächster Rang, Anforderungen, offen/bestanden/gesperrt bis (siehe theory.js)
+ *   POST   /api/theory/start             10 Fragen für den nächsten Rang (ohne Lösungen)
+ *   POST   /api/theory/submit            { id, antworten } → Ergebnis, bei < 90 % genau 4 Tage Sperre
+ *   POST   /api/game/theory/<userId>/sync|start|submit   Dasselbe für das Spiel (Schlüssel GAME_API_KEY)
  *   GET    /api/staff                    Team ab Junior Supervisor aus der Roblox-Gruppe (Teamseite, Chat)
  *   GET    /api/team/<userId>            Steckbrief eines Teammitglieds (Umfang nach seinen Privatsphäre-Einstellungen)
  *   PUT    /api/team/me                  Eigenen Steckbrief speichern (nur Team)
@@ -103,6 +107,7 @@ import { getContent, addTraining, deleteTraining, addNews, updateNews, deleteNew
 import { submitApplication, listApplications, getApplication, setStatus, announce, ownView } from './applications.js';
 import { liveStats } from './stats.js';
 import { gameAuthorized, gameSync } from './sync.js';
+import { theorieStatus, theorieStarten, theorieAbsenden, spielAbgleich } from './theory.js';
 import { teamMember, saveTeamProfile } from './team.js';
 import {
   listChats, publicChats, moderationChats, createChat, readChat, postMessage, deleteMessage, claimChat, closeChat, updateChat, addMembers,
@@ -384,6 +389,17 @@ export async function handle(req, env, store) {
       if (_events) await gameEvents(store, env, _events).catch((e) => console.error('gameEvents', e));
       return json(req, env, out);
     }
+    // Theorie aus dem Spiel (Schlüssel GAME_API_KEY): Abgleich, Fragen holen, Antworten bewerten (siehe theory.js)
+    const spielTheorie = path.match(/^\/api\/game\/theory\/(\d{1,20})\/(sync|start|submit)$/);
+    if (spielTheorie && m === 'POST') {
+      if (!env.GAME_API_KEY) return json(req, env, { error: 'not_configured' }, 503);
+      if (!await gameAuthorized(req, env)) return json(req, env, { error: 'unauthorized' }, 401);
+      const [, userId, was] = spielTheorie;
+      const body = await readJson(req, 20000);
+      if (was === 'sync') return json(req, env, await spielAbgleich(store, userId, body));
+      if (was === 'start') return json(req, env, await theorieStarten(store, userId, clip(body.rank, 8), { sprache: 'en', quelle: 'roblox' }));
+      return json(req, env, await theorieAbsenden(store, userId, clip(body.rank, 8), body, 'roblox'));
+    }
     // Antwort aus der Benachrichtigung (signiert, ohne Sitzung)
     const pushReply = path.match(/^\/api\/chats\/([\w-]{6,30})\/reply$/);
     if (pushReply && m === 'POST') return json(req, env, await replyFromPush(store, env, pushReply[1], await readJson(req, 5000)), 201);
@@ -420,6 +436,14 @@ export async function handle(req, env, store) {
     const inviteAnswer = path.match(/^\/api\/invites\/([\w-]{6,20})\/answer$/);
     if (inviteAnswer && m === 'POST') return json(req, env, await answerInvite(store, env, user, inviteAnswer[1], await readJson(req, 2000)));
     if (!user) return json(req, env, { error: 'unauthorized' }, 401);
+
+    // Theorie auf der Webseite – gleicher Stand wie im Spiel (siehe theory.js)
+    if (path === '/api/theory' && m === 'GET') return json(req, env, await theorieStatus(store, user.sub, (await freshUser(env, store, user)).rank));
+    if (path === '/api/theory/start' && m === 'POST') {
+      const body = await readJson(req, 1000);
+      return json(req, env, await theorieStarten(store, user.sub, (await freshUser(env, store, user)).rank, { sprache: body.lang === 'en' ? 'en' : 'de' }));
+    }
+    if (path === '/api/theory/submit' && m === 'POST') return json(req, env, await theorieAbsenden(store, user.sub, (await freshUser(env, store, user)).rank, await readJson(req, 20000)));
 
 
     // Chat

@@ -98,10 +98,10 @@
       <!-- Menü-Karte: klappt unter dem Menü-Knopf auf. hidden = am Anfang unsichtbar. -->
       <nav class="menue-karte" id="menue" aria-label="Alle Seiten" hidden>
         <a href="index.html" data-bereich="home"><span data-symbol="haus"></span>Startseite</a>
-        <a href="netz.html" data-bereich="netz"><span data-symbol="karte"></span>Unser Netz</a>
+        <a href="netz.html" data-bereich="netz"><span data-symbol="netz"></span>Unser Netz</a>
         <a href="server.html" data-bereich="server"><span data-symbol="server"></span>Server</a>
-        <a href="spieler.html" data-bereich="spieler"><span data-symbol="gruppe"></span>Spieler</a>
-        <a href="trainings.html" data-bereich="trainings"><span data-symbol="kalender"></span>Trainings</a>
+        <a href="spieler.html" data-bereich="spieler"><span data-symbol="spieler"></span>Spieler</a>
+        <a href="trainings.html" data-bereich="trainings"><span data-symbol="training"></span>Trainings</a>
         <a href="neuigkeiten.html" data-bereich="news"><span data-symbol="zeitung"></span>Neuigkeiten</a>
         <a href="karriere.html" data-bereich="karriere"><span data-symbol="rakete"></span>Karriere</a>
         <a href="team.html" data-bereich="entwickler"><span data-symbol="herz"></span>Das Team</a>
@@ -148,6 +148,9 @@
         </div>
       </div>
       <div class="seitenbreite">
+        <!-- Deine Theorie: Status, Fragebogen, nächste Trainings (app.js, gleicher Stand wie im Spiel) -->
+        <section class="abschnitt" data-theorie aria-live="polite" hidden></section>
+
         <!-- Dein nächster Schritt (app.js) -->
         <div class="abschnitt" data-next-step="full"></div>
 

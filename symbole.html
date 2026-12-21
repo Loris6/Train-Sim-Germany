@@ -98,10 +98,10 @@
       <!-- Menü-Karte: klappt unter dem Menü-Knopf auf. hidden = am Anfang unsichtbar. -->
       <nav class="menue-karte" id="menue" aria-label="Alle Seiten" hidden>
         <a href="index.html" data-bereich="home"><span data-symbol="haus"></span>Startseite</a>
-        <a href="netz.html" data-bereich="netz"><span data-symbol="karte"></span>Unser Netz</a>
+        <a href="netz.html" data-bereich="netz"><span data-symbol="netz"></span>Unser Netz</a>
         <a href="server.html" data-bereich="server"><span data-symbol="server"></span>Server</a>
-        <a href="spieler.html" data-bereich="spieler"><span data-symbol="gruppe"></span>Spieler</a>
-        <a href="trainings.html" data-bereich="trainings"><span data-symbol="kalender"></span>Trainings</a>
+        <a href="spieler.html" data-bereich="spieler"><span data-symbol="spieler"></span>Spieler</a>
+        <a href="trainings.html" data-bereich="trainings"><span data-symbol="training"></span>Trainings</a>
         <a href="neuigkeiten.html" data-bereich="news"><span data-symbol="zeitung"></span>Neuigkeiten</a>
         <a href="karriere.html" data-bereich="karriere"><span data-symbol="rakete"></span>Karriere</a>
         <a href="team.html" data-bereich="entwickler"><span data-symbol="herz"></span>Das Team</a>
@@ -149,6 +149,20 @@
              symbol-download.js liest diese Felder, bevor es ein Bild erzeugt. -->
         <section class="rahmen-kasten symbol-einstellungen" aria-label="Einstellungen für den Download">
           <div class="symbol-einstellungen-raster">
+            <!-- Stil: „Normal“ = nur das Symbol. Die anderen 5 machen daraus einen Knopf mit 3 Bildern (normal, hover, gedrückt). -->
+            <label class="feld">
+              <span class="feld-beschriftung">Stil</span>
+              <select class="feld-eingabe" data-symbol-stil>
+                <option value="normal">Normal (nur das Symbol)</option>
+                <optgroup label="Klickbar – je 3 Bilder: normal, hover, gedrückt">
+                  <option value="rot">Klickbar 1 – Rot gefüllt</option>
+                  <option value="umrandet">Klickbar 2 – Umrandet</option>
+                  <option value="kreis">Klickbar 3 – Kreis</option>
+                  <option value="dunkel">Klickbar 4 – Dunkel (Roblox-Menü)</option>
+                  <option value="plastisch">Klickbar 5 – 3D-Knopf</option>
+                </optgroup>
+              </select>
+            </label>
             <label class="feld">
               <span class="feld-beschriftung">Größe</span>
               <select class="feld-eingabe" data-symbol-groesse>
@@ -202,8 +216,9 @@
           <!-- Vorschau: so sieht ein Symbol mit diesen Einstellungen aus -->
           <div class="symbol-vorschau-zeile">
             <img class="symbol-vorschau" data-symbol-vorschau data-ohne-copyright alt="Vorschau" width="96" height="96">
+            <!-- Nur bei Klick-Stilen: die 3 Zustände nebeneinander -->
+            <div class="symbol-zustaende" data-symbol-zustaende hidden></div>
             <p class="symbol-hinweis" data-symbol-hinweis>Tipp: Bei rotem Hintergrund werden die Linien automatisch weiß.</p>
-            
           </div>
         </section>
 

@@ -1841,6 +1841,272 @@
     </article>`;
   }
 
+  /* ---------------------------------------------------------------------
+     THEORIE FÜR DEN NÄCHSTEN RANG (trainings.html, Bereich data-theorie)
+     Gleicher Stand wie im Spiel: Wer in Roblox besteht, ist hier bestanden – und umgekehrt.
+     Fragen, Bewertung (mit KI-Prüfung für Text-Antworten) und Sperre kommen vom Backend (backend/theory.js).
+     Nicht bestanden = genau 4 Tage gesperrt, ab der Sekunde des Absendens.
+     --------------------------------------------------------------------- */
+  const theorie = { geladen: false, laedt: false, status: null, quiz: null, ergebnis: null, fehler: null, sendet: false };
+
+  async function ladeTheorie(neu = false) {
+    if (!apiReady() || !sessionToken() || theorie.laedt || (theorie.geladen && !neu)) return;
+    theorie.laedt = true;
+    try {
+      theorie.status = await api('/api/theory');
+      theorie.fehler = null;
+    } catch (e) {
+      theorie.fehler = e.status === 401 ? null : 'offline';
+    }
+    theorie.geladen = true;
+    theorie.laedt = false;
+    renderTheorie();
+  }
+
+  // 25.12.2026, 14:03:27 – sekundengenau (deutsche Zeit)
+  const datumSek = (ms) => new Intl.DateTimeFormat(locale, {
+    timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).format(ms);
+  // 3 T 04:12:09 – Rest bis zum Ende der Sperre
+  function restZeit(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const d = Math.floor(s / 86400);
+    const hms = [Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    return d ? `${t('{n} T', { n: d })} ${hms}` : hms;
+  }
+
+  // Eine Frage als Formularfeld – je nach Art: runde Knöpfe, Kästchen, Auswahlliste, Textfeld, Zahl
+  function frageHtml(f, i) {
+    const name = `f${i + 1}`;
+    const kopf = `<legend class="theorie-frage-kopf"><span class="theorie-nr">${t('Frage {n}', { n: i + 1 })}</span><span class="theorie-punkte">${t('{n} Punkte', { n: f.punkte })}</span><b>${esc(f.text)}</b></legend>`;
+    let feld = '';
+    if (f.typ === 'auswahl' || f.typ === 'wahrfalsch') {
+      feld = `<div class="theorie-optionen${f.typ === 'wahrfalsch' ? ' theorie-optionen-zwei' : ''}">${f.optionen.map((o, k) => `<label class="theorie-option"><input type="radio" name="${name}" value="${k + 1}"><span>${esc(o)}</span></label>`).join('')}</div>`;
+    } else if (f.typ === 'mehrfach') {
+      feld = `<p class="theorie-hinweis">${t('Mehrere Antworten können richtig sein.')}</p><div class="theorie-optionen">${f.optionen.map((o, k) => `<label class="theorie-option"><input type="checkbox" name="${name}" value="${k + 1}"><span>${esc(o)}</span></label>`).join('')}</div>`;
+    } else if (f.typ === 'liste') {
+      feld = `<select class="feld-eingabe" name="${name}"><option value="">${t('Bitte wählen …')}</option>${f.optionen.map((o, k) => `<option value="${k + 1}">${esc(o)}</option>`).join('')}</select>`;
+    } else if (f.typ === 'zahl') {
+      feld = `<span class="theorie-zahl"><input class="feld-eingabe" type="text" inputmode="decimal" name="${name}" autocomplete="off" maxlength="20" placeholder="${t('Zahl')}">${f.einheit ? `<span>${esc(f.einheit)}</span>` : ''}</span>`;
+    } else {
+      feld = `<input class="feld-eingabe" type="text" name="${name}" autocomplete="off" maxlength="200" placeholder="${t('Deine Antwort')}"><p class="theorie-hinweis">${t('Die KI-Prüfung erkennt kleine Tippfehler und passende Stichworte.')}</p>`;
+    }
+    return `<fieldset class="theorie-frage" data-frage="${i + 1}" data-typ="${f.typ}">${kopf}${feld}</fieldset>`;
+  }
+
+  // Was die KI bei Text- und Zahl-Antworten erkannt hat
+  const KI_TEXT = {
+    genau: 'KI-Prüfung: genau richtig',
+    tippfehler: 'KI-Prüfung: kleiner Tippfehler erkannt – als richtig gewertet',
+    stichworte: 'KI-Prüfung: passende Stichworte erkannt – als richtig gewertet',
+    falsch: 'KI-Prüfung: passt nicht zur gesuchten Antwort',
+    leer: 'KI-Prüfung: keine Antwort',
+  };
+
+  function theorieInhalt() {
+    const kopf = (titel, text = '') => `<div class="abschnitt-kopf"><h2>${titel}</h2></div>${text ? `<p class="abschnitt-text">${text}</p>` : ''}`;
+    if (!apiReady()) return '';
+    if (!sessionToken()) {
+      return `${kopf(t('Deine Theorie'))}<div class="hinweis-kasten"><h2>${window.symbol('schloss')} ${t('Mit Roblox anmelden')}</h2>
+        <p>${t('Melde dich an, um die Theorie für deinen nächsten Rang zu machen. Dein Stand ist derselbe wie im Spiel.')}</p>
+        <button class="knopf knopf-rot" type="button" data-open="profile">${t('Mit Roblox anmelden')}</button></div>`;
+    }
+    if (theorie.fehler) return `${kopf(t('Deine Theorie'))}<p class="leer-hinweis">${t('Die Theorie ist gerade nicht erreichbar. Versuch es gleich noch einmal.')}</p>`;
+    const s = theorie.status;
+    if (!s) return `${kopf(t('Deine Theorie'))}<div class="lade-kreisel"></div>`;
+    if (s.fertig) return `${kopf(t('Deine Theorie'))}<div class="info-streifen">${t('Du hast alle Trainings bis Signaller geschafft.')}</div>`;
+    const ziel = rankOf(s.zielName);
+    const titel = t('Theorie für {rank}', { rank: s.zielName });
+    const quelle = s.quelle === 'roblox' ? t('im Spiel') : s.quelle === 'web' ? t('hier auf der Webseite') : '';
+
+    // Ergebnis gerade abgeschickt: Prozent, je Frage richtig/falsch und was die KI erkannt hat
+    if (theorie.ergebnis) {
+      const r = theorie.ergebnis;
+      const zeilen = r.fragen.map((f) => `<li class="${f.richtig ? 'ist-richtig' : 'ist-falsch'}">${window.symbol(f.richtig ? 'haken' : 'schliessen')}<span>${t('Frage {n}', { n: f.nr })}${f.ki ? `<small>${t(KI_TEXT[f.ki] || '')}</small>` : ''}</span></li>`).join('');
+      return `${kopf(titel)}<div class="formular-kasten theorie-ergebnis ${r.bestanden ? 'ist-bestanden' : 'ist-gesperrt'}">
+        <p class="theorie-prozent"><b>${r.prozent} %</b> ${t('von {g} % nötig', { g: Math.round(r.grenze * 100) })}</p>
+        <h3>${r.bestanden ? t('Bestanden! Weiter geht es mit dem praktischen Training.') : t('Leider nicht bestanden.')}</h3>
+        ${r.bestanden ? '' : `<p>${t('Nächster Versuch ab {date}', { date: `<b>${datumSek(r.bis)}</b>` })} · ${t('noch')} <b data-sperre-bis="${r.bis}">${restZeit(r.bis - Date.now())}</b></p>`}
+        <ul class="theorie-auswertung">${zeilen}</ul>
+        <button class="knopf" type="button" data-theorie-fertig>${t('Weiter')}</button>
+      </div>`;
+    }
+
+    // Fragebogen läuft
+    if (theorie.quiz) {
+      const q = theorie.quiz;
+      return `${kopf(titel, t('{n} Fragen · mindestens {g} % zum Bestehen · bei „nicht bestanden“ genau 4 Tage Pause', { n: q.fragen.length, g: Math.round(q.grenze * 100) }))}
+        <form class="formular-kasten theorie-formular" data-theorie-form novalidate>
+          ${q.fragen.map(frageHtml).join('')}
+          <p class="theorie-fehlt" data-theorie-fehlt hidden></p>
+          <div class="theorie-knoepfe">
+            <button class="knopf knopf-rot" type="submit"${theorie.sendet ? ' disabled' : ''}>${theorie.sendet ? t('Wird geprüft …') : t('Antworten abschicken')}</button>
+            <button class="knopf knopf-umrandet" type="button" data-theorie-abbrechen>${t('Später weitermachen')}</button>
+          </div>
+        </form>`;
+    }
+
+    // Status: Anforderungen (aus dem Spiel), dann offen / bestanden / gesperrt
+    const anf = s.anforderungen || {};
+    const anfListe = anf.bekannt
+      ? `<ul class="theorie-anforderungen">${anf.liste.map((a) => `<li class="${a.ok ? 'ist-richtig' : 'ist-falsch'}">${window.symbol(a.ok ? 'haken' : 'uhr')}<span>${esc(a.text)}${a.anzeige ? `<small>${esc(a.anzeige)}</small>` : ''}</span></li>`).join('')}</ul>`
+      : `<p>${t('Öffne einmal das Trainings-Menü im Spiel – dann prüft das Spiel deine Anforderungen (Gruppe, XP, Spielzeit) und meldet sie hierher.')}</p>`;
+    let stand;
+    if (s.status === 'bestanden') {
+      stand = `<div class="theorie-stand ist-bestanden">${window.symbol('haken')}<p><b>${t('Theorie bestanden')}${s.prozent != null ? ` (${s.prozent} %)` : ''}</b><small>${datumSek(s.am)}${quelle ? ` · ${quelle}` : ''}</small></p></div>
+        <p>${t('Als Nächstes kommt das praktische Training. Im Spiel bekommst du deine Nummer in der Warteschlange und dein Training.')}</p>`;
+    } else if (s.status === 'sperre') {
+      stand = `<div class="theorie-stand ist-gesperrt">${window.symbol('uhr')}<p><b>${t('Nicht bestanden')}${s.prozent != null ? ` (${s.prozent} %)` : ''}${quelle ? ` · ${quelle}` : ''}</b>
+        <small>${t('Nächster Versuch ab {date}', { date: datumSek(s.bis) })}</small></p><span class="theorie-countdown" data-sperre-bis="${s.bis}">${restZeit(s.bis - Date.now())}</span></div>`;
+    } else if (!anf.ok) {
+      stand = `<div class="theorie-stand">${window.symbol('schloss')}<p><b>${t('Erst die Anforderungen erfüllen')}</b><small>${t('Danach kannst du die Theorie hier oder im Spiel machen.')}</small></p></div>`;
+    } else {
+      stand = `<div class="theorie-stand ist-offen">${window.symbol('bearbeiten')}<p><b>${t('Theorie offen')}</b><small>${t('{n} Fragen · mindestens {g} % · hier oder im Spiel', { n: s.fragen, g: Math.round(s.grenze * 100) })}</small></p>
+        <button class="knopf knopf-rot" type="button" data-theorie-start>${t('Theorie starten')}${window.symbol('pfeil')}</button></div>`;
+    }
+    // Danach: die kommenden Trainings für den nächsten Rang
+    const naechste = trainingsList().filter((tn) => tn.type === s.zielName).slice(0, 3);
+    return `${kopf(titel, t('Dein Weg zu {rank}: Anforderungen → Theorie → praktisches Training.', { rank: `<b style="color:${ziel.color}">[${ziel.prefix}] ${esc(s.zielName)}</b>` }))}
+      <div class="theorie-kasten">
+        <div class="formular-kasten theorie-status">
+          <h3>${t('Dein Status')}</h3>
+          ${stand}
+          <h3>${t('Anforderungen')}</h3>
+          ${anfListe}
+        </div>
+        <div class="theorie-trainings">
+          <h3>${t('Deine nächsten Trainings')}</h3>
+          ${naechste.length ? naechste.map(tcard).join('') : `<p class="leer-hinweis">${t('Gerade ist kein Training für {rank} geplant.', { rank: esc(s.zielName) })}</p>`}
+        </div>
+      </div>`;
+  }
+
+  function renderTheorie() {
+    const platz = $('[data-theorie]');
+    if (!platz) return;
+    platz.innerHTML = theorieInhalt();
+    platz.hidden = !platz.innerHTML;
+    // Eingaben wiederherstellen (nach neu Zeichnen, z. B. Sprache gewechselt)
+    if (theorie.quiz && theorie.antworten) fuelleTheorie(platz.querySelector('[data-theorie-form]'), theorie.antworten);
+  }
+
+  // Antworten aus dem Formular lesen: { "1": 2, "2": [1, 3], "3": "Bremsprobe" }
+  function leseTheorie(form) {
+    const antworten = {};
+    let fehlt = 0;
+    form.querySelectorAll('[data-frage]').forEach((fs) => {
+      const nr = fs.dataset.frage;
+      const typ = fs.dataset.typ;
+      let wert = null;
+      if (typ === 'mehrfach') {
+        const l = [...fs.querySelectorAll('input:checked')].map((x) => Number(x.value));
+        wert = l.length ? l : null;
+      } else if (typ === 'auswahl' || typ === 'wahrfalsch') {
+        const x = fs.querySelector('input:checked');
+        wert = x ? Number(x.value) : null;
+      } else if (typ === 'liste') {
+        const v = fs.querySelector('select').value;
+        wert = v ? Number(v) : null;
+      } else {
+        const v = fs.querySelector('input').value.trim();
+        wert = v || null;
+      }
+      fs.classList.toggle('fehlt', wert === null);
+      if (wert === null) fehlt += 1;
+      else antworten[nr] = wert;
+    });
+    return { antworten, fehlt };
+  }
+  function fuelleTheorie(form, antworten) {
+    if (!form) return;
+    Object.entries(antworten).forEach(([nr, wert]) => {
+      const fs = form.querySelector(`[data-frage="${nr}"]`);
+      if (!fs) return;
+      const typ = fs.dataset.typ;
+      if (typ === 'mehrfach') fs.querySelectorAll('input').forEach((x) => { x.checked = wert.includes(Number(x.value)); });
+      else if (typ === 'auswahl' || typ === 'wahrfalsch') fs.querySelectorAll('input').forEach((x) => { x.checked = Number(x.value) === wert; });
+      else if (typ === 'liste') fs.querySelector('select').value = String(wert);
+      else fs.querySelector('input').value = wert;
+    });
+  }
+
+  const THEORIE_FEHLER = {
+    requirements: 'Erfülle zuerst die Anforderungen im Spiel.',
+    locked: 'Die Theorie ist noch gesperrt.',
+    passed: 'Du hast die Theorie schon bestanden.',
+    quiz_changed: 'Der Fragebogen hat sich geändert – bitte neu starten.',
+  };
+  async function starteTheorie() {
+    try {
+      theorie.quiz = await api('/api/theory/start', { method: 'POST', body: { lang: lang === 'de' ? 'de' : 'en' } });
+      // Gleicher Versuch wie vorhin („Später weitermachen“): Antworten behalten, sonst leer anfangen
+      if (theorie.antwortenFuer !== theorie.quiz.id) theorie.antworten = {};
+      theorie.antwortenFuer = theorie.quiz.id;
+    } catch (e) {
+      toast(t(THEORIE_FEHLER[e.message] || 'Die Theorie ist gerade nicht erreichbar. Versuch es gleich noch einmal.'));
+      ladeTheorie(true);
+    }
+    renderTheorie();
+    const form = $('[data-theorie-form]');
+    if (form) form.scrollIntoView({ block: 'start' });
+  }
+  async function sendeTheorie(form) {
+    const { antworten, fehlt } = leseTheorie(form);
+    theorie.antworten = antworten;
+    const hinweis = form.querySelector('[data-theorie-fehlt]');
+    if (fehlt) {
+      hinweis.hidden = false;
+      hinweis.textContent = t('Bitte beantworte alle Fragen ({n} noch offen).', { n: fehlt });
+      const erste = form.querySelector('.fehlt');
+      if (erste) erste.scrollIntoView({ block: 'center' });
+      return;
+    }
+    theorie.sendet = true;
+    renderTheorie();
+    try {
+      theorie.ergebnis = await api('/api/theory/submit', { method: 'POST', body: { id: theorie.quiz.id, antworten } });
+      theorie.quiz = null;
+      theorie.antworten = null;
+    } catch (e) {
+      toast(t(THEORIE_FEHLER[e.message] || 'Die Theorie ist gerade nicht erreichbar. Versuch es gleich noch einmal.'));
+      if (e.message === 'quiz_changed') theorie.quiz = null;
+    }
+    theorie.sendet = false;
+    renderTheorie();
+    ladeTheorie(true);
+    const platz = $('[data-theorie]');
+    if (platz) platz.scrollIntoView({ block: 'start' });
+  }
+
+  // Klicks und Absenden im Theorie-Bereich
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-theorie-start]')) starteTheorie();
+    else if (e.target.closest('[data-theorie-abbrechen]')) {
+      const form = $('[data-theorie-form]');
+      if (form) theorie.antworten = leseTheorie(form).antworten;
+      theorie.quiz = null;
+      renderTheorie();
+      toast(t('Deine Antworten bleiben gespeichert, bis du die Seite schließt.'));
+    } else if (e.target.closest('[data-theorie-fertig]')) {
+      theorie.ergebnis = null;
+      renderTheorie();
+    }
+  });
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-theorie-form]');
+    if (!form) return;
+    e.preventDefault();
+    if (!theorie.sendet) sendeTheorie(form);
+  });
+  // Sperre: Restzeit jede Sekunde neu – bei 0 wird die Theorie wieder geöffnet
+  setInterval(() => {
+    $$('[data-sperre-bis]').forEach((el) => {
+      const rest = Number(el.dataset.sperreBis) - Date.now();
+      el.textContent = restZeit(rest);
+      if (rest <= 0 && !theorie.laedt) { theorie.ergebnis = null; ladeTheorie(true); }
+    });
+  }, 1000);
+
   function renderTrainings() {
     const now = berlinNow();
     const list = trainingsList();
@@ -4077,8 +4343,8 @@
   // ---------- Suche (Lupe oben, wie bei der MVB) ----------
   // Durchsucht Seiten, Strecken, Neuigkeiten und Stellen. Gibt die Treffer als Liste (HTML) zurück.
   const SUCH_SEITEN = [
-    ['index.html', 'Startseite', 'haus'], ['netz.html', 'Unser Netz', 'karte'], ['server.html', 'Server', 'server'],
-    ['trainings.html', 'Trainings', 'kalender'], ['spieler.html', 'Spieler', 'zug'], ['neuigkeiten.html', 'Neuigkeiten', 'zeitung'],
+    ['index.html', 'Startseite', 'haus'], ['netz.html', 'Unser Netz', 'netz'], ['server.html', 'Server', 'server'],
+    ['trainings.html', 'Trainings', 'training'], ['spieler.html', 'Spieler', 'spieler'], ['neuigkeiten.html', 'Neuigkeiten', 'zeitung'],
     ['karriere.html', 'Karriere', 'koffer'], ['team.html', 'Das Team', 'gruppe'],
     ['statistiken.html', 'Statistiken', 'diagramm'], ['faq.html', 'Häufige Fragen', 'frage'], ['einstellungen.html', 'Einstellungen', 'zahnrad'],
   ];
@@ -5109,7 +5375,7 @@
           <div class="linie-fakten">
             <span>${window.symbol('haltestelle')}${t('{n} Halte', { n: course.length || '–' })}</span>
             <span>${window.symbol('uhr')}${durText(end)}</span>
-            <span>${window.symbol('route')}${fmt(r.km)} km</span>
+            <span>${window.symbol('linie')}${fmt(r.km)} km</span>
             ${L ? `<span>${window.symbol('echtzeit')}${t('alle {n} Min.', { n: L.every })}</span>` : ''}
           </div>
         </div>
@@ -5229,7 +5495,7 @@
     faq() { renderFaq('page'); },
     entwickler() { renderTeam(); },
     karriere() { renderCareer(); },
-    trainings() { renderTrainings(); },
+    trainings() { renderTrainings(); renderTheorie(); ladeTheorie(); },
     server() {
       if (state.serverId) { renderServerDetail(); return; }
       $('[data-server-search]').value = state.serverQuery;
