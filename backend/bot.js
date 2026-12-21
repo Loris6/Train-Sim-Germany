@@ -78,7 +78,7 @@ export async function meldeTraining(env, art, tn) {
         { name: 'Rang', value: clip(tn.type, 100), inline: true },
         { name: 'Dauer', value: `${tn.dur} Min.`, inline: true },
         { name: 'Plätze', value: String(tn.slots), inline: true },
-        { name: 'Server', value: clip(tn.server || '–', 100), inline: true },
+        { name: 'Ort', value: 'Sub-Game der Leitung (Beitritt über die Webseite)', inline: true },
         { name: 'Leitung', value: clip(tn.hostName || tn.host || '–', 100), inline: true },
       ],
       footer: { text: `Train Sim Germany · Training-ID ${tn.id}` },
@@ -118,7 +118,7 @@ export function botTrainings(content) {
   const jetzt = Date.now();
   return (content.trainings || []).filter((tn) => tn.start + tn.dur * 60000 > jetzt).map((tn) => ({
     id: tn.id, titel: tn.title, rang: tn.type, start: Math.floor(tn.start / 1000), dauerMinuten: tn.dur,
-    plaetze: tn.slots, server: tn.server || '', text: tn.text || '', leitung: tn.hostName || tn.host || '', helfer: tn.helpers || [],
+    plaetze: tn.slots, ort: tn.ort ? { status: tn.ort.status, name: tn.ort.name } : null, text: tn.text || '', leitung: tn.hostName || tn.host || '', helfer: tn.helpers || [],
   }));
 }
 

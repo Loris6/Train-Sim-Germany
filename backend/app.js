@@ -46,6 +46,8 @@
  *   POST   /api/theory/start             10 Fragen für den nächsten Rang (ohne Lösungen)
  *   POST   /api/theory/submit            { id, antworten } → Ergebnis, bei < 90 % genau 4 Tage Sperre
  *   POST   /api/game/theory/<userId>/sync|start|submit   Dasselbe für das Spiel (Schlüssel GAME_API_KEY)
+ *   POST   /api/game/training/zugang     Hauptspiel: { userId, name, rang, trainingId } → Ort + Einlass-Ticket (siehe trainingsort.js)
+ *   POST   /api/game/training/einlass    Sub-Game: { userId, name, rang, ticket, placeId } → darf bleiben?
  *   GET    /api/staff                    Team ab Junior Supervisor aus der Roblox-Gruppe (Teamseite, Chat)
  *   GET    /api/team/<userId>            Steckbrief eines Teammitglieds (Umfang nach seinen Privatsphäre-Einstellungen)
  *   PUT    /api/team/me                  Eigenen Steckbrief speichern (nur Team)
@@ -108,6 +110,7 @@ import { submitApplication, listApplications, getApplication, setStatus, announc
 import { liveStats } from './stats.js';
 import { gameAuthorized, gameSync } from './sync.js';
 import { theorieStatus, theorieStarten, theorieAbsenden, spielAbgleich } from './theory.js';
+import { trainingZugang, trainingEinlass } from './trainingsort.js';
 import { teamMember, saveTeamProfile } from './team.js';
 import {
   listChats, publicChats, moderationChats, createChat, readChat, postMessage, deleteMessage, claimChat, closeChat, updateChat, addMembers,
@@ -353,7 +356,7 @@ export async function handle(req, env, store) {
       const live = Object.values(servers || {}).filter((x) => Date.now() - x.at < 180000).length;
       const teams = await store.get('game:teams');
       const scripts = [...new Set(Object.values(servers || {}).filter((x) => Date.now() - x.at < 180000).map((x) => x.script || 1))];
-      return json(req, env, { configured: !!env.GAME_API_KEY, lastSync: last ? last.at : null, lastReject: reject || null, live, teams: teams || null, scripts, script: 4 });
+      return json(req, env, { configured: !!env.GAME_API_KEY, lastSync: last ? last.at : null, lastReject: reject || null, live, teams: teams || null, scripts, script: 5 });
     }
     const file = path.match(/^\/api\/files\/([\w-]+)$/);
     if (file && m === 'GET') return await fileResponse(req, env, store, file[1], url, cors(req, env));
@@ -399,6 +402,14 @@ export async function handle(req, env, store) {
       if (was === 'sync') return json(req, env, await spielAbgleich(store, userId, body));
       if (was === 'start') return json(req, env, await theorieStarten(store, userId, clip(body.rank, 8), { sprache: 'en', quelle: 'roblox' }));
       return json(req, env, await theorieAbsenden(store, userId, clip(body.rank, 8), body, 'roblox'));
+    }
+    // Trainings im Spiel (Schlüssel GAME_API_KEY): Ort + Ticket holen (Hauptspiel), Ticket prüfen (Sub-Game)
+    const spielTraining = path.match(/^\/api\/game\/training\/(zugang|einlass)$/);
+    if (spielTraining && m === 'POST') {
+      if (!env.GAME_API_KEY) return json(req, env, { error: 'not_configured' }, 503);
+      if (!await gameAuthorized(req, env)) return json(req, env, { error: 'unauthorized' }, 401);
+      const body = await readJson(req, 2000);
+      return json(req, env, spielTraining[1] === 'zugang' ? await trainingZugang(store, body) : await trainingEinlass(store, body));
     }
     // Antwort aus der Benachrichtigung (signiert, ohne Sitzung)
     const pushReply = path.match(/^\/api\/chats\/([\w-]{6,30})\/reply$/);

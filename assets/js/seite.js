@@ -196,11 +196,68 @@
     letzteScrollPosition = position;
   }, { passive: true });
 
-  // Lupe öffnet die Suche (Abschnitt 7).
-  finde("#suche-knopf")?.addEventListener("click", () => {
-    schliesseKarten();
-    if (window.tsgSucheOeffnen) window.tsgSucheOeffnen(); else oeffneSuche();
-  });
+  /* Suche IN der Leiste (Abschnitt 7): Die Lupe blendet die Links aus und an ihrer Stelle
+     erscheint das Suchfeld. Die Lupe wird zum Kreuz. Kreuz, Esc oder ein Klick daneben
+     machen alles wieder rückgängig. Die Treffer stehen in einer Karte unter der Leiste. */
+  const sucheKnopf = finde("#suche-knopf");
+  const leiste = finde(".kopfbereich-leiste");
+  let sucheOffen = false;
+  if (sucheKnopf && leiste) {
+    // Suchfeld (wie im Bild: grauer Kasten, kleine Beschriftung oben, Linie unten, rote Lupe rechts)
+    const feld = document.createElement("div");
+    feld.className = "kopf-suche";
+    feld.innerHTML =
+      '<label class="kopf-suche-feld"><span class="kopf-suche-beschriftung">' + tt("Suchbegriff") + "</span>" +
+      '<input id="kopf-suchbegriff" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-controls="kopf-such-ergebnisse"></label>' +
+      '<span class="kopf-suche-lupe" aria-hidden="true">' + symbol("suche") + "</span>";
+    leiste.insertBefore(feld, finde(".kopfbereich-knoepfe"));
+    // Treffer-Karte unter der Leiste
+    const ergebnisse = document.createElement("div");
+    ergebnisse.className = "kopf-such-ergebnisse";
+    ergebnisse.id = "kopf-such-ergebnisse";
+    ergebnisse.hidden = true;
+    leiste.appendChild(ergebnisse);
+    const eingabe = feld.querySelector("input");
+
+    function zeigeTreffer() {
+      const text = eingabe.value.trim();
+      // Mit app.js: Seiten, Strecken, Neuigkeiten, Stellen. Ohne app.js: nur Seiten.
+      ergebnisse.innerHTML = window.tsgSucheTreffer ? window.tsgSucheTreffer(text) : einfacheTreffer(text);
+      ergebnisse.hidden = !text;
+    }
+    function sucheUmschalten(auf) {
+      sucheOffen = auf;
+      kopfbereich.classList.toggle("sucht", auf);
+      sucheKnopf.setAttribute("aria-expanded", String(auf));
+      sucheKnopf.setAttribute("aria-label", tt(auf ? "Suche schließen" : "Suche"));
+      sucheKnopf.innerHTML = symbol(auf ? "schliessen" : "suche");
+      if (auf) {
+        schliesseKarten();
+        // Erst nach dem Aufklappen in das Feld springen (sonst springt die Seite)
+        setTimeout(() => eingabe.focus({ preventScroll: true }), 120);
+        zeigeTreffer();
+      } else {
+        eingabe.value = "";
+        ergebnisse.hidden = true;
+        eingabe.blur();
+      }
+    }
+    sucheKnopf.addEventListener("click", (ereignis) => {
+      ereignis.stopPropagation();
+      sucheUmschalten(!sucheOffen);
+    });
+    eingabe.addEventListener("input", zeigeTreffer);
+    document.addEventListener("keydown", (ereignis) => {
+      if (ereignis.key === "Escape" && sucheOffen) sucheUmschalten(false);
+    });
+    // Klick neben Feld und Treffern schließt die Suche (ein Treffer-Link natürlich auch)
+    document.addEventListener("click", (ereignis) => {
+      if (!sucheOffen) return;
+      if (ereignis.target.closest(".kopf-suche, .kopf-such-ergebnisse") && !ereignis.target.closest(".kopf-such-ergebnisse a")) return;
+      sucheUmschalten(false);
+    });
+    window.tsgSucheOeffnen = () => sucheUmschalten(true);
+  }
 
 
   /* -----------------------------------------------------------------
@@ -297,7 +354,7 @@
 
 
   /* ---------------------------------------------------------------------
-     7. SUCHE
+     7. SUCHE (das Feld selbst steht in Abschnitt 2 – in der Leiste)
      Mit app.js sucht app.js auch in Strecken, Neuigkeiten und Stellen.
      Ohne app.js (Datenschutz, Nutzungsbedingungen) gibt es diese einfache
      Suche nach Seiten.
@@ -311,22 +368,13 @@
     ["Datenschutz", "privacy.html", "schloss"], ["Nutzungsbedingungen", "terms.html", "datei"],
   ];
 
-  function oeffneSuche() {
-    const inhalt = oeffneFenster(tt("Suche"),
-      '<label class="feld"><span class="feld-beschriftung">' + tt("Suchbegriff") + "</span>" +
-      '<input class="feld-eingabe" id="suchbegriff" type="search" autocomplete="off" placeholder="' + tt("Seite …") + '"></label>' +
-      '<div class="such-ergebnisse" id="such-ergebnisse"></div>');
-    const eingabe = inhalt.querySelector("#suchbegriff");
-    const ergebnisse = inhalt.querySelector("#such-ergebnisse");
-    eingabe.focus();   // Cursor gleich ins Feld setzen
-    eingabe.addEventListener("input", () => {
-      const gesucht = eingabe.value.trim().toLowerCase();
-      if (!gesucht) { ergebnisse.innerHTML = ""; return; }
-      const treffer = SEITEN_FUER_SUCHE.filter((seite) => tt(seite[0]).toLowerCase().includes(gesucht));
-      ergebnisse.innerHTML = treffer.length
-        ? "<h3>" + tt("Seiten") + '</h3><ul class="pfeil-liste">' + treffer.map((seite) =>
-          '<li><a href="' + seite[1] + '"><span>' + sichererText(tt(seite[0])) + "</span>" + symbol("pfeil") + "</a></li>").join("") + "</ul>"
-        : '<p class="leer-hinweis">' + tt("Nichts gefunden.") + "</p>";
-    });
+  // Treffer ohne app.js (Datenschutz, Nutzungsbedingungen): nur Seiten
+  function einfacheTreffer(text) {
+    const gesucht = text.toLowerCase();
+    const treffer = SEITEN_FUER_SUCHE.filter((seite) => tt(seite[0]).toLowerCase().includes(gesucht));
+    return treffer.length
+      ? '<h3 class="suche-gruppe">' + tt("Seiten") + '</h3><ul class="pfeil-liste">' + treffer.map((seite) =>
+        '<li><a href="' + seite[1] + '">' + symbol(seite[2]) + "<span>" + sichererText(tt(seite[0])) + "</span>" + symbol("pfeil") + "</a></li>").join("") + "</ul>"
+      : '<p class="empty">' + tt("Nichts gefunden.") + "</p>";
   }
 })();

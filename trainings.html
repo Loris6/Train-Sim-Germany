@@ -125,9 +125,18 @@
   <!-- ===================== 3. INHALT DIESER SEITE ===================== -->
   <!-- <main> = Hauptinhalt. id="inhalt" ist das Ziel des „Zum Inhalt springen“-Links. -->
   <main id="inhalt">
-    <!-- ===================== TRAININGS ===================== -->
+    <!-- ===================== TRAININGS (komplett neu) =====================
+         Aufbau von oben nach unten:
+           A. Seitenkopf: Überschrift, eigener Rang, Erinnerungen, „Training anbieten“ (ab Supervisor)
+           B. Als Nächstes: das nächste Training für dich als große Bildkarte
+           C. Deine Theorie (gleicher Stand wie im Spiel)
+           D. Kommende Trainings: Filter + Bildkarten wie bei den Neuigkeiten
+           E. So kommst du ins Training (4 Schritte)
+           F. Dein Ausbildungsweg
+         Alles in data-… füllt app.js (Abschnitt „Trainings“). -->
     <section class="page" data-page="trainings" aria-label="Trainings">
-      <!-- Seitenkopf: Brotkrumen („Startseite › …“), Überschrift, Einleitung (style.css 3) -->
+
+      <!-- A. Seitenkopf -->
       <div class="seitenbreite seitenkopf">
         <nav class="brotkrumen" aria-label="Brotkrumen">
           <a href="index.html">Startseite</a>
@@ -135,8 +144,7 @@
           <span>Trainings</span>
         </nav>
         <h1>Trainings</h1>
-        <p class="einleitung">Hier stehen alle Trainings für deinen nächsten Rang. Der Server öffnet 15 Minuten vor Beginn – mit der Glocke sagen wir dir rechtzeitig Bescheid.</p>
-        <!-- Knöpfe: eigener Rang, Erinnerungen, „Training anbieten“ (ab Supervisor) -->
+        <p class="einleitung">Theorie bestehen, auf „Beitreten“ tippen, fertig: Wir bringen dich automatisch in das Spiel, in dem deine Trainingsleitung wartet.</p>
         <div class="seitenkopf-knoepfe">
           <button class="knopf" type="button" data-open="rank">
             <span class="tg-rank__dot" data-rank-dot></span>
@@ -147,51 +155,64 @@
           <button class="knopf knopf-rot" type="button" data-open="training-new" data-can-train hidden><span data-symbol="plus"></span><span>Training anbieten</span></button>
         </div>
       </div>
+
       <div class="seitenbreite">
-        <!-- Deine Theorie: Status, Fragebogen, nächste Trainings (app.js, gleicher Stand wie im Spiel) -->
+        <!-- B. Als Nächstes (große Bildkarte) -->
+        <section class="abschnitt" aria-labelledby="tg-naechstes-titel">
+          <div class="abschnitt-kopf"><h2 id="tg-naechstes-titel">Als Nächstes</h2></div>
+          <div data-tg-naechstes></div>
+        </section>
+
+        <!-- C. Deine Theorie: Status, Fragebogen, nächste Trainings (app.js, gleicher Stand wie im Spiel) -->
         <section class="abschnitt" data-theorie aria-live="polite" hidden></section>
 
-        <!-- Dein nächster Schritt (app.js) -->
-        <div class="abschnitt" data-next-step="full"></div>
-
-        <!-- ===== Fahrplan: Tage zum Durchblättern ===== -->
-        <section class="abschnitt">
+        <!-- D. Kommende Trainings -->
+        <section class="abschnitt" aria-labelledby="tg-liste-titel">
           <div class="abschnitt-kopf">
-            <h2>Fahrplan</h2>
-            <button class="knopf knopf-klein" type="button" data-open="date"><span data-symbol="kalender"></span><span data-date-field>Trainingsdatum wählen</span></button>
+            <h2 id="tg-liste-titel" data-tg-liste-titel>Kommende Trainings</h2>
+            <span class="tg-anzahl" data-tg-anzahl></span>
           </div>
-          <div class="tg-days">
-            <button class="symbol-knopf" type="button" data-day-prev aria-label="Frühere Tage"><span data-symbol="winkelLinks"></span></button>
-            <div class="tg-days__list" data-day-tabs role="tablist" aria-label="Tag wählen"></div>
-            <button class="symbol-knopf" type="button" data-day-next aria-label="Spätere Tage"><span data-symbol="winkelRechts"></span></button>
-          </div>
-          <div class="tg-day" data-day-trainings></div>
+          <!-- Filter: Zeitraum und (für das Team) Rang -->
+          <div class="tg-filter" data-tg-filter role="toolbar" aria-label="Trainings filtern"></div>
+          <!-- Bildkarten wie bei den Neuigkeiten -->
+          <div class="tg-raster" data-tg-raster></div>
         </section>
 
-        <!-- ===== Alle kommenden Trainings ===== -->
-        <section class="abschnitt">
-          <div class="abschnitt-kopf">
-            <h2 data-all-title>Alle kommenden Trainings</h2>
-            <button class="knopf knopf-klein" type="button" data-all-toggle>Alle anzeigen</button>
-          </div>
-          <ul class="tg-board" data-all-trainings></ul>
+        <!-- E. So kommst du ins Training -->
+        <section class="abschnitt" aria-labelledby="tg-ablauf-titel">
+          <div class="abschnitt-kopf"><h2 id="tg-ablauf-titel">So kommst du ins Training</h2></div>
+          <ol class="tg-schritte">
+            <li>
+              <span class="tg-schritt-zahl">1</span>
+              <span class="tg-schritt-symbol"><span data-symbol="listeHaken"></span></span>
+              <h3>Theorie bestehen</h3>
+              <p>10 Fragen, mindestens 90 % richtig – hier auf der Webseite oder im Spiel.</p>
+            </li>
+            <li>
+              <span class="tg-schritt-zahl">2</span>
+              <span class="tg-schritt-symbol"><span data-symbol="abspielen"></span></span>
+              <h3>„Beitreten“ tippen</h3>
+              <p>Ab 15 Minuten vor Beginn. Roblox startet zuerst das Hauptspiel.</p>
+            </li>
+            <li>
+              <span class="tg-schritt-zahl">3</span>
+              <span class="tg-schritt-symbol"><span data-symbol="schild"></span></span>
+              <h3>Teleport wird vorbereitet</h3>
+              <p>Das Spiel prüft Rang, Theorie und freie Plätze. Erst dann geht es los.</p>
+            </li>
+            <li>
+              <span class="tg-schritt-zahl">4</span>
+              <span class="tg-schritt-symbol"><span data-symbol="zug"></span></span>
+              <h3>Bei der Leitung ankommen</h3>
+              <p>Du landest im Sub-Game deiner Trainingsleitung. Bestanden? Dein Rang kommt automatisch.</p>
+            </li>
+          </ol>
         </section>
 
-        <!-- ===== Ausbildungsweg ===== -->
-        <section class="abschnitt">
-          <div class="abschnitt-kopf"><h2>Dein Ausbildungsweg</h2></div>
-          <ol class="tg-line" data-rank-ladder></ol>
-        </section>
-
-        <!-- ===== So läuft ein Training ab: Kacheln wie bei der MVB ===== -->
-        <section class="abschnitt">
-          <div class="abschnitt-kopf"><h2>So läuft ein Training ab</h2></div>
-          <div class="kachel-raster">
-            <div class="kachel"><span class="kachel-symbol"><span data-symbol="personPlus"></span></span><h3>1. Gruppe beitreten</h3><span class="kachel-text">Ränge werden über die Roblox-Gruppe vergeben.</span></div>
-            <div class="kachel"><span class="kachel-symbol"><span data-symbol="abspielen"></span></span><h3>2. Server joinen</h3><span class="kachel-text">Der Server öffnet 15 Min. vor Beginn – dann auf „Join Now“ tippen.</span></div>
-            <div class="kachel"><span class="kachel-symbol"><span data-symbol="zug"></span></span><h3>3. Theorie &amp; Praxis</h3><span class="kachel-text">Signale, Fahrplan, Funk – danach eine Prüfung.</span></div>
-            <div class="kachel kachel-rot"><span class="kachel-symbol"><span data-symbol="ausweis"></span></span><h3>4. Rang erhalten</h3><span class="kachel-text">Bestanden? Dein neuer Rang kommt automatisch.</span></div>
-          </div>
+        <!-- F. Ausbildungsweg -->
+        <section class="abschnitt" aria-labelledby="tg-weg-titel">
+          <div class="abschnitt-kopf"><h2 id="tg-weg-titel">Dein Ausbildungsweg</h2></div>
+          <ol class="tg-weg" data-rank-ladder></ol>
           <aside class="hinweis-kasten abschnitt">
             <h2><span data-symbol="info"></span> Noch nicht in der Gruppe?</h2>
             <ul class="pfeil-liste">

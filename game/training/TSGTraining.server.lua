@@ -14,8 +14,13 @@
     besteht, ist hier bestanden – und umgekehrt. Ohne Backend gelten die Ersatz-Fragen aus der Konfig.
   • Warteschlange: Wer die Theorie besteht, bekommt eine Nummer (#1902). Jeder Server rechnet daraus dieselbe
     Zuteilung: kleinste Nummer → frühestes Training seines Rangs mit freiem Platz, jeder steht in genau einem Training.
-  • Trainings, Leitung und Supervisors kommen aus der App (GET /api/content). „Join“ teleportiert in einen
-    reservierten Server je Training (öffnet 15 Minuten vor Beginn).
+  • Trainings, Leitung und Supervisors kommen aus der App (GET /api/content). Titel = Rang („Qualified Driver
+    Training“), Leitung = wer das Training auf der Webseite erstellt hat.
+  • ORT: Das Training findet im Sub-Game statt, in dem die Leitung gerade ist (meldet TSGAppSync mit placeId).
+  • „Join“ (im Menü ODER auf der Webseite): Die Webseite startet immer das HAUPTSPIEL mit der Trainings-ID
+    (launchData). Dieses Skript zeigt „Teleport to … is being prepared“, fragt das Backend
+    (/api/game/training/zugang), ob der Spieler wirklich hinein darf, und teleportiert ihn mit einem
+    Einmal-Ticket in das Sub-Game der Leitung. Dort prüft TSGTrainingOrt das Ticket noch einmal.
   • Gespeichert im DataStore „TSG_Training_v1“, Warteschlange je Rang im OrderedDataStore „TSG_TrainingQueue_v1_<Rang>“.
 
   Simulation (K.Echtzeit = false): alles läuft nur im Speicher dieses Servers, nichts wird gelesen oder gespeichert.
@@ -49,6 +54,8 @@ end
 local rZustand = remote("RemoteFunction", "Zustand")
 local rAbsenden = remote("RemoteFunction", "Absenden")
 local rBeitreten = remote("RemoteFunction", "Beitreten")
+-- Meldungen an den Bildschirm „Teleport zum Training wird vorbereitet“ (LocalScript TSGTrainingTeleport)
+local rTeleport = remote("RemoteEvent", "Teleport")
 ordner.Parent = ReplicatedStorage
 
 -- ===== Speicher (nur Echtzeit) =====
@@ -1032,6 +1039,146 @@ local function serverCode(trainingId)
 	return code
 end
 
+-- ===== Teleport ins Sub-Game der Leitung (Echtzeit) =====
+-- Was der Spieler sieht, wenn das Backend „nein“ sagt (grund → Text)
+local GRUENDE = {
+	zu_frueh = "The training server opens 15 minutes before the start.",
+	vorbei = "This training is already over.",
+	falscher_rang = "This training is not for your next rank.",
+	theorie_fehlt = "Pass the theory test for this rank first (menu or website).",
+	voll = "All places in this training are taken.",
+	ort_folgt = "The host has not opened the training location yet – please try again in a moment.",
+	leitung_waehlt_ort = "You are the host: teleport into the sub-game where you want to hold the training. Everyone else follows you there.",
+	training_unbekannt = "This training no longer exists.",
+	spieler_unbekannt = "Your account could not be checked.",
+}
+local laufendeTeleports = {}
+
+-- Reservierter Server je Training und Ort (falls der Server der Leitung nicht direkt erreichbar ist)
+local function ortCode(trainingId, placeId)
+	local schluessel = trainingId .. "@" .. tostring(placeId)
+	if reserviert[schluessel] then
+		return reserviert[schluessel]
+	end
+	if online then
+		local ok, alt = pcall(function()
+			return serverStore:GetAsync(schluessel)
+		end)
+		if ok and type(alt) == "table" and type(alt.Code) == "string" then
+			reserviert[schluessel] = alt.Code
+			return alt.Code
+		end
+	end
+	local ok, code = pcall(TeleportService.ReserveServer, TeleportService, placeId)
+	if not ok then
+		return nil
+	end
+	if online then
+		pcall(function()
+			serverStore:UpdateAsync(schluessel, function(alt)
+				if type(alt) == "table" and type(alt.Code) == "string" then
+					code = alt.Code -- ein anderer Server war schneller: denselben nehmen
+					return nil
+				end
+				return { Code = code, At = os.time() }
+			end)
+		end)
+	end
+	reserviert[schluessel] = code
+	return code
+end
+
+local function zumTraining(player, trainingId)
+	if laufendeTeleports[player] then
+		return
+	end
+	laufendeTeleports[player] = true
+	local function melden(status, text, titel)
+		if player.Parent then
+			rTeleport:FireClient(player, { Status = status, Text = text, Titel = titel })
+		end
+	end
+	melden("vorbereiten", "Checking your access …")
+	local rang = rangVon(player.UserId, true)
+	local res = appAnfrage("/api/game/training/zugang", {
+		userId = tostring(player.UserId),
+		name = player.Name,
+		rang = rang.kuerzel,
+		trainingId = trainingId,
+	})
+	if not res then
+		laufendeTeleports[player] = nil
+		return melden("fehler", "The training system cannot be reached right now – please try again.")
+	end
+	if not res.ok then
+		laufendeTeleports[player] = nil
+		return melden("fehler", GRUENDE[res.grund] or "You cannot join this training.", res.titel)
+	end
+	local placeId = tonumber(res.ort and res.ort.placeId)
+	if not placeId then
+		laufendeTeleports[player] = nil
+		return melden("fehler", GRUENDE.ort_folgt, res.titel)
+	end
+	melden("teleport", "Teleporting …", res.titel)
+	if RunService:IsStudio() then
+		laufendeTeleports[player] = nil
+		return melden("fehler", "Teleporting only works in the live game, not in Studio.", res.titel)
+	end
+	local daten = { TSGTicket = res.ticket, TSGTraining = trainingId }
+	local function versuchen(opts)
+		opts:SetTeleportData(daten)
+		return pcall(TeleportService.TeleportAsync, TeleportService, placeId, { player }, opts)
+	end
+	-- 1. direkt in den Server der Leitung
+	local ok = false
+	if type(res.ort.jobId) == "string" and res.ort.jobId ~= "" then
+		local opts = Instance.new("TeleportOptions")
+		opts.ServerInstanceId = res.ort.jobId
+		ok = versuchen(opts)
+	end
+	-- 2. sonst in den reservierten Server dieses Trainings an diesem Ort
+	if not ok then
+		local code = ortCode(trainingId, placeId)
+		if code then
+			local opts = Instance.new("TeleportOptions")
+			opts.ReservedServerAccessCode = code
+			ok = versuchen(opts)
+		end
+	end
+	laufendeTeleports[player] = nil
+	if not ok then
+		melden("fehler", "Teleport failed – please try again.", res.titel)
+	end
+end
+TeleportService.TeleportInitFailed:Connect(function(player)
+	laufendeTeleports[player] = nil
+	rTeleport:FireClient(player, { Status = "fehler", Text = "Teleport failed – please try again." })
+end)
+
+-- Von der Webseite: Hauptspiel mit launchData = Trainings-ID (oder {"training":"<id>"}) gestartet
+local function trainingAusStart(player)
+	local ok, daten = pcall(function()
+		return player:GetJoinData()
+	end)
+	local launch = ok and type(daten) == "table" and daten.LaunchData or nil
+	if type(launch) ~= "string" or launch == "" then
+		return nil
+	end
+	local ok2, json = pcall(HttpService.JSONDecode, HttpService, launch)
+	local id = ok2 and type(json) == "table" and json.training or launch
+	if type(id) == "string" and id:match("^[%w_%-]+$") and #id >= 4 and #id <= 20 then
+		return id
+	end
+	return nil
+end
+Players.PlayerAdded:Connect(function(player)
+	local id = trainingAusStart(player)
+	if id and ECHT then
+		task.wait(3) -- kurz warten, bis der Bildschirm des Spielers bereit ist
+		zumTraining(player, id)
+	end
+end)
+
 rBeitreten.OnServerInvoke = function(player, trainingId)
 	if type(trainingId) ~= "string" then
 		return { Ok = false, Text = "Unknown training." }
@@ -1044,6 +1191,11 @@ rBeitreten.OnServerInvoke = function(player, trainingId)
 	end
 	if not tr then
 		return { Ok = false, Text = "This training no longer exists." }
+	end
+	-- Echtzeit: das Backend prüft Zeitfenster, Rang, Theorie und Plätze und gibt Ort der Leitung + Ticket
+	if ECHT then
+		task.spawn(zumTraining, player, trainingId)
+		return { Ok = true, Text = "Preparing teleport …" }
 	end
 	local jetzt = os.time()
 	if jetzt < tr.start - K.JoinVorher then

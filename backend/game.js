@@ -9,7 +9,8 @@
  *   trips:    [{ userId, route, vehicle, cat, km, delay }]   beendete Fahrten
  * Daraus entstehen die Server-Seite, „Spieler“ und die Statistik. Was das Spiel nicht meldet, bleibt bei 0.
  *
- *   game:servers     → { <jobId>: { at, since, players, max, version, private, privateId, online, who, teams, acc, flushed } }
+ *   game:servers     → { <jobId>: { at, since, players, max, version, private, privateId, online, who, teams, acc, flushed, place, main, placeName } }
+ *                      place = placeId des Orts, main = Hauptspiel (true) oder Sub-Game (false)
  *   pstats:<userId>  → eigene Statistik { minutes, trips, km, punctual, routes, vehicles, days, first, last }
  *   gstats:<Tag>     → ein Tag (Berlin) { trips, km, punctual, cats, routes: { R001: { n, ok, km } } }
  *   gstats:total     → { trips, km, punctual, visits, players }   visits = Beitritte auf Servern, players = verschiedene Spieler
@@ -21,6 +22,7 @@
 import { clip } from './lib.js';
 import { usersApi, thumbsApi, getJson, groupRole } from './roblox.js';
 import { pserverView } from './pservers.js';
+import { ortAusMeldung } from './trainingsort.js';
 
 const FRESH = 3 * 60000;
 const FLUSH = 10 * 60000;
@@ -198,6 +200,8 @@ export async function recordServer(store, servers, jobId, sv, body, online, cata
       at: t, since: (prev && prev.since) || t, players: Math.max(0, Math.round(+sv.players || online.length)), max: Math.max(0, Math.round(+sv.max || 0)),
       version: Math.round(+sv.version) || null, private: sv.private === true, privateId: sv.privateId ? clip(sv.privateId, 64) : null,
       online, who: cleanWho(body.activity, online), teams: cleanTeams(body.teams), script: Math.round(+sv.script) || null, acc, flushed,
+      // Ort: placeId, Hauptspiel oder Sub-Game, Name des Orts (für Trainings, siehe trainingsort.js)
+      ...ortAusMeldung(sv),
     };
   }
   // Was das Spiel zu Teams meldet, merken – auch leer (dann zeigt die App dem Team, woran es liegt)

@@ -48,12 +48,17 @@ local TextService = game:GetService("TextService")
 local Teams = game:GetService("Teams")
 
 -- Version dieses Skripts (die App zeigt dem Team, wenn ein Server noch eine alte Version nutzt)
-local SCRIPT_VERSION = 4
+local SCRIPT_VERSION = 5
 
 local CONFIG = {
 	Backend = "https://tsg-backend.lorismziray01.workers.dev",
 	SecretName = "tsg_game_key",
 	Interval = 30,
+	-- Place-ID des HAUPTSPIELS (die Zahl in der Roblox-Adresse /games/<Zahl>/…). Jeder andere Ort im Spiel
+	-- (Sub-Game) meldet sich als „main = false“. So weiß die Webseite, in welchem Sub-Game die Trainingsleitung ist.
+	HauptspielPlaceId = 140440792597921,
+	-- Name dieses Orts, wie er auf der Webseite erscheinen soll (nil = Name des Orts aus Roblox)
+	OrtName = nil,
 	-- Teams mit diesem Attribut (oder einem Werte-Objekt mit diesem Namen im Team) erscheinen in der App, Wert egal
 	TeamShowAttribute = "Extern",
 	-- Attribut am Team mit der Zahl für die Reihenfolge (1 zuerst). nil = automatisch: einer der Namen in
@@ -403,6 +408,18 @@ local function applyConfig(config)
 	end
 end
 
+-- Name dieses Orts (einmal von Roblox geholt)
+local ortName = CONFIG.OrtName
+local function placeName()
+	if ortName == nil then
+		local ok, info = pcall(function()
+			return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+		end)
+		ortName = ok and info and info.Name or ""
+	end
+	return ortName ~= "" and ortName or nil
+end
+
 -- Dieser Server, für die Befehle im App-Chat und die privaten Server in der App
 local function serverInfo(closing)
 	local info = {
@@ -413,6 +430,10 @@ local function serverInfo(closing)
 		private = isPrivate,
 		closing = closing == true,
 		script = SCRIPT_VERSION,
+		-- Ort: Hauptspiel oder Sub-Game (für die Trainings, siehe backend/trainingsort.js)
+		placeId = game.PlaceId,
+		main = game.PlaceId == CONFIG.HauptspielPlaceId,
+		placeName = placeName(),
 	}
 	if isPrivate then
 		info.privateId = game.PrivateServerId

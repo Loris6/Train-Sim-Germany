@@ -332,6 +332,7 @@
     rank: rankIdx(store.get('tsg-rank', '')) >= 0 ? store.get('tsg-rank', '') : D.me.rank,
     trainingDay: null,
     showAll: false,
+    tgFilter: 'alle',
     bell: store.get('tsg-bell', false),
     favs: new Set(store.get('tsg-favs', [])),
     online: D.stats.online,
@@ -1708,11 +1709,13 @@
     for (let i = 0; i < 2; i++) guess -= (berlinOf(guess).abs - want) * 60000;
     return guess;
   }
+  // Titel kommt immer aus dem Rang („Qualified Driver Training“) – niemand wählt ihn selbst (wie backend/trainingsort.js)
+  const trainingsTitel = (type) => `${type} Training`;
   function remoteTrainings() {
     return (remote.trainings || []).map((x) => {
       const b = berlinOf(x.start);
       return {
-        id: x.id, type: x.type, title: x.title, host: x.host, hostName: x.hostName, hostAvatar: x.hostAvatar, hostId: x.hostId, server: x.server, slots: x.slots, taken: 0, dur: x.dur, text: x.text,
+        id: x.id, type: x.type, title: trainingsTitel(x.type), host: x.host, hostName: x.hostName, hostAvatar: x.hostAvatar, hostId: x.hostId, ort: x.ort || null, slots: x.slots, taken: 0, dur: x.dur, text: x.text,
         helpers: Array.isArray(x.helpers) ? x.helpers : [],
         day: b.day, start: b.abs, end: b.abs + x.dur, time: hhmm(b.abs), req: reqFor(x.type),
         img: (typeOf(x.type) || {}).img || 'training.svg', color: rankOf(x.type).color, remote: true,
@@ -1731,7 +1734,8 @@
         const id = `${i}-${day}`;
         const taken = week === 0 ? tn.taken : Math.max(0, tn.taken - 3 - (i % 3));
         out.push(Object.assign({}, tn, {
-          id, day, start, end: start + tn.dur,
+          id, day, start, end: start + tn.dur, title: trainingsTitel(tn.type),
+          ort: { status: i % 3 === 0 ? 'subgame' : 'folgt', name: i % 3 === 0 ? 'Trainingsgelände' : null },
           taken: Math.min(tn.slots, taken),
           req: reqFor(tn.type),
           img: (typeOf(tn.type) || {}).img || 'training.svg',
@@ -1824,24 +1828,72 @@
   // Leitung des Trainings: Profilbild und daneben der Name
   const hostHtml = (tn, cls = '') => `<span class="host ${cls}">${tn.hostAvatar
     ? `<span class="avatar"><img src="${esc(tn.hostAvatar)}" alt="" referrerpolicy="no-referrer"></span>` : avatar(tn.host)}<span class="host__name"><b>${esc(tn.hostName || tn.host)}</b>${tn.hostName && tn.hostName !== tn.host ? `<small>@${esc(tn.host)}</small>` : ''}</span></span>`;
-  // Training als Zeile wie auf der Abfahrtstafel: Uhrzeit, Rolle und Titel, Leitung, Server, Plätze, Glocke
-  function tcard(tn) {
+  // Ort des Trainings: Sub-Game der Leitung (live), zuletzt bekannter Ort oder „Ort folgt“
+  function ortPill(tn) {
+    const o = tn.ort || { status: 'folgt' };
+    if (o.status === 'subgame') return `<span class="tg-ort tg-ort--live"><i></i>${esc(o.name || t('Sub-Game der Leitung'))}</span>`;
+    if (o.status === 'zuletzt') return `<span class="tg-ort">${window.symbol('ort')}${esc(o.name || t('Sub-Game der Leitung'))}</span>`;
+    return `<span class="tg-ort tg-ort--folgt">${window.symbol('ort')}${t('Ort folgt')}</span>`;
+  }
+  const ortText = (tn) => {
+    const o = tn.ort || { status: 'folgt' };
+    if (o.status === 'subgame') return t('{ort} – die Leitung ist gerade dort.', { ort: o.name || t('Sub-Game der Leitung') });
+    if (o.status === 'zuletzt') return t('{ort} – zuletzt war die Leitung dort.', { ort: o.name || t('Sub-Game der Leitung') });
+    return t('Steht fest, sobald die Leitung in ihrem Sub-Game ist. Du musst nichts tun.');
+  };
+  // Bild je Rang (wie bei den Neuigkeiten liegt es hinter der Karte)
+  const tgBild = (tn) => `<span class="neuigkeit-bild" aria-hidden="true"><img src="assets/img/${esc(tn.img)}" alt="" loading="lazy" data-ohne-copyright></span>`;
+  const tgWann = (tn) => `${tn.day === berlinNow().day ? t('Heute') : tn.day === berlinNow().day + 1 ? t('Morgen') : dayName(tn.day)} · ${t('{time} Uhr', { time: `${tn.time}–${hhmm(tn.end)}` })}`;
+  const tgRang = (type) => `<span class="tg-rang" style="--rc:${rankOf(type).color}">[${esc(rankOf(type).prefix)}] ${esc(type)}</span>`;
+  const tgPlaetze = (tn) => {
     const st = trainingState(tn);
+    return `<span class="tg-plaetze tg-plaetze--${st.cls}">${window.symbol(st.cls === 'lock' ? 'schloss' : 'gruppe')}${st.cls === 'lock' ? esc(st.text) : tn.remote ? t('max. {n}', { n: tn.slots }) : `${tn.taken}/${tn.slots}`}</span>`;
+  };
+  // Link „Beitreten“: startet immer das HAUPTSPIEL mit der Trainings-ID. Dort wird geprüft und weiter teleportiert.
+  const trainingJoinUrl = (tn) => (placeId
+    ? `https://www.roblox.com/games/start?placeId=${placeId}&launchData=${encodeURIComponent(JSON.stringify({ training: tn.id }))}`
+    : D.links.play);
+
+  // Bildkarte (wie die Neuigkeiten-Karten): Rang, Zeit, Titel, Leitung, Ort, Plätze, Glocke
+  function tcard(tn) {
     const ss = serverStatus(tn);
-    return `<article class="tg-card${ss.open ? ' is-open' : ''}" style="--rc:${tn.color}">
-      <button class="tg-card__main" type="button" data-detail="${tn.id}">
-        <span class="tg-card__time"><b>${tn.time}</b><small>${t('{n} Min.', { n: tn.dur })}</small></span>
-        <span class="tg-card__body">
-          <span class="tg-card__role"><i></i>${esc(tn.type)}</span>
-          <b class="tg-card__title">${esc(t(tn.title))}</b>
-          ${hostHtml(tn, 'host--sm')}
-        </span>
-        <span class="tg-card__side">
-          ${serverPill(tn)}
-          <span class="tg-card__slots pill-state pill-state--${st.cls}">${icon(st.cls === 'lock' ? 'ph-lock' : 'phf-user')}${st.cls === 'lock' ? st.text : tn.remote ? t('max. {n}', { n: tn.slots }) : `${tn.taken}/${tn.slots}`}</span>
-        </span>
+    return `<article class="tg-karte${ss.open ? ' ist-offen' : ''}" style="--rc:${tn.color}">
+      <button class="neuigkeit neuigkeit-mit-bild tg-karte-flaeche" type="button" data-detail="${tn.id}" aria-label="${esc(t(tn.title))}, ${esc(tgWann(tn))}">
+        ${tgBild(tn)}
+        <span class="tg-karte-oben">${tgRang(tn.type)}${serverPill(tn)}</span>
+        <span class="neuigkeit-datum">${esc(tgWann(tn))}</span>
+        <span class="neuigkeit-titel">${esc(t(tn.title))}</span>
+        <span class="tg-karte-leitung">${hostHtml(tn, 'host--sm')}</span>
+        <span class="tg-karte-fuss">${ortPill(tn)}${tgPlaetze(tn)}</span>
+        ${window.symbol('pfeil', 'kachel-pfeil')}
       </button>
-      ${bellBtn(tn, 'tg-card__bell')}
+      ${bellBtn(tn, 'tg-karte-glocke')}
+    </article>`;
+  }
+
+  // Große Karte „Als Nächstes“: mit Countdown und Knopf „Beitreten“
+  function tgNaechstesHtml(tn) {
+    const ss = serverStatus(tn);
+    const locked = isLocked(tn);
+    const bis = tn.start - berlinNow().abs;
+    const countdown = bis <= 0 ? t('läuft gerade') : bis < 60 ? t('beginnt in {n} Min.', { n: bis }) : bis < 1440 ? t('beginnt in {h} Std. {m} Min.', { h: Math.floor(bis / 60), m: bis % 60 }) : relTime(tn.start);
+    const beitreten = ss.open && !locked
+      ? `<a class="knopf knopf-rot" href="${esc(trainingJoinUrl(tn))}" target="_blank" rel="noopener">${window.symbol('abspielen')}<span>${t('Beitreten')}</span></a>`
+      : `<button class="knopf knopf-rot" type="button" disabled>${window.symbol(locked ? 'schloss' : 'abspielen')}<span>${locked ? t('Gesperrt') : t('Beitreten ab {time} Uhr', { time: hhmm(tn.start - SERVER_OPENS) })}</span></button>`;
+    return `<article class="tg-gross" style="--rc:${tn.color}">
+      ${tgBild(tn)}
+      <div class="tg-gross-inhalt">
+        <span class="tg-karte-oben">${tgRang(tn.type)}${serverPill(tn)}</span>
+        <span class="neuigkeit-datum">${esc(tgWann(tn))}</span>
+        <h3>${esc(t(tn.title))}</h3>
+        <p class="tg-gross-countdown">${window.symbol('uhr')}<b>${esc(countdown)}</b></p>
+        <div class="tg-gross-fakten">${hostHtml(tn, 'host--sm')}${ortPill(tn)}${tgPlaetze(tn)}</div>
+        <div class="tg-gross-knoepfe">
+          ${beitreten}
+          <button class="knopf knopf-umrandet" type="button" data-detail="${tn.id}"><span>${t('Details')}</span>${window.symbol('pfeil')}</button>
+          ${bellBtn(tn, 'symbol-knopf tg-gross-glocke')}
+        </div>
+      </div>
     </article>`;
   }
 
@@ -2111,11 +2163,20 @@
     });
   }, 1000);
 
+  // Filter der Trainings-Seite: Zeitraum (alle, heute, morgen, 7 Tage) und – fürs Team – Rang
+  function tgPasst(tn, f, heute) {
+    if (f === 'alle') return true;
+    if (f === 'heute') return tn.day === heute;
+    if (f === 'morgen') return tn.day === heute + 1;
+    if (f === 'woche') return tn.day < heute + 7;
+    return tn.type === f;
+  }
   function renderTrainings() {
     const now = berlinNow();
     const list = trainingsList();
     const me = rankOf(state.rank);
 
+    // A. Kopf: eigener Rang, Glocke, „Training anbieten“
     const rankName = $('[data-rank-name]');
     rankName.textContent = me.name;
     rankName.title = me.name;
@@ -2126,55 +2187,36 @@
     bell.setAttribute('aria-pressed', String(state.bell));
     bell.classList.toggle('is-on', !!state.bell);
     const types = myTrainingTypes();
-    $('[data-all-title]').textContent = !types ? t('Alle kommenden Trainings') : types.length ? t('Kommende {type}-Trainings', { type: types[0] }) : t('Keine weiteren Trainings');
 
-    // Tage: 14 Tage, Punkt = an diesem Tag gibt es Trainings
-    const days = Array.from({ length: 14 }, (_, i) => now.day + i);
-    if (state.trainingDay === null || !days.includes(state.trainingDay)) state.trainingDay = list.length ? list[0].day : now.day;
-    const tabs = $('[data-day-tabs]');
-    tabs.innerHTML = days.map((d) => {
-      const n = list.filter((tn) => tn.day === d).length;
-      const top = d === now.day ? t('Heute') : d === now.day + 1 ? t('Morgen') : wdShort(d);
-      return `<button class="tg-dayb${n ? ' has-trainings' : ''}" type="button" role="tab" aria-selected="${d === state.trainingDay}" data-day="${d}" aria-label="${dayName(d, { long: true })}${n ? `, ${t('{n} Trainings', { n })}` : ''}">
-        <small>${top}</small><b>${dtf({ day: 'numeric' }).format(dateOf(d))}</b><i>${n ? n : ''}</i></button>`;
+    // B. Als Nächstes
+    $('[data-tg-naechstes]').innerHTML = list.length
+      ? tgNaechstesHtml(list[0])
+      : `<div class="tg-leer">${window.symbol(types && !types.length ? 'hakenKreis' : 'kalender')}<div><b>${types && !types.length ? t('Für deinen Rang gibt es keine weiteren Trainings.') : t('Gerade ist kein Training geplant.')}</b><span>${t('Mit „Erinnerungen“ sagen wir dir Bescheid, sobald es ein neues gibt.')}</span></div></div>`;
+
+    // D. Filter + Bildkarten
+    const filter = [['alle', t('Alle')], ['heute', t('Heute')], ['morgen', t('Morgen')], ['woche', t('7 Tage')]];
+    if (!types) TRAINING_TYPES.forEach((x) => filter.push([x, x]));
+    if (!filter.some(([k]) => k === state.tgFilter)) state.tgFilter = 'alle';
+    $('[data-tg-filter]').innerHTML = filter.map(([k, label]) => {
+      const n = list.filter((tn) => tgPasst(tn, k, now.day)).length;
+      return `<button class="tg-chip" type="button" data-tg-filter-wahl="${esc(k)}" aria-pressed="${state.tgFilter === k}">${esc(label)}<small>${n}</small></button>`;
     }).join('');
-    const sel = $('[aria-selected="true"]', tabs);
-    if (sel) tabs.scrollTo({ left: sel.offsetLeft - tabs.clientWidth / 2 + sel.clientWidth / 2, behavior: 'instant' });
+    const gezeigt = list.filter((tn) => tgPasst(tn, state.tgFilter, now.day));
+    $('[data-tg-liste-titel]').textContent = !types ? t('Kommende Trainings') : types.length ? t('Kommende {type}-Trainings', { type: types[0] }) : t('Keine weiteren Trainings');
+    $('[data-tg-anzahl]').textContent = t('{n} Trainings', { n: gezeigt.length });
+    $('[data-tg-raster]').innerHTML = gezeigt.length
+      ? gezeigt.map(tcard).join('')
+      : `<div class="tg-leer">${window.symbol('kalender')}<div><b>${t('In diesem Zeitraum ist kein Training geplant.')}</b><span>${t('Wähle oben einen anderen Zeitraum.')}</span></div></div>`;
 
-    const field = $('[data-date-field]');
-    field.textContent = dayName(state.trainingDay, { long: true });
-
-    // Trainings am gewählten Tag
-    const ofDay = list.filter((tn) => tn.day === state.trainingDay);
-    const nextDay = list.find((tn) => tn.day > state.trainingDay);
-    $('[data-day-trainings]').innerHTML = ofDay.length
-      ? ofDay.map(tcard).join('')
-      : types && !types.length
-        ? `<div class="tg-empty">${icon('ph-check-circle')}<span>${t('Für deinen Rang gibt es keine weiteren Trainings.')}</span></div>`
-        : `<div class="tg-empty">${icon('ph-calendar-blank')}<span>${t('An diesem Tag ist kein Training geplant.')}${nextDay ? ` ${t('Nächstes:')} <button class="more-link" type="button" data-day="${nextDay.day}">${dayName(nextDay.day)}</button>` : ''}</span></div>`;
-
-    // Alle kommenden Trainings als Tafel
-    const shown = state.showAll ? list : list.slice(0, 6);
-    $('[data-all-trainings]').innerHTML = shown.length ? shown.map((tn) => {
-      const st = trainingState(tn);
-      return `<li><button type="button" data-detail="${tn.id}" style="--rc:${tn.color}">
-        <span class="tg-board__date${tn.day === now.day ? ' is-today' : ''}"><small>${wdShort(tn.day)}</small><b>${dateOf(tn.day).getUTCDate()}</b></span>
-        <span class="tg-board__time">${tn.time}</span>
-        <span class="tg-board__main"><b>${esc(t(tn.title))}</b><small><i></i>${esc(tn.type)} · ${esc(tn.hostName || tn.host)}</small></span>
-        <span class="tg-board__end">${isReminded(tn) ? `<span class="tlist__bell" title="${esc(t('Benachrichtigung an'))}">${icon('phf-bell-ringing')}</span>` : ''}<span class="pill-state pill-state--${st.cls}">${st.text}</span>${icon('ph-caret-right')}</span>
-      </button></li>`;
-    }).join('') : `<li class="tg-empty">${types && !types.length ? t('Für deinen Rang gibt es keine weiteren Trainings.') : t('Gerade sind keine Trainings geplant.')}</li>`;
-    const toggle = $('[data-all-toggle]');
-    toggle.hidden = list.length <= 6;
-    toggle.textContent = state.showAll ? t('Weniger anzeigen') : t('Alle anzeigen');
-
-    // Ausbildungsweg als Linie mit Halten (nur die Ausbildungsränge bis Signaller, danach das Team)
+    // F. Ausbildungsweg: Ausbildungsränge bis Signaller, danach das Team
     const cur = rankIdx(state.rank);
     const path = RANKS.filter((r) => !r.staff);
     $('[data-rank-ladder]').innerHTML = path.map((r) => {
       const i = rankIdx(r.name);
-      return `<li class="${i === cur ? 'is-current' : i < cur ? 'is-done' : ''}" style="--rc:${r.color}"><i></i><b>${esc(r.name)}</b><small>${esc(t(r.label))}</small>${i === cur ? `<em>${t('Du bist hier')}</em>` : ''}</li>`;
-    }).join('') + `<li class="${cur >= rankIdx('Junior Supervisor') ? 'is-done' : ''} is-team"><i></i><b>${t('Team')}</b><small>${t('ab Junior Supervisor über die Karriere')}</small></li>`;
+      return `<li class="${i === cur ? 'ist-jetzt' : i < cur ? 'ist-fertig' : ''}" style="--rc:${r.color}">
+        <span class="tg-weg-punkt">${i < cur ? window.symbol('haken') : esc(r.prefix)}</span>
+        <b>${esc(r.name)}</b><small>${esc(t(r.label))}</small>${i === cur ? `<em>${t('Du bist hier')}</em>` : ''}</li>`;
+    }).join('') + `<li class="${cur >= rankIdx('Junior Supervisor') ? 'ist-fertig' : ''} ist-team"><span class="tg-weg-punkt">${window.symbol('gruppe')}</span><b>${t('Team')}</b><small>${t('ab Junior Supervisor über die Karriere')}</small></li>`;
 
     renderNextSteps();
   }
@@ -3351,7 +3393,9 @@
     : e.status === 401 ? t('Bitte melde dich erneut mit Roblox an.')
       : e.status === 413 ? t('Die Datei ist zu groß.')
         : e.status === 409 ? t('Diese Stelle ist inzwischen geschlossen.')
-          : t('Das hat nicht geklappt. Bitte versuch es noch einmal.'));
+          : /ueberschneidung/.test(e.message || '') ? t('Zu dieser Zeit leitest du schon ein anderes Training.')
+            : /too_many/.test(e.message || '') ? t('Du hast schon 10 kommende Trainings. Lösche erst ein altes.')
+              : t('Das hat nicht geklappt. Bitte versuch es noch einmal.'));
 
   // ---------- Rechte (aus der Rolle in der Roblox-Gruppe, das Backend prüft sie noch einmal) ----------
   const isMine = (id) => !!(state.profile && state.profile.oauth && String(state.profile.userId) === String(id));
@@ -3426,7 +3470,12 @@
         <div class="role-pick">${TRAINING_TYPES.map((r, i) => `<label class="role-pick__opt" style="--rc:${rankOf(r).color}">
           <input type="radio" name="type" value="${esc(r)}"${i ? '' : ' checked'}><span><i></i>[${esc(rankOf(r).prefix)}] ${esc(r)}</span></label>`).join('')}</div>
       </fieldset>
-      <div class="f"><label class="f__label" for="tn-title">${t('Titel')}</label><input id="tn-title" name="title" maxlength="80" placeholder="${esc(t('z. B. Stellwerk Magdeburg Hbf'))}"></div>
+      <!-- Titel und Leitung stehen fest: Titel = Rang, Leitung = du -->
+      <div class="tg-form-fest">
+        <div><small>${t('Titel (automatisch)')}</small><b data-tn-titel>${esc(trainingsTitel(TRAINING_TYPES[0]))}</b></div>
+        <div><small>${t('Leitung (automatisch)')}</small><b>${esc(state.profile ? (state.profile.displayName || state.profile.username || '') : '')}</b></div>
+        <div><small>${t('Ort (automatisch)')}</small><b>${t('Das Sub-Game, in dem du zum Training bist')}</b></div>
+      </div>
       <div class="cform__row">
         <div class="f"><label class="f__label" for="tn-date">${t('Datum')}</label><input id="tn-date" name="date" type="date" min="${today}" value="${today}"></div>
         <div class="f"><label class="f__label" for="tn-time">${t('Uhrzeit (deutsche Zeit)')}</label><input id="tn-time" name="time" type="time" value="18:00"></div>
@@ -3435,7 +3484,6 @@
         <div class="f"><label class="f__label" for="tn-dur">${t('Dauer')}</label><div class="select"><select id="tn-dur" name="dur">${[30, 45, 60, 90, 120].map((m) => `<option value="${m}"${m === 60 ? ' selected' : ''}>${t('{m} Min.', { m })}</option>`).join('')}</select>${icon('ph-caret-down')}</div></div>
         <div class="f"><label class="f__label" for="tn-slots">${t('Plätze')}</label><input id="tn-slots" name="slots" type="number" inputmode="numeric" min="1" max="50" value="12"></div>
       </div>
-      <div class="f"><label class="f__label" for="tn-server">${t('Server')}</label><div class="select"><select id="tn-server" name="server">${D.servers.map((x) => `<option${x.type === 'training' ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${icon('ph-caret-down')}</div></div>
       <div class="f"><label class="f__label" for="tn-helpers">${t('Supervisors (optional)')}</label><input id="tn-helpers" name="helpers" maxlength="140" autocomplete="off" spellcheck="false" placeholder="${esc(t('Roblox-Namen, mit Komma getrennt'))}"></div>
       <div class="f"><label class="f__label" for="tn-text">${t('Beschreibung (optional)')}</label><textarea id="tn-text" name="text" maxlength="500" rows="3" placeholder="${esc(t('Was lernen die Teilnehmer?'))}"></textarea></div>
       <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-plus')}${t('Training anbieten')}</button>
@@ -3451,7 +3499,7 @@
     btn.disabled = true;
     try {
       await api('/api/trainings', { method: 'POST', body: {
-        type: f.get('type'), title: f.get('title').trim(), start, dur: +f.get('dur'), slots: +f.get('slots'), server: f.get('server'), text: f.get('text').trim(),
+        type: f.get('type'), start, dur: +f.get('dur'), slots: +f.get('slots'), text: f.get('text').trim(),
         helpers: String(f.get('helpers') || '').split(/[\s,;]+/).map((x) => x.replace(/^@/, '')).filter(Boolean),
       } });
       closeModal();
@@ -4530,33 +4578,30 @@
         const type = typeOf(tn.type);
         const ss = serverStatus(tn);
         const locked = isLocked(tn);
-        // „Join Now“ ist nur aktiv (hellblau), solange der Trainingsserver offen ist
+        // „Beitreten“ ist nur aktiv, solange der Trainingsserver offen ist (15 Min. vorher bis zum Ende)
         const action = ss.open && !locked
-          ? `<a class="btn btn--join btn--lg btn--block" href="${esc(joinUrl(trainingServer(tn)))}" target="_blank" rel="noopener">${icon('phf-play')}Join Now</a>`
-          : `<button class="btn btn--join btn--lg btn--block" type="button" disabled>${icon(locked ? 'ph-lock' : 'phf-play')}Join Now</button>`;
-        const hint = locked ? '' : ss.open ? t('Der Trainingsserver ist offen – du kannst jetzt beitreten.') : t('Der Trainingsserver öffnet {n} Minuten vor Beginn.', { n: SERVER_OPENS });
-        return `<div class="detail">
-          <div class="detail__media"><img src="assets/img/${tn.img}" alt=""></div>
-          <div class="detail__top">${roleBadge(tn.type)}${serverPill(tn)}<span class="tag">${relTime(tn.start)}</span></div>
+          ? `<a class="btn btn--primary btn--lg btn--block" href="${esc(trainingJoinUrl(tn))}" target="_blank" rel="noopener">${window.symbol('abspielen')}${t('Beitreten')}</a>`
+          : `<button class="btn btn--primary btn--lg btn--block" type="button" disabled>${window.symbol(locked ? 'schloss' : 'abspielen')}${t('Beitreten')}</button>`;
+        const hint = locked ? '' : ss.open
+          ? t('Roblox startet zuerst das Hauptspiel. Dort siehst du „Teleport wird vorbereitet“ – nach der Prüfung landest du bei der Leitung.')
+          : t('„Beitreten“ geht ab {n} Minuten vor Beginn.', { n: SERVER_OPENS });
+        return `<div class="detail tg-detail">
+          <div class="tg-detail-bild" style="--rc:${tn.color}">${tgBild(tn)}<span class="tg-karte-oben">${tgRang(tn.type)}${serverPill(tn)}</span></div>
           <h3>${esc(t(tn.title))}</h3>
           <p>${esc(tn.text || (type ? t(type.text) : ''))}</p>
           <dl>
-            <div><dt>${icon('ph-calendar-blank')}${t('Datum')}</dt><dd>${dayName(tn.day, { long: true })}</dd></div>
-            <div><dt>${icon('ph-clock')}${t('Uhrzeit')}</dt><dd>${t('{time} Uhr', { time: `${tn.time} – ${hhmm(tn.end)}` })}</dd></div>
-            <div><dt>${icon('ph-hard-drives')}${t('Server')}</dt><dd>${esc(t(tn.server || '–'))}</dd></div>
-            <div><dt>${icon('ph-users-three')}${t('Leitung')}</dt><dd>${hostHtml(tn, 'host--sm')}</dd></div>
-            ${tn.helpers && tn.helpers.length ? `<div><dt>${icon('ph-users')}${t('Supervisors')}</dt><dd>${tn.helpers.map(esc).join(', ')}</dd></div>` : ''}
-            ${tn.remote ? `<div><dt>${icon('phf-user')}${t('Plätze')}</dt><dd>${t('max. {n}', { n: tn.slots })}</dd></div>` : ''}
+            <div><dt>${window.symbol('kalender')}${t('Datum')}</dt><dd>${dayName(tn.day, { long: true })}</dd></div>
+            <div><dt>${window.symbol('uhr')}${t('Uhrzeit')}</dt><dd>${t('{time} Uhr', { time: `${tn.time} – ${hhmm(tn.end)}` })} · ${esc(relTime(tn.start))}</dd></div>
+            <div><dt>${window.symbol('ort')}${t('Ort')}</dt><dd>${ortPill(tn)}<small class="tg-detail-klein">${esc(ortText(tn))}</small></dd></div>
+            <div><dt>${window.symbol('person')}${t('Leitung')}</dt><dd>${hostHtml(tn, 'host--sm')}</dd></div>
+            ${tn.helpers && tn.helpers.length ? `<div><dt>${window.symbol('gruppe')}${t('Supervisors')}</dt><dd>${tn.helpers.map(esc).join(', ')}</dd></div>` : ''}
+            <div><dt>${window.symbol('sitzplatz')}${t('Plätze')}</dt><dd>${tn.remote ? t('max. {n}', { n: tn.slots }) : t('{a}/{b} Plätze', { a: tn.taken, b: tn.slots })}</dd></div>
           </dl>
-          ${tn.remote ? '' : `<div class="occ">
-            <div class="occ__row"><span class="status status--${st.level}">${st.text}</span><b>${t('{a}/{b} Plätze', { a: tn.taken, b: tn.slots })}</b></div>
-            <div class="bar bar--${st.level}"><span style="width:${(tn.taken / tn.slots) * 100}%"></span></div>
-          </div>`}
-          ${locked ? `<div class="lock">${icon('ph-lock')}<span>${t('Für dieses Training brauchst du mindestens den Rang {rank}. Dein Rang: {mine}.', { rank: esc(tn.req), mine: esc(state.rank) })}</span></div>` : ''}
+          ${locked ? `<div class="lock">${window.symbol('schloss')}<span>${t('Für dieses Training brauchst du mindestens den Rang {rank}. Dein Rang: {mine}.', { rank: esc(tn.req), mine: esc(state.rank) })}</span></div>` : ''}
           ${action}
-          <button class="btn btn--remind btn--lg btn--block" type="button" data-remind="${tn.id}" aria-pressed="${isReminded(tn)}">${icon(isReminded(tn) ? 'phf-bell-ringing' : 'ph-bell')}${isReminded(tn) ? t('Benachrichtigung an') : t('Benachrichtigen, wenn der Server öffnet')}</button>
+          <button class="btn btn--remind btn--lg btn--block" type="button" data-remind="${tn.id}" aria-pressed="${isReminded(tn)}">${window.symbol('glocke')}${isReminded(tn) ? t('Benachrichtigung an') : t('Benachrichtigen, wenn der Server öffnet')}</button>
           ${hint ? `<p class="sheet-note join-hint">${hint}</p>` : ''}
-          ${tn.remote && isMine(tn.hostId) ? `<button class="btn btn--danger btn--lg btn--block" type="button" data-training-del="${esc(tn.id)}">${icon('ph-trash')}${t('Training löschen')}</button>` : ''}
+          ${tn.remote && isMine(tn.hostId) ? `<button class="btn btn--danger btn--lg btn--block" type="button" data-training-del="${esc(tn.id)}">${window.symbol('muelleimer')}${t('Training löschen')}</button>` : ''}
         </div>`;
       },
     },
@@ -5132,7 +5177,7 @@
     if (!p) return '';
     const r = rankOf(state.rank);
     const eintrag = (href, sym, text, aktiv) => `<a href="${href}"${aktiv ? ' aria-current="page"' : ''}>${window.symbol(sym)}${esc(text)}</a>`;
-    return `<div class="konto-kopf">${avatarInner(p)}<span><b>${esc(p.displayName || p.username)}</b><small>@${esc(p.username)}</small></span>${rankPill(r)}</div>
+    return `<div class="konto-kopf"><span class="konto-kopf-bild" style="--rc:${r.color}">${avatarInner(p)}</span><span class="konto-kopf-name"><b>${esc(p.displayName || p.username)}</b><small>@${esc(p.username)}</small></span>${rankPill(r)}</div>
       ${eintrag('einstellungen.html', 'zahnrad', t('Einstellungen'), HIER === 'einstellungen')}
       ${eintrag('statistiken.html', 'diagramm', t('Statistiken'), HIER === 'statistiken')}
       ${darfSymbole() ? eintrag('symbole.html', 'raster', t('Symbole herunterladen'), HIER === 'symbole') : ''}
@@ -5762,6 +5807,19 @@
     $('[data-day-prev]')?.addEventListener('click', () => tabs.scrollBy({ left: -240, behavior: 'smooth' }));
     $('[data-day-next]')?.addEventListener('click', () => tabs.scrollBy({ left: 240, behavior: 'smooth' }));
     $('[data-all-toggle]')?.addEventListener('click', () => { state.showAll = !state.showAll; renderTrainings(); });
+    // Training anbieten: Titel-Vorschau folgt der gewählten Rolle
+    document.addEventListener('change', (e) => {
+      if (!e.target.matches('[data-training-new] input[name="type"]')) return;
+      const ziel = $('[data-tn-titel]');
+      if (ziel) ziel.textContent = trainingsTitel(e.target.value);
+    });
+    // Trainings: Filter (Zeitraum, Rang)
+    $('[data-tg-filter]')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tg-filter-wahl]');
+      if (!b) return;
+      state.tgFilter = b.dataset.tgFilterWahl;
+      renderTrainings();
+    });
 
     // Netz: Richtung einer Strecke wechseln (Hin- und Rückfahrt)
     document.addEventListener('click', (e) => {
@@ -6059,7 +6117,8 @@
   window.tsgThema = (modus) => setTheme(modus);
   window.tsgSprache = (code) => setLanguage(code).then(() => { if (window.tsgFarbschemaZeigen) window.tsgFarbschemaZeigen(); if (window.tsgSprachKnopfZeigen) window.tsgSprachKnopfZeigen(); });
   window.tsgT = (text) => t(text);
-  window.tsgSucheOeffnen = () => openModal('suche');
+  // Die Suche in der Leiste (seite.js) holt ihre Treffer hier
+  window.tsgSucheTreffer = (text) => sucheTreffer(text);
 
   // ---------- Für den TSG-Assistenten (assets/js/assistent.js und assets/ki/assistent.py) ----------
   // Der Assistent bekommt hier die aktuellen Daten der Seite (Trainings, Neuigkeiten, Strecken …)

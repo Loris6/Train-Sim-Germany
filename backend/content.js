@@ -1,14 +1,18 @@
 /*
  * Train Sim Germany – Inhalte aus der App: Trainings, Neuigkeiten, Bilder, Stellen (offen/geschlossen)
  *
- *   content:trainings  → [{ id, type, title, start, dur, server, slots, text, helpers, host, hostName, hostAvatar, hostId }]
+ *   content:trainings  → [{ id, type, title, start, dur, slots, text, helpers, host, hostName, hostAvatar, hostId }]
+ *                         title  = immer „<Rang> Training“ (z. B. „Qualified Driver Training“) – niemand wählt ihn selbst
+ *                         host…  = wer das Training erstellt hat, ist automatisch die Leitung
  *                         helpers = Roblox-Namen der Supervisors (bis zu 6)
+ *                         Ort    = kommt NICHT aus dem Formular, sondern aus dem Spiel (siehe trainingsort.js)
  *   content:news       → [{ id, date, edited, cat, tag, title, text, media, buttons, author, authorId }]   cat: siehe NEWS_CATS
  *   content:jobs       → { <stelle>: { open, from, to, limit, received, note, urgent, closedAt, openedAt, updatedBy, log } }
  *   media:<id>         → { type, data }   (Bilder für Neuigkeiten, als Base64)
  */
 import { b64u, fromB64u, randomKey, clip } from './lib.js';
 import { TRAINING_RANKS } from './ranks.js';
+import { trainingsTitel, ortFuerWebseite } from './trainingsort.js';
 
 const bad = (msg = 'bad_request') => Object.assign(new Error(msg), { status: 400 });
 const forbidden = () => Object.assign(new Error('forbidden'), { status: 403 });
@@ -18,8 +22,11 @@ const MAX_IMAGE = 1000000; // als Base64 unter 2 MB (Grenze pro Eintrag im Durab
 export async function getContent(store) {
   const [trainings, news, jobs] = await Promise.all([store.get('content:trainings'), store.get('content:news'), store.get('content:jobs')]);
   const now = Date.now();
+  const aktuell = (trainings || []).filter((x) => x.start + x.dur * 60000 > now - 3600000);
+  // Titel immer aus dem Rang, dazu der Ort aus dem Spiel (Sub-Game der Leitung)
+  const mitOrt = await Promise.all(aktuell.map(async (x) => ({ ...x, title: trainingsTitel(x.type), server: undefined, ort: await ortFuerWebseite(store, x) })));
   return {
-    trainings: (trainings || []).filter((x) => x.start + x.dur * 60000 > now - 3600000),
+    trainings: mitOrt,
     news: news || [],
     jobs: jobs || {},
   };
@@ -50,13 +57,18 @@ export async function addTraining(store, user, body) {
   // Supervisors neben der Leitung: Roblox-Namen (das Spiel zeigt ihre Profilbilder mit schwarzem Rand)
   const helpers = [...new Set((Array.isArray(body.helpers) ? body.helpers : String(body.helpers || '').split(/[\s,;]+/))
     .map((x) => String(x).trim().replace(/^@/, '')).filter((x) => /^[A-Za-z0-9_]{3,20}$/.test(x)))].slice(0, 6);
+  // Titel und Leitung werden NICHT aus dem Formular genommen: Titel = Rang, Leitung = wer angemeldet ist
   const training = {
-    id: randomKey(9), type, title: clip(body.title, 80).trim() || `${type}-Training`, start, dur, slots,
-    server: clip(body.server, 60).trim(), text: clip(body.text, 500).trim(), helpers,
+    id: randomKey(9), type, title: trainingsTitel(type), start, dur, slots,
+    text: clip(body.text, 500).trim(), helpers,
     host: user.username, hostName: user.displayName || user.username, hostAvatar: user.avatar || null, hostId: user.sub, created: now,
   };
   const list = ((await store.get('content:trainings')) || []).filter((x) => x.start + x.dur * 60000 > now - 86400000);
   if (list.length >= 200) throw bad('too_many');
+  // Schutz vor Spam: höchstens 10 kommende Trainings pro Leitung, und keine zwei gleichzeitig
+  const eigene = list.filter((x) => x.hostId === user.sub && x.start + x.dur * 60000 > now);
+  if (eigene.length >= 10) throw bad('too_many');
+  if (eigene.some((x) => start < x.start + x.dur * 60000 && x.start < start + dur * 60000)) throw bad('ueberschneidung');
   list.push(training);
   list.sort((a, b) => a.start - b.start);
   await store.put('content:trainings', list);
