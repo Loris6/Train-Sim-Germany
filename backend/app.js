@@ -19,6 +19,7 @@
  *   GET    /api/servers                  Laufende Server aus dem Spiel mit Rollen und Spielern (private nur, wenn sichtbar)
  *   GET    /api/servers/<jobId>          Ein Server mit allen Spielern und Zügen
  *   GET    /api/players/find?q=<name>    Spieler auf Roblox suchen (Name oder ID)
+ *   GET    /api/players/online           alle Spieler, die gerade im Spiel sind (Name, Bild, Rang, Rolle, Zugfahrt)
  *   POST   /api/players/status           { ids } – verfolgte Spieler: Name, Bild, Freund, ob und wo in Train Sim Germany
  *   GET    /media/<id>                   Hochgeladenes Bild
  *   POST   /auth/session                 { id_token } aus dem Roblox-Login → Sitzung fürs Backend
@@ -112,7 +113,7 @@ import {
 } from './chat.js';
 import { createInvite, getInvite, answerInvite } from './invites.js';
 import { listPrivateServers, updatePrivateServer } from './pservers.js';
-import { serversView, serverDetail, playersStatus, gameStats, playerStats, recordOnline, liveOnline, dropStale } from './game.js';
+import { serversView, serverDetail, playersStatus, playersOnline, gameStats, playerStats, recordOnline, liveOnline, dropStale } from './game.js';
 import { putChunk, fileResponse } from './files.js';
 import { botPhotoResponse } from './bots.js';
 import { mailReady } from './mail.js';
@@ -413,6 +414,7 @@ export async function handle(req, env, store) {
     if (teamM && m === 'GET') return json(req, env, await teamMember(store, env, user, teamM[1], await staffList(store, env)));
     const liveServer = path.match(/^\/api\/servers\/([\w-]{1,64})$/);
     if (liveServer && m === 'GET') return json(req, env, await serverDetail(store, env, user, liveServer[1]));
+    if (path === '/api/players/online' && m === 'GET') return json(req, env, await playersOnline(store, env, user));
     if (path === '/api/players/status' && m === 'POST') return json(req, env, await playersStatus(store, env, user, await readJson(req, 5000)));
     // Einladung annehmen/ablehnen: angemeldet oder mit Schlüssel aus der Benachrichtigung
     const inviteAnswer = path.match(/^\/api\/invites\/([\w-]{6,20})\/answer$/);

@@ -32,7 +32,7 @@
   // Links innerhalb einer Seite stehen hinter dem #, z. B. server.html#/abc = Server „abc“.
   const SEITEN_DATEI = {
     home: 'index.html', trainings: 'trainings.html', news: 'neuigkeiten.html', server: 'server.html', spieler: 'spieler.html',
-    chat: 'chat.html', karriere: 'karriere.html', statistiken: 'statistiken.html', einstellungen: 'einstellungen.html',
+    karriere: 'karriere.html', statistiken: 'statistiken.html', einstellungen: 'einstellungen.html',
     netz: 'netz.html', faq: 'faq.html', entwickler: 'team.html',
   };
   // Die Seite, die gerade offen ist. Steht im HTML: <body data-page="server">
@@ -42,14 +42,12 @@
   // Alter Link → neuer Link. Beispiele:
   //   '#/server/abc'      → 'server.html#/abc'
   //   '#/trainings?t=5'   → 'trainings.html#/?t=5'
-  //   '#/einladung/CODE'  → 'chat.html#/neu/beitreten?code=CODE'
   function seitenLink(link) {
     const text = String(link || '');
     if (!text.startsWith('#')) return text;
     const [weg, frage] = text.replace(/^#\/?/, '').split('?');
     const teile = weg.split('/');
     const seite = teile.shift() || 'home';
-    if (seite === 'einladung' && teile[0]) return `chat.html#/neu/beitreten?code=${encodeURIComponent(teile[0])}`;
     const datei = SEITEN_DATEI[seite] || 'index.html';
     const unter = teile.join('/');
     if (!unter && !frage) return datei;
@@ -582,7 +580,7 @@
           <a class="btn btn--outline btn--lg btn--block" href="${esc(D.links.group)}" target="_blank" rel="noopener">${icon('ph-user-plus')}${t('Roblox-Gruppe beitreten')}</a>
           <p>${t('Für Ränge und Trainings.')}</p>
           <a class="btn btn--outline btn--lg btn--block btn--discord" href="${esc(D.links.discord)}" target="_blank" rel="noopener">${icon('si-discord')}${t('Discord-Community beitreten')}</a>
-          <p>${t('Chatte mit {n} anderen Spielern.', { n: `<span data-bind="discordMembers">${compact(D.stats.discordMembers)}</span>` })}</p>
+          <p>${t('Triff {n} andere Spieler auf Discord.', { n: `<span data-bind="discordMembers">${compact(D.stats.discordMembers)}</span>` })}</p>
         </div>
       </div>
     </article>`;
@@ -1036,7 +1034,7 @@
     const types = isLive ? [['all', t('Alle')], ['public', t('Öffentlich')], ['private', t('Privat')], ['free', t('Freie Plätze')]]
       : [['all', t('Alle')], ['public', t('Öffentlich')], ['free', t('Freie Plätze')], ['event', t('Event')], ['training', t('Training')], ['vip', 'VIP']];
     if (!types.some(([id]) => id === state.serverType)) state.serverType = 'all';
-    $('[data-server-filter]').innerHTML = types.map(([id, label]) => `<button class="sv-chip${state.serverType === id ? ' is-active' : ''}" type="button" data-type="${id}">${label}</button>`).join('');
+    $('[data-server-filter]').innerHTML = types.map(([id, label]) => `<button type="button" aria-selected="${state.serverType === id}" data-type="${id}">${label}</button>`).join('');
 
     const q = norm(state.serverQuery.trim());
     const list = all.filter((s) => {
@@ -1937,15 +1935,14 @@
     const tabs = $('[data-news-tabs]');
     if (tabs) {
       tabs.innerHTML = [['all', 'Alle'], ...NEWS_CATS.filter((c) => used.has(c[0]) || c[0] === state.newsCat)]
-        .map(([id, label]) => `<button type="button" role="tab" aria-selected="${state.newsCat === id}" data-news-cat="${id}">${esc(t(label))}</button>`).join('');
+        .map(([id, label]) => `<button class="auswahl-knopf${state.newsCat === id ? ' aktiv' : ''}" type="button" role="tab" aria-selected="${state.newsCat === id}" data-news-cat="${id}">${esc(t(label))}</button>`).join('');
     }
     $$('[data-can-pr]').forEach((b) => { b.hidden = !mayNews(); });
     const list = newsItems().filter((n) => state.newsCat === 'all' || n.cat === state.newsCat);
-    // Neueste groß, alle weiteren als Karten mit Lesezeit (ein Klick öffnet die Neuigkeit als eigene Seite)
+    // Alle Neuigkeiten als Karten im Raster (drei nebeneinander, wie bei der MVB)
     $('[data-news-feed]').innerHTML = list.length
-      ? `<div class="nr-grid">${newsTile(list[0], 'feature')}<div class="nr-side">${list.slice(1, 4).map((n) => newsTile(n)).join('')}</div></div>
-        ${list.length > 4 ? `<div class="nr-cards">${list.slice(4).map((n) => newsTile(n, 'card')).join('')}</div>` : ''}`
-      : `<p class="empty">${t('Hier gibt es noch keine Neuigkeiten.')}</p>`;
+      ? list.map(newsKarte).join('')
+      : `<p class="leer-hinweis">${t('Hier gibt es noch keine Neuigkeiten.')}</p>`;
   }
 
   // ---------- Karriere ----------
@@ -2191,58 +2188,65 @@
     const s = jobState(job) || {};
     const open = jobOpen(job);
     const applied = state.applications[job.id];
-    return `<a class="cr-row${open ? '' : ' is-closed'}" href="#/karriere/${job.id}">
-        <span class="cr-row__main"><b>${esc(t(job.title))}</b><small>${esc(t(job.text))}</small></span>
-        <span class="cr-row__meta">${crStatus(job)}${s.urgent && open ? `<em class="cr-flag cr-flag--hot">${t('Dringend gesucht')}</em>` : ''}${applied ? `<em class="cr-flag">${t('Beworben')}</em>` : ''}</span>
-        ${icon('ph-caret-right', 'cr-row__go')}
-      </a>`;
+    // Eine Zeile der Pfeil-Liste: Titel, darunter Status und Team, rechts der Pfeil
+    return `<li><a class="${open ? '' : 'is-closed'}" href="#/karriere/${job.id}">
+        <span>${esc(t(job.title))}<small>${crStatus(job)}${s.urgent && open ? ` · ${t('Dringend gesucht')}` : ''}${applied ? ` · ${t('Beworben')}` : ''} · ${esc(t(job.text))}</small></span>
+        ${window.symbol('pfeil')}
+      </a></li>`;
   }
   // Ab Public Relations Department: Zugang zu Prüfen und Verwalten
+  // Seitenkopf wie bei der MVB: Brotkrumen, Überschrift, Einleitung
+  function crKopf(titel, text, krumen = []) {
+    const weg = [`<a href="index.html">${t('Startseite')}</a>`, ...krumen.map(([href, name]) => `<a href="${href}">${esc(name)}</a>`), `<span>${esc(titel)}</span>`];
+    return `<div class="seitenbreite seitenkopf">
+        <nav class="brotkrumen" aria-label="${esc(t('Brotkrumen'))}">${weg.join('<span>›</span>')}</nav>
+        <h1>${esc(titel)}</h1>
+        ${text ? `<p class="einleitung">${text}</p>` : ''}
+      </div>`;
+  }
+  // Symbol für jedes Team (Überschrift der Gruppe)
+  const TEAM_SYMBOL = { 'Betrieb & Ausbildung': 'zug', Leitung: 'stern', Management: 'koffer', Moderation: 'schild', Entwicklung: 'terminal', Development: 'terminal', Community: 'gruppe', Support: 'sprechblase' };
   function careerStaff() {
     if (!mayPR()) return '';
     const open = D.jobs.filter((x) => jobOpen(x)).length;
     const fresh = review.list ? review.list.filter((a) => a.status === 'new').length : 0;
-    return `<div class="cr-staff-links">
-        <span class="cr-staff-links__label">${t('Für das Team')}</span>
-        <a class="cr-staff-link" href="#/karriere/pruefen">${t('Bewerbungen prüfen')}<small>${fresh ? t('{n} neu', { n: fresh }) : t('Alles geprüft')}</small></a>
-        <a class="cr-staff-link" href="#/karriere/verwalten">${t('Stellen verwalten')}<small>${t('{a} von {b} offen', { a: open, b: D.jobs.length })}</small></a>
-      </div>`;
+    // Kasten „Für das Team“ (ab PRD): Pfeil-Liste wie bei der MVB
+    return `<aside class="hinweis-kasten abschnitt">
+        <h2>${window.symbol('schluessel')} ${t('Für das Team')}</h2>
+        <ul class="pfeil-liste">
+          <li><a href="#/karriere/pruefen"><span>${t('Bewerbungen prüfen')}<small>${fresh ? t('{n} neu', { n: fresh }) : t('Alles geprüft')}</small></span>${window.symbol('pfeil')}</a></li>
+          <li><a href="#/karriere/verwalten"><span>${t('Stellen verwalten')}<small>${t('{a} von {b} offen', { a: open, b: D.jobs.length })}</small></span>${window.symbol('pfeil')}</a></li>
+        </ul>
+      </aside>`;
   }
   function careerList() {
     const open = D.jobs.filter((x) => jobOpen(x)).length;
     const sortJobs = (list) => list.slice().sort((a, b) => (jobOpen(b) - jobOpen(a)) || (!!(jobState(b) || {}).urgent - !!(jobState(a) || {}).urgent));
     const teams = [...new Set(D.jobs.map((j) => j.team))];
+    // Jede Gruppe als Überschrift mit Symbol und Pfeil-Liste darunter (wie karriere.html der MVB)
     const groups = teams.map((team) => {
       const jobs = sortJobs(D.jobs.filter((j) => j.team === team));
-      const n = jobs.filter((j) => jobOpen(j)).length;
-      return `<section class="cr-team">
-          <h2 class="cr-team__name">${esc(t(team))}<small>${n ? (n === 1 ? t('1 Stelle offen') : t('{n} Stellen offen', { n })) : t('gerade nichts offen')}</small></h2>
-          <div class="cr-team__jobs">${jobs.map(jobRow).join('')}</div>
+      return `<section class="abschnitt stoerungs-gruppe">
+          <h2>${window.symbol(TEAM_SYMBOL[team] || 'koffer')}${esc(t(team))}</h2>
+          <ul class="pfeil-liste">${jobs.map(jobRow).join('')}</ul>
         </section>`;
     }).join('');
-    return `<header class="site-head cr-hero">
-        <div class="site-wrap cr-hero__grid">
-          <div>
-            <nav class="brotkrumen" aria-label="${esc(t('Du bist hier'))}"><a href="index.html">${t('Startseite')}</a><span aria-hidden="true">›</span><span>${t('Karriere')}</span></nav>
-            <h1 class="cr-hero__title">${t('Mach mit bei Train Sim Germany')}</h1>
-          </div>
-          <div class="cr-hero__side">
-            <p>${t('Train Sim Germany wird von einem Team aus der Community gebaut und betrieben. Such dir eine Stelle aus – die Bewerbung dauert nur ein paar Minuten.')}</p>
-            <p class="cr-hero__open">${open === 1 ? t('Gerade ist 1 Stelle offen.') : t('Gerade sind {n} Stellen offen.', { n: open })}</p>
-          </div>
+    return `${crKopf(t('Karriere bei Train Sim Germany'), t('Train Sim Germany wird von einem Team aus der Community gebaut und betrieben. Such dir eine Stelle aus – du bewirbst dich direkt hier auf der Seite.'))}
+      <div class="seitenbreite">
+        <div class="abschnitt-kopf karriere-kopf">
+          <p class="info-streifen">${open === 1 ? t('Gerade ist 1 Stelle offen.') : t('Gerade sind {n} Stellen offen.', { n: open })}</p>
+          <a class="knopf knopf-rot" data-link="discord" href="${esc(D.links.discord)}" target="_blank" rel="noopener">${window.symbol('sprechblase')}${t('Fragen auf Discord')}</a>
         </div>
-      </header>
-      <div class="site-wrap cr-body">
         ${careerStaff()}
         ${groups}
-        <section class="cr-team cr-team--how">
-          <h2 class="cr-team__name">${t('So läuft es ab')}</h2>
-          <div class="cr-how">
-            <p>${t('Du suchst dir eine Stelle aus und liest Aufgaben und Anforderungen in Ruhe durch.')}</p>
-            <p>${t('Die Bewerbung hat drei Teile: ein paar Angaben zu dir, sechs kurze Fragen und ein letzter Blick, bevor du sie abschickst.')}</p>
-            <p>${t('Das Team liest jede Bewerbung und meldet sich innerhalb von 7 Tagen – im Chat, per E-Mail und auf Discord.')}</p>
-          </div>
-        </section>
+        <aside class="hinweis-kasten abschnitt">
+          <h2>${window.symbol('info')} ${t('So läuft es ab')}</h2>
+          <ul class="pfeil-liste">
+            <li><span class="pfeil-liste-text">${t('Du suchst dir eine Stelle aus und liest Aufgaben und Anforderungen in Ruhe durch.')}</span></li>
+            <li><span class="pfeil-liste-text">${t('Die Bewerbung hat drei Teile: ein paar Angaben zu dir, sechs kurze Fragen und ein letzter Blick, bevor du sie abschickst.')}</span></li>
+            <li><span class="pfeil-liste-text">${t('Das Team liest jede Bewerbung und meldet sich innerhalb von 7 Tagen – per Benachrichtigung, E-Mail und auf Discord.')}</span></li>
+          </ul>
+        </aside>
       </div>`;
   }
   function careerDetail(job) {
@@ -2257,7 +2261,7 @@
       action = `<div class="cr-note cr-note--bad">${icon('ph-info')}<span>${jobFull(st) ? t('Alle Plätze sind vergeben – es sind genug Bewerbungen eingegangen.') : soon ? t('Bewerbungen sind ab {date} möglich.', { date: fmtWhen(st.from) }) : t('Diese Stelle ist gerade geschlossen. Schau bald wieder vorbei oder frag auf unserem Discord nach.')}</span></div>
         <a class="site-btn site-btn--ghost site-btn--block" href="${esc(D.links.discord)}" target="_blank" rel="noopener">${icon('si-discord')}${t('Zum Discord')}</a>`;
     } else {
-      action = `<a class="site-btn site-btn--brand site-btn--block site-btn--split" href="#/karriere/${job.id}/bewerben">${t('Jetzt bewerben')}${icon('ph-arrow-right')}</a>
+      action = `<a class="knopf knopf-rot knopf-volle-breite" href="#/karriere/${job.id}/bewerben">${t('Jetzt bewerben')}${window.symbol('pfeil')}</a>
         ${st && st.to ? `<p class="cr-side__small">${t('Bewerbungen sind bis {date} möglich ({left}).', { date: fmtWhen(st.to), left: untilText(st.to) })}</p>` : ''}
         ${st && st.limit ? `<p class="cr-side__small">${t('Noch {n} Plätze frei.', { n: Math.max(0, st.limit - (st.received || 0)) })}</p>` : ''}`;
     }
@@ -2266,28 +2270,22 @@
     const areas = job.areas
       ? `<section class="cr-sec"><h2>${t('Bereiche')}</h2><ul class="cr-areas">${job.areas.map((a) => `<li style="--rc:${rankOf(a).color}"><i></i>${esc(a)}</li>`).join('')}</ul></section>`
       : '';
-    return `<header class="site-head cr-jobhead">
-        <div class="site-wrap">
-          <nav class="cr-crumbs" aria-label="${esc(t('Brotkrumen'))}"><a href="#/karriere">${t('Karriere')}</a><span aria-hidden="true">/</span><span>${esc(t(job.team))}</span></nav>
-          <h1 class="cr-jobhead__title">${esc(t(job.title))}</h1>
-          <p class="site-head__lead">${esc(t(job.text))}</p>
-          <div class="cr-jobhead__meta">${crStatus(job)}${st && st.urgent && jobOpen(job) ? `<em class="cr-flag cr-flag--hot">${t('Dringend gesucht')}</em>` : ''}<span>${t('Team {name}', { name: esc(t(job.team)) })}</span></div>
-        </div>
-      </header>
-      <div class="site-wrap cr-job">
-        <div class="cr-job__main">
-          <section class="cr-sec"><h2>${t('Deine Aufgaben')}</h2>${list(job.tasks)}</section>
-          <section class="cr-sec"><h2>${t('Das bringst du mit')}</h2>${list(job.needs)}</section>
-          ${areas}
-        </div>
-        <aside class="cr-job__side">
-          <div class="cr-side">
+    return `${crKopf(t(job.title), esc(t(job.text)), [['karriere.html', t('Karriere')]])}
+      <div class="seitenbreite">
+        <p class="datum-zeile">${crStatus(job)}${st && st.urgent && jobOpen(job) ? ` · ${t('Dringend gesucht')}` : ''} · ${t('Team {name}', { name: esc(t(job.team)) })}</p>
+        <div class="stellen-aufbau">
+          <div class="stellen-kasten uebernommener-text">
+            <h2 class="stellen-abschnitt-titel">${t('Deine Aufgaben')}</h2>${list(job.tasks)}
+            <h2 class="stellen-abschnitt-titel">${t('Das bringst du mit')}</h2>${list(job.needs)}
+            ${areas}
+          </div>
+          <aside class="stellen-kasten">
             <h2>${t('Interesse?')}</h2>
             ${jobFacts(job)}
             <div class="cr-side__action">${action}</div>
-          </div>
-          ${jobAdmin(job)}
-        </aside>
+            ${jobAdmin(job)}
+          </aside>
+        </div>
       </div>`;
   }
 
@@ -2331,9 +2329,9 @@
     const rankOpts = RANKS.map((r) => `<option value="${esc(r.name)}"${r.name === state.rank ? ' selected' : ''}>${esc(r.name)} · ${esc(t(r.label))}</option>`).join('');
     const qs = applyQuestions(job);
     const field = (name, label, input) => `<div class="cr-field f" ${dataField(name)}><label class="f__label" for="ap-${name}">${label}</label>${input}</div>`;
-    return `<div class="site-wrap cr-apply" data-apply-top>
+    return `<div class="seitenbreite cr-apply" data-apply-top>
         <aside class="cr-apply__side">
-          <nav class="cr-crumbs" aria-label="${esc(t('Brotkrumen'))}"><a href="#/karriere">${t('Karriere')}</a><span aria-hidden="true">/</span><a href="#/karriere/${job.id}">${esc(t(job.title))}</a></nav>
+          <nav class="brotkrumen" aria-label="${esc(t('Brotkrumen'))}"><a href="index.html">${t('Startseite')}</a><span>›</span><a href="karriere.html">${t('Karriere')}</a><span>›</span><a href="#/karriere/${job.id}">${esc(t(job.title))}</a></nav>
           <h1 class="cr-apply__title">${t('Bewerbung')}<small>${esc(t(job.title))}</small></h1>
           <ol class="cr-steps" data-steps>${APPLY_STEPS.map((s, i) => `<li${i === 0 ? ' class="is-active" aria-current="step"' : ''}><span class="cr-steps__no">${t('Teil {n}', { n: i + 1 })}</span><b>${t(s.title)}</b><small>${t(s.text)}</small></li>`).join('')}</ol>
         </aside>
@@ -2371,10 +2369,9 @@
       </div>`;
   }
   function careerDone(job, app) {
-    const chatLink = app.chatId ? `<a class="cr-note__link" href="#/chat/${esc(app.chatId)}">${t('Zur Nachricht im Chat')} ${icon('ph-arrow-right')}</a>` : '';
     const stage = app.status === 'passed' || app.status === 'failed' ? 2 : 1;
-    const result = app.status === 'passed' ? `<div class="cr-note cr-note--ok">${icon('ph-trophy')}<span><b>${t('Bestanden – herzlichen Glückwunsch!')}</b>${chatLink}</span></div>`
-      : app.status === 'failed' ? `<div class="cr-note cr-note--bad">${icon('ph-info')}<span><b>${t('Diesmal leider nicht bestanden. Du kannst dich später noch einmal bewerben.')}</b>${chatLink}</span></div>` : '';
+    const result = app.status === 'passed' ? `<div class="cr-note cr-note--ok">${icon('ph-trophy')}<span><b>${t('Bestanden – herzlichen Glückwunsch!')}</b></span></div>`
+      : app.status === 'failed' ? `<div class="cr-note cr-note--bad">${icon('ph-info')}<span><b>${t('Diesmal leider nicht bestanden. Du kannst dich später noch einmal bewerben.')}</b></span></div>` : '';
     const track = [t('Gesendet'), t('Wird geprüft'), t('Ergebnis')];
     const rows = [[t('Stelle'), t(job.title)], ...(app.area ? [[t('Bereich'), app.area]] : []), [t('Rang'), app.rank], ['Discord', app.discord],
       ...(app.email ? [[t('E-Mail'), app.email]] : []), [t('Gesendet'), fmtDate(app.at)]];
@@ -2553,7 +2550,7 @@
         <button class="cr-back" type="button" data-step-to="2">${icon('ph-pencil-simple')}${t('Antworten bearbeiten')}</button>`;
     }
     const top = $('[data-apply-top]');
-    if (top) window.scrollTo({ top: Math.max(0, top.getBoundingClientRect().top + window.scrollY - (navRoot ? navRoot.getBoundingClientRect().bottom : 0) - 24), behavior: reducedMotion() ? 'auto' : 'smooth' });
+    if (top) window.scrollTo({ top: Math.max(0, top.getBoundingClientRect().top + window.scrollY - ($('#kopfbereich') ? $('#kopfbereich').getBoundingClientRect().bottom : 0) - 24), behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
   async function submitApplication(form) {
     const id = form.dataset.apply;
@@ -2678,12 +2675,12 @@
     settingsChanged();
     toast(mode === 'system' ? t('Darstellung folgt jetzt deinem Gerät') : t('Darstellung: {mode}', { mode: mode === 'dark' ? t('Dunkel') : t('Hell') }));
   }
-  // Farben umschalten: variablen.css liest <html data-farbschema="hell"> bzw. "dunkel"
+  // Farben umschalten: variables.css liest <html data-farbschema="hell"> bzw. "dunkel"
   function farbschemaSetzen() {
     const modus = themeMode();
     const dunkel = modus === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : modus === 'dark';
     document.documentElement.setAttribute('data-farbschema', dunkel ? 'dunkel' : 'hell');
-    renderDarstellung();
+    if (window.tsgFarbschemaZeigen) window.tsgFarbschemaZeigen();
   }
   // Ändert sich die Einstellung des Geräts, wechseln die Farben mit (nur bei „wie Gerät“)
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => farbschemaSetzen());
@@ -3111,7 +3108,7 @@
       <span class="setup__ic">${icon('ph-hard-drives')}</span>
       <h3>${reLogin ? t('Bitte neu anmelden') : t('Der App-Server fehlt noch')}</h3>
       <p>${reLogin ? t('Deine Anmeldung beim Server ist abgelaufen. Melde dich einmal neu mit Roblox an, dann kannst du wieder Trainings und Neuigkeiten erstellen.')
-        : t('Als {rank} darfst du das. Damit Trainings, Neuigkeiten, Bewerbungen und der Chat bei allen ankommen, braucht die App ihren Server (Backend). Er ist noch nicht verbunden.', { rank: `<b>[${esc(r.prefix)}] ${esc(r.name)}</b>` })}</p>
+        : t('Als {rank} darfst du das. Damit Trainings, Neuigkeiten und Bewerbungen bei allen ankommen, braucht die App ihren Server (Backend). Er ist noch nicht verbunden.', { rank: `<b>[${esc(r.prefix)}] ${esc(r.name)}</b>` })}</p>
       ${reLogin ? `<button class="btn btn--primary btn--lg btn--block" type="button" data-roblox-login>${icon('ph-sign-in')}${t('Mit Roblox anmelden')}</button>` : `<ol class="setup__steps">
         <li>${t('Bei Cloudflare ein kostenloses Konto anlegen und einen API-Token erstellen.')}</li>
         <li>${t('Auf GitHub unter Settings → Secrets die Werte CLOUDFLARE_API_TOKEN und CLOUDFLARE_ACCOUNT_ID eintragen.')}</li>
@@ -3419,7 +3416,7 @@
     const shown = answers.map((x, i) => [x, i]).filter(([x]) => review.answers === 'all' || (review.answers === 'bad' ? x.ok === false : review.answers === 'ok' ? x.ok === true : x.ok == null));
     const fact = (ic, k, v) => `<div class="rv-fact"><span class="rv-fact__ic">${icon(ic)}</span><span><small>${k}</small><b>${v}</b></span></div>`;
     const chip = (val, label) => `<button class="chip${review.answers === val ? ' is-active' : ''}" type="button" data-rv-answers="${val}">${label}</button>`;
-    const sent = a.notifiedStatus ? `<p class="rv-sent">${icon('ph-paper-plane-tilt')}<span>${t('Ergebnis gesendet: {status}', { status: a.notifiedStatus === 'passed' ? '✅ PASSED' : '❌ FAILED' })}${a.reviewedBy ? ` · ${t('von {name}', { name: esc(a.reviewedBy) })}` : ''}</span>${a.chatId ? `<a href="#/chat/${esc(a.chatId)}">${t('Zum Chat')}</a>` : ''}</p>` : '';
+    const sent = a.notifiedStatus ? `<p class="rv-sent">${icon('ph-paper-plane-tilt')}<span>${t('Ergebnis gesendet: {status}', { status: a.notifiedStatus === 'passed' ? '✅ PASSED' : '❌ FAILED' })}${a.reviewedBy ? ` · ${t('von {name}', { name: esc(a.reviewedBy) })}` : ''}</span></p>` : '';
     return `${back}
       <article class="rv-detail">
         <section class="cbox rv-hero">
@@ -3430,7 +3427,6 @@
           ${pctv !== null ? `<div class="rv-score-box">${scoreRing(pctv)}<div><b>${t('{a} von {b} richtig', { a: a.score, b: a.total })}</b>
             <span class="rv-legend"><span><i class="is-ok"></i>${nOk} ${t('richtig')}</span><span><i class="is-bad"></i>${nBad} ${t('falsch')}</span><span><i></i>${nOpen} ${t('offen')}</span></span></div></div>` : ''}
           <div class="rv-hero__actions">
-            <a class="btn btn--soft btn--sm" href="#/chat/an/${esc(a.sub)}">${icon('ph-chats-circle')}${t('Nachricht')}</a>
             <a class="btn btn--soft btn--sm" href="https://www.roblox.com/users/${encodeURIComponent(a.sub)}/profile" target="_blank" rel="noopener">${icon('ph-arrow-square-out')}${t('Roblox-Profil')}</a>
           </div>
         </section>
@@ -3463,13 +3459,13 @@
   async function setReview(status) {
     const id = state.reviewId;
     const app = review.apps[id];
-    // Das Ergebnis geht sofort an den Bewerber (Chat, Benachrichtigung, E-Mail)
+    // Das Ergebnis geht sofort an den Bewerber (Benachrichtigung, E-Mail)
     if (app && app.notifiedStatus !== status && !confirm(status === 'passed'
-      ? t('{name} als BESTANDEN werten? Das Ergebnis wird sofort per Chat, Benachrichtigung und E-Mail gesendet.', { name: app.username })
-      : t('{name} als NICHT BESTANDEN werten? Das Ergebnis wird sofort per Chat, Benachrichtigung und E-Mail gesendet.', { name: app.username }))) return;
+      ? t('{name} als BESTANDEN werten? Das Ergebnis wird sofort per Benachrichtigung und E-Mail gesendet.', { name: app.username })
+      : t('{name} als NICHT BESTANDEN werten? Das Ergebnis wird sofort per Benachrichtigung und E-Mail gesendet.', { name: app.username }))) return;
     try {
       const sum = await api(`/api/applications/${encodeURIComponent(id)}`, { method: 'PUT', body: { status } });
-      if (review.apps[id]) Object.assign(review.apps[id], { status: sum.status, notifiedStatus: sum.notified, chatId: sum.chatId, reviewedBy: sum.reviewedBy });
+      if (review.apps[id]) Object.assign(review.apps[id], { status: sum.status, notifiedStatus: sum.notified, reviewedBy: sum.reviewedBy });
       if (review.list) review.list = review.list.map((x) => (x.id === id ? sum : x));
       toast(status === 'passed' ? t('✅ Bestanden – Ergebnis gesendet') : t('❌ Nicht bestanden – Ergebnis gesendet'));
       // Weiter zur nächsten neuen Bewerbung
@@ -3491,191 +3487,11 @@
     }
   }
 
-  // ---------- Chat ----------
-  // Gespräche: Anfragen ans Team, Nachrichten an jeden Spieler und Gruppen (privat oder öffentlich) mit eigenen Regeln,
-  // Fotos, Videos, Dateien und Befehlen wie /GetGroupData. Ab Supervisor gibt es die Moderation: jedes Gespräch
-  // unsichtbar beobachten oder sichtbar beitreten, Nachrichten und Gespräche löschen.
-  const CHAT = D.chat;
-  const chat = {
-    list: null, at: 0, staff: null, staffAt: 0, query: '', conv: {}, busy: false, timer: null, edit: false,
-    pub: null, pubAt: 0, pubQuery: '', mod: null, modAt: 0, modQuery: '', modKind: '',
-    pending: {}, sending: false, found: null, members: [],
-    // Server: offener Kanal je Server (bleibt gespeichert), Kanalliste auf dem Handy offen?
-    ch: store.get('tsg-ch', {}) || {}, side: false,
-  };
-  // Gleiche Liste wie backend/commands.js
-  const CHAT_COMMANDS = [
-    { id: 'help', usage: '/help', desc: 'Alle Befehle in diesem Chat' },
-    { id: 'rules', usage: '/rules', desc: 'Regeln dieses Chats' },
-    { id: 'getgroupdata', usage: '/GetGroupData', desc: 'Roblox-Gruppe: Mitglieder und alle Rollen' },
-    { id: 'getuser', usage: '/GetUser <Name>', desc: 'Roblox-Profil, Rang und ob jemand im Spiel ist' },
-    { id: 'getrank', usage: '/GetRank <Name>', desc: 'Rang eines Spielers in der Gruppe' },
-    { id: 'isonline', usage: '/Online <Name>', desc: 'Ist jemand gerade im Spiel?' },
-    { id: 'getservers', usage: '/GetServers', desc: 'Laufende Server im Spiel – mit „Beitreten“' },
-    { id: 'getprivateservers', usage: '/GetPrivateServers', desc: 'Private Server dieses Chats – Stand und Beitreten' },
-    { id: 'getonline', usage: '/GetOnline', desc: 'Wer gerade im Spiel ist' },
-    { id: 'getstats', usage: '/GetStats', desc: 'Spieler, Besuche, Favoriten, Discord' },
-    { id: 'gettrainings', usage: '/GetTrainings', desc: 'Die nächsten Trainings' },
-    { id: 'getnews', usage: '/GetNews', desc: 'Die neuesten Neuigkeiten' },
-    { id: 'getteam', usage: '/GetTeam', desc: 'Das Team ab Junior Supervisor nach Rang' },
-    { id: 'members', usage: '/Members', desc: 'Wer in diesem Chat ist' },
-    { id: 'play', usage: '/Play', desc: 'Spiel starten und Gruppe beitreten' },
-    { id: 'discord', usage: '/Discord', desc: 'Zum Discord der Community' },
-    { id: 'time', usage: '/Time', desc: 'Spielzeit (Uhrzeit in Deutschland)' },
-    { id: 'roll', usage: '/Roll <Zahl>', desc: 'Würfeln (Standard 1–6)' },
-    { id: 'ping', usage: '/Ping', desc: 'Ist der Bot da?' },
-  ];
-  // Knöpfe unter Antworten des TSG-Bots: nur Links in die App, zu Roblox und zu Discord, nur diese Icons
-  const BOT_ICONS = ['ph-users-three', 'phf-play', 'ph-user', 'ph-paper-plane-tilt', 'ph-cell-signal-high', 'ph-calendar-blank', 'ph-newspaper',
-    'ph-chart-line-up', 'ph-user-plus', 'si-discord'];
-  // Ältere Bot-Nachrichten speichern noch die Namen der früheren Symbole
-  const BOT_ICONS_OLD = { 'fi-rs-users-alt': 'ph-users-three', 'fi-ss-play': 'phf-play', 'fi-rs-user': 'ph-user', 'fi-rs-paper-plane': 'ph-paper-plane-tilt',
-    'fi-rs-signal-alt-2': 'ph-cell-signal-high', 'fi-rs-calendar': 'ph-calendar-blank', 'fi-rs-newspaper': 'ph-newspaper', 'fi-rs-chart-line-up': 'ph-chart-line-up',
-    'fi-rs-user-add': 'ph-user-plus', 'fi-brands-discord': 'si-discord' };
-  const safeBotUrl = (u) => /^#\/[\w/-]*$/.test(u) || /^https:\/\/(www\.)?(roblox\.com|discord\.gg)\//.test(u);
-  const botButtons = (m) => (m.buttons || []).filter((b) => b && safeBotUrl(String(b.url))).map((b) => {
-    const ext = !b.url.startsWith('#');
-    return `<a class="bot-btn${b.primary ? ' is-primary' : ''}" href="${esc(b.url)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${BOT_ICONS.includes(BOT_ICONS_OLD[b.icon] || b.icon) ? icon(BOT_ICONS_OLD[b.icon] || b.icon) : ''}<span>${esc(b.label)}</span>${ext ? icon('ph-arrow-square-out', 'bot-btn__ext') : ''}</a>`;
-  }).join('');
-  const GROUP_DEFAULTS = { visibility: 'private', invite: 'admins', write: 'all', media: true, slow: 0, cmd: 'all', cmds: CHAT_COMMANDS.map((c) => c.id), photo: 'admins' };
-  const GROUP_COLORS = ['#EC0016', '#1455C0', '#408335', '#B35900', '#7A4BD1', '#0F8C8C', '#C2185B', '#3C414B'];
-  const reasonOf = (id) => CHAT.reasons.find((r) => r.id === id) || CHAT.reasons[CHAT.reasons.length - 1];
-  const areaOf = (id) => CHAT.areas.find((a) => a.id === id) || CHAT.areas[CHAT.areas.length - 1];
-  const chatReady = () => apiReady() && !!sessionToken();
-  const meSub = () => String((chat.list && chat.list.me) || (state.profile && state.profile.userId) || '');
-  const isModHere = () => isTeam('Supervisor');
-  const seenChats = () => store.get('tsg-chat-seen', {});
-  const markSeen = (c) => { const s = seenChats(); s[c.id] = c.updated; store.set('tsg-chat-seen', s); };
-  const isUnread = (c) => !!(c.last && c.last.by !== meSub() && c.last.by !== 'system' && c.updated > (seenChats()[c.id] || 0));
-  const chatAgo = (ms) => {
-    const min = Math.round((Date.now() - ms) / 60000);
-    if (min < 1) return t('gerade eben');
-    if (min < 60) return t('vor {n} Min.', { n: min });
-    if (min < 1440) return t('vor {n} Std.', { n: Math.round(min / 60) });
-    return fmtDate(ms);
-  };
-  const sizeText = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-  const loadingHtml = () => `<p class="empty">${t('Wird geladen …')}</p>`;
-  function chatError(e) {
-    const map = {
-      slow: t('Langsam-Modus: Bitte warte kurz, bevor du wieder schreibst.'),
-      no_media: t('In diesem Chat sind keine Fotos und Videos erlaubt.'),
-      quota: t('Du hast heute schon sehr viel hochgeladen. Morgen geht es weiter.'),
-      too_large: t('Die Datei ist zu groß.'),
-      bad_type: t('Diese Dateiart kann man nicht senden. Erlaubt sind Fotos, Videos und PDFs.'),
-      full: t('Die Gruppe ist voll (höchstens 50 Leute).'),
-      rate_limited: t('Du hast heute schon viele Gespräche gestartet. Bitte versuch es morgen wieder.'),
-      not_found: t('Nicht gefunden.'),
-      bad_name: t('Bitte gib einen gültigen Namen ein.'),
-      forbidden: t('Das darfst du hier nicht.'),
-      file_incomplete: t('Eine Datei ist noch nicht ganz hochgeladen.'),
-      bad_link: t('Das ist kein Link zu einem privaten Server auf roblox.com.'),
-      chat_forbidden: t('Verbinden geht nur mit Gruppen, in denen du Inhaber oder Admin bist.'),
-      bad_webhook: t('Das ist kein Discord-Webhook. Er beginnt mit https://discord.com/api/webhooks/'),
-      webhook_unreachable: t('Discord kennt diesen Webhook nicht. Bitte den Link aus Discord neu kopieren.'),
-      bad_token: t('Das sieht nicht wie ein Bot-Token aus.'),
-      bad_channel: t('Die Kanal-ID besteht nur aus Ziffern (in Discord: Rechtsklick auf den Kanal → ID kopieren).'),
-      bot_unreachable: t('Mit diesem Token und Kanal kommt der Bot nicht an. Ist er auf dem Server und darf in den Kanal schreiben?'),
-      requirements: t('Es fehlt noch etwas – siehe Liste „Voraussetzungen“.'),
-      not_server: t('Discord gibt es nur für Server-Chats.'),
-      discord_failed: t('Discord hat die Nachricht nicht angenommen.'),
-      no_connection: t('Bitte zuerst einen Webhook oder Bot eintragen.'),
-      too_many_bots: t('Höchstens 5 Bots pro Chat.'),
-      bad_file_name: t('Dateinamen: 1–32 Zeichen, nur Buchstaben, Zahlen, - und _.'),
-      duplicate_file: t('Zwei Dateien haben denselben Namen.'),
-      file_too_large: t('Eine Datei ist zu lang (höchstens 12 000 Zeichen).'),
-      bot_too_large: t('Der Bot ist zu groß (höchstens 100 000 Zeichen insgesamt).'),
-      bad_prefix: t('Präfix: 1–3 Zeichen wie ! ? . $ % & # + ~ - (nicht /).'),
-      not_group: t('Bots gibt es nur in Gruppen- und Server-Chats.'),
-      too_many_files: t('Höchstens 40 Objekte pro Bot.'),
-      bad_parent: t('Dieses Objekt kann dort nicht liegen (Kreis, oder Connectors und Webhooks enthalten nichts).'),
-    };
-    return map[e.message] || errorText(e);
-  }
-
-  // ---------- Wer, was, wie heißt es? ----------
-  function chatOther(c) {
-    const me = meSub();
-    if (c.kind === 'direct') return c.from.sub === me ? c.to : c.from;
-    if (c.kind === 'group') return null;
-    if (c.from.sub === me) return c.claimedBy || null;
-    return c.from;
-  }
-  const nameOfP = (p) => (p ? p.displayName || p.username : '?');
-  function chatTitle(c) {
-    if (c.kind === 'group') return c.name || t('Gruppe');
-    const me = meSub();
-    if (c.kind === 'direct') {
-      // Moderation schaut zu: beide Namen
-      if (c.to && c.from.sub !== me && c.to.sub !== me) return `${nameOfP(c.from)} & ${nameOfP(c.to)}`;
-      return nameOfP(chatOther(c));
-    }
-    return t(reasonOf(c.reason).label);
-  }
-  const groupBadge = (c, cls = '') => (c.photo && API
-    ? `<span class="group-badge has-photo ${cls}" aria-hidden="true"><img src="${esc(`${API}/media/chat/${c.id}?v=${c.photo}`)}" alt="" loading="lazy"></span>`
-    : `<span class="group-badge ${cls}" style="--gc:${esc(c.color || '#3C414B')}" aria-hidden="true">${esc(initials(c.name || 'G'))}</span>`);
-  function chatImg(c, cls = '') {
-    if (c.kind === 'group') return groupBadge(c, cls);
-    const other = chatOther(c);
-    if (other) return personImg(other, cls);
-    return `<span class="chat-row__ic ${cls}">${icon(c.kind === 'ticket' ? areaOf(c.area).icon : 'ph-chats-circle')}</span>`;
-  }
-  const memberCount = (c) => c.count || (c.members || []).length;
-  function chatStatus(c) {
-    if (c.status === 'closed') return `<span class="pill">${t('Erledigt')}</span>`;
-    if (c.kind === 'group') {
-      const pub = (c.visibility || (c.settings && c.settings.visibility)) === 'public';
-      const nServers = Array.isArray(c.servers) ? c.servers.length : c.servers || 0;
-      return `<span class="pill${pub ? ' pill--ok' : ''}">${icon(pub ? 'ph-globe' : 'ph-lock')}${pub ? t('Öffentlich') : t('Privat')} · ${t('{n} Mitglieder', { n: memberCount(c) })}</span>${c.category === 'server' ? `<span class="pill pill--info">${icon('ph-cell-signal-high')}${nServers === 1 ? t('1 Server') : t('{n} Server', { n: nServers })}</span>` : ''}`;
-    }
-    if (c.kind === 'direct') return `<span class="pill pill--info">${icon('ph-lock')}${t('Privat')}</span>`;
-    if (c.status === 'open') return `<span class="pill pill--warn">${t('Wartet auf Annahme')}</span>`;
-    return `<span class="pill pill--ok">${t('Angenommen von {name}', { name: esc(c.claimedBy ? c.claimedBy.username : '') })}</span>`;
-  }
-
-  // ---------- Laden ----------
-  async function loadChats(force = false) {
-    if (!chatReady() || chat.busy || (!force && chat.list && Date.now() - chat.at < 10000)) return;
-    chat.busy = true;
-    // Nur wer die Übersicht gerade sieht, bekommt keine Benachrichtigungen (view=1)
-    const watching = state.page === 'chat' && ['mine', 'queue'].includes(state.chatView) && document.visibilityState === 'visible';
-    let ok = false;
-    try {
-      chat.list = await api(`/api/chats${watching ? '?view=1' : ''}`);
-      ok = true;
-    } catch (e) { /* später nochmal */ } finally {
-      chat.busy = false;
-      chat.at = Date.now();
-    }
-    chatDot();
-    if (state.page === 'chat' && ['mine', 'queue'].includes(state.chatView)) renderChat();
-    // Server offen: Leiste mit allen Servern auf neuen Stand
-    if (ok && state.page === 'chat' && state.chatView === 'conv') { const cc = chat.conv[state.chatArg]; const side = $('[data-cm-side]'); if (cc && cc.community && side) side.outerHTML = cmSide(cc); }
-  }
-  async function loadPublic(force = false) {
-    if (!chatReady() || (!force && chat.pub && Date.now() - chat.pubAt < 20000)) return;
-    chat.pubAt = Date.now();
-    try { chat.pub = (await api(`/api/chats/public?q=${encodeURIComponent(chat.pubQuery)}`)).chats; } catch (e) { chat.pub = chat.pub || []; }
-    const box = $('[data-chat-pub]');
-    if (state.page === 'chat' && state.chatView === 'public' && box) box.innerHTML = chatPublicList();
-  }
-  async function loadMod(force = false) {
-    if (!chatReady() || (!force && chat.mod && Date.now() - chat.modAt < 20000)) return;
-    chat.modAt = Date.now();
-    try { chat.mod = (await api(`/api/chats/moderation?q=${encodeURIComponent(chat.modQuery)}&kind=${chat.modKind}`)).chats; } catch (e) { chat.mod = chat.mod || []; }
-    const box = $('[data-chat-modlist]');
-    if (state.page === 'chat' && state.chatView === 'mod' && box) box.innerHTML = chatModList();
-  }
-  function chatDot() {
-    const l = chat.list;
-    const n = l ? l.chats.filter(isUnread).length + l.queue.filter((x) => x.status === 'open').length : 0;
-    $$('[data-chat-dot]').forEach((el) => { el.hidden = !n; });
-    // Ungelesenes zeigt die Leiste oben am Profilbild (nur neu zeichnen, wenn sich die Zahl ändert)
-    if (chatDot.last !== n) { chatDot.last = n; const dot = $('.nav__me-dot', navRoot || document); if (dot) dot.classList.toggle('is-unread', n > 0); }
-  }
-  // Team ab Supervisor: vom Backend oder direkt aus der Roblox-Gruppe (über den Proxy)
-  // Jede Person nur einmal (höchster Rang, Profilbild von welchem Eintrag auch immer)
+  // ---------- Team-Liste: alle ab Junior Supervisor aus der Roblox-Gruppe ----------
+  // Mit Backend kommt die Liste von /api/staff, sonst direkt von Roblox. 30 Minuten im Browser gemerkt.
+  const teamDaten = { staff: null, staffAt: 0 };
+  const loadingHtml = () => `<p class="leer-hinweis">${t('Wird geladen …')}</p>`;
+  // Jede Person nur einmal (mit ihrem höchsten Rang)
   function uniqueStaff(list) {
     const byId = new Map();
     (list || []).forEach((p) => {
@@ -3687,9 +3503,9 @@
     return [...byId.values()];
   }
   async function loadStaff() {
-    if (chat.staff && Date.now() - chat.staffAt < 30 * 60000) return;
+    if (teamDaten.staff && Date.now() - teamDaten.staffAt < 30 * 60000) return;
     const cached = store.get('tsg-staff3', null);
-    if (!chat.staff && cached && Date.now() - cached.at < 30 * 60000) { chat.staff = uniqueStaff(cached.list); chat.staffAt = cached.at; return; }
+    if (!teamDaten.staff && cached && Date.now() - cached.at < 30 * 60000) { teamDaten.staff = uniqueStaff(cached.list); teamDaten.staffAt = cached.at; return; }
     try {
       let list;
       if (apiReady()) list = (await api('/api/staff')).staff;
@@ -3711,307 +3527,13 @@
         }
       }
       list = uniqueStaff(list);
-      chat.staff = list;
-      chat.staffAt = Date.now();
-      store.set('tsg-staff3', { at: chat.staffAt, list });
+      teamDaten.staff = list;
+      teamDaten.staffAt = Date.now();
+      store.set('tsg-staff3', { at: teamDaten.staffAt, list });
     } catch (e) {
-      chat.staff = chat.staff || (cached && cached.list) || [];
-      chat.staffAt = Date.now() - 25 * 60000;
+      teamDaten.staff = teamDaten.staff || (cached && cached.list) || [];
+      teamDaten.staffAt = Date.now() - 25 * 60000;
     }
-    if (state.page === 'chat' && ['team', 'direct'].includes(state.chatView)) renderChat();
-  }
-
-  // ---------- Kopf mit Reitern ----------
-  function chatHead() {
-    const v = state.chatView;
-    const l = chat.list;
-    const tab = (id, href, ic, label, n) => `<a role="tab" href="${href}" aria-selected="${v === id}">${icon(ic)}<span>${label}</span>${n ? `<span class="head-tabs__n">${n}</span>` : ''}</a>`;
-    const open = l ? l.queue.filter((x) => x.status === 'open').length : 0;
-    const unread = l ? l.chats.filter(isUnread).length : 0;
-    return `<div class="appbar">
-        <div class="appbar__title"><nav class="brotkrumen" aria-label="${esc(t('Du bist hier'))}"><a href="index.html">${t('Startseite')}</a><span aria-hidden="true">›</span><span>${t('Chat')}</span></nav><h1 class="appbar__value">${t('Chat')}</h1></div>
-        <div class="appbar__actions"><a class="btn btn--primary btn--sm" href="#/chat/neu">${icon('ph-plus')}${t('Neu')}</a></div>
-      </div>
-      <div class="head-tabs head-tabs--chat" role="tablist" aria-label="${esc(t('Chat'))}">
-        ${tab('mine', '#/chat', 'ph-chats-circle', t('Gespräche'), unread)}
-        ${(l && l.areas.length) || mayTrain() ? tab('queue', '#/chat/anfragen', 'ph-envelope-open', t('Anfragen'), open) : ''}
-        ${tab('public', '#/chat/gruppen', 'ph-globe', t('Gruppen'))}
-        ${tab('team', '#/chat/team', 'ph-users-three', t('Team'))}
-        ${isModHere() ? tab('mod', '#/chat/moderation', 'ph-shield-check', t('Moderation'), l && l.reported) : ''}
-        ${isReviewer() ? tab('discord', '#/chat/discord', 'si-discord', 'Discord', dreq.list ? dreq.list.filter((x) => x.status === 'pending').length : 0) : ''}
-      </div>`;
-  }
-  function chatGate() {
-    if (!apiReady()) {
-      return mayTrain() ? `<div class="cbox">${backendSetupHtml()}</div>`
-        : `<div class="chat-empty">${icon('ph-chats-circle')}<h2>${t('Der Chat startet bald')}</h2><p>${t('Sobald der App-Server läuft, kannst du hier mit anderen Spielern und dem Team schreiben. Wer im Team ist, siehst du schon unter „Team“.')}</p>
-          <a class="btn btn--soft" href="#/chat/team">${icon('ph-users-three')}${t('Team ansehen')}</a></div>`;
-    }
-    if (!sessionToken()) {
-      return `<div class="chat-empty">${icon('ph-sign-in')}<h2>${t('Mit Roblox anmelden')}</h2><p>${t('Damit alle wissen, wer schreibt, meldest du dich einmal mit Roblox an.')}</p>
-        <button class="btn btn--primary" type="button" data-open="profile">${t('Anmelden')}</button></div>`;
-    }
-    return '';
-  }
-
-  // ---------- Listen ----------
-  function chatRow(c, { queue = false, mod = false } = {}) {
-    const last = c.last;
-    const me = meSub();
-    const who = last && last.by !== 'system' ? (last.by === me ? `${t('Du')}: ` : last.name && c.kind !== 'direct' ? `${esc(last.name)}: ` : '') : '';
-    const preview = last ? `${who}${esc(last.text)}` : '';
-    const sub = c.kind === 'ticket' ? `${queue ? `${esc(t(reasonOf(c.reason).label))} · ` : ''}${esc(t(areaOf(c.area).label))}`
-      : c.kind === 'group' ? esc(c.desc || t('Gruppe')) : mod ? t('Privat-Chat') : t('Direktnachricht');
-    return `<div class="chat-row-wrap">
-      <a class="chat-row${isUnread(c) ? ' is-unread' : ''}${c.status === 'open' && c.kind === 'ticket' ? ' is-waiting' : ''}" href="#/chat/${esc(c.id)}">
-        ${chatImg(c)}
-        <span class="chat-row__main">
-          <span class="chat-row__top"><b>${queue ? esc(nameOfP(c.from)) : esc(chatTitle(c))}</b><small>${chatAgo(c.updated)}</small></span>
-          <span class="chat-row__sub">${sub}</span>
-          ${preview ? `<span class="chat-row__text">${preview}</span>` : ''}
-          <span class="chat-row__status">${chatStatus(c)}${c.reported ? `<span class="pill pill--bad">${icon('ph-flag')}${t('Gemeldet')}</span>` : ''}${c.ref ? `<span class="pill pill--bad">${icon('ph-flag')}${t('Meldung')}</span>` : ''}</span>
-        </span>
-      </a>
-      ${chat.edit && !queue && !mod ? `<button class="chat-row__del" type="button" data-chat-hide="${esc(c.id)}" aria-label="${esc(t('Für mich löschen'))}">${icon('ph-trash')}</button>` : ''}
-    </div>`;
-  }
-  const newButtons = () => `<div class="chat-empty__btns">
-      <a class="btn btn--primary" href="#/chat/neu/spieler">${icon('ph-user-plus')}${t('Spieler anschreiben')}</a>
-      <a class="btn btn--soft" href="#/chat/neu/gruppe">${icon('ph-users-three')}${t('Gruppe erstellen')}</a>
-      <a class="btn btn--soft" href="#/chat/neu/anfrage">${icon('ph-chat-centered-dots')}${t('Anfrage ans Team')}</a></div>`;
-  function chatMine() {
-    const gate = chatGate();
-    if (gate) return gate;
-    if (!chat.list) { loadChats(); return loadingHtml(); }
-    const all = chat.list.chats.slice().sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || b.updated - a.updated);
-    // Zwei Arten: normale Chats und Server (Communities mit Kanälen, auf Wunsch mit privaten Servern im Spiel verbunden)
-    const servers = all.filter((c) => c.category === 'server');
-    const normal = all.filter((c) => c.category !== 'server');
-    const cat = chat.cat === 'server' ? 'server' : 'chats';
-    const tab = (id, ic, label, list) => `<button type="button" role="tab" aria-selected="${cat === id}" data-chat-cat="${id}">${icon(ic)}<span>${label}</span><i>${list.length}</i>${list.some(isUnread) ? '<b class="cat-tabs__dot"></b>' : ''}</button>`;
-    const tabs = `<div class="cat-tabs" role="tablist" aria-label="${esc(t('Art der Gespräche'))}">${tab('chats', 'ph-chats-circle', t('Chats'), normal)}${tab('server', 'ph-squares-four', t('Server'), servers)}</div>`;
-    const list = cat === 'server' ? servers : normal;
-    if (!list.length) {
-      return cat === 'server'
-        ? `${tabs}<div class="chat-empty">${icon('ph-squares-four')}<h2>${t('Noch keine Server')}</h2><p>${t('Ein Server ist eine Community wie bei Discord: Kanäle, Kategorien, Rollen und Bots – auf Wunsch mit deinen privaten Servern im Spiel verbunden.')}</p>
-          <div class="chat-empty__btns"><a class="btn btn--primary" href="#/chat/neu/server">${icon('ph-plus')}${t('Server erstellen')}</a></div></div>`
-        : `${tabs}<div class="chat-empty">${icon('ph-chats-circle')}<h2>${t('Noch keine Gespräche')}</h2><p>${t('Schreib einem Spieler, gründe eine Gruppe oder stell dem Team eine Frage.')}</p>${newButtons()}</div>`;
-    }
-    return `${tabs}<div class="chat-tools"><span>${list.length === 1 ? t('1 Gespräch') : t('{n} Gespräche', { n: list.length })}</span>
-        <button class="link-btn" type="button" data-chat-edit>${chat.edit ? t('Fertig') : `${icon('ph-trash')}${t('Löschen')}`}</button></div>
-      ${chat.edit ? `<p class="chat-hint">${icon('ph-info')}<span>${t('Gelöschte Gespräche verschwinden nur bei dir. Schreibt jemand Neues, sind sie wieder da.')}</span></p>` : ''}
-      <div class="chat-list">${list.map((c) => chatRow(c)).join('')}</div>`;
-  }
-  function chatQueue() {
-    const gate = chatGate();
-    if (gate) return gate;
-    if (!chat.list) { loadChats(); return loadingHtml(); }
-    if (!chat.list.areas.length) return `<p class="empty">${t('Anfragen annehmen kann das Team ab Supervisor.')}</p>`;
-    const q = chat.list.queue;
-    // Nicht angenommene zuerst – wer am längsten wartet, steht oben
-    const open = q.filter((x) => x.status === 'open').sort((a, b) => a.created - b.created);
-    const taken = q.filter((x) => x.status === 'claimed').sort((a, b) => b.updated - a.updated);
-    const areas = chat.list.areas.map((id) => esc(t(areaOf(id).label))).join(', ');
-    return `<p class="chat-hint">${icon('ph-info')}<span>${t('Du siehst Anfragen aus: {areas}', { areas })}</span></p>
-      <h2 class="chat-sec">${t('Wartet auf Annahme')}<span>${open.length}</span></h2>
-      ${open.length ? `<div class="chat-list">${open.map((c) => chatRow(c, { queue: true })).join('')}</div>` : `<p class="empty">${t('Alles erledigt – keine offenen Anfragen.')}</p>`}
-      ${taken.length ? `<h2 class="chat-sec">${t('Angenommen')}<span>${taken.length}</span></h2><div class="chat-list">${taken.map((c) => chatRow(c, { queue: true })).join('')}</div>` : ''}`;
-  }
-  const searchField = (attr, value, placeholder) => `<label class="field chat-search">${icon('ph-magnifying-glass')}<span class="field__input"><span class="sr-only">${esc(placeholder)}</span><input type="search" ${attr} value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off"></span></label>`;
-  function chatPublic() {
-    const gate = chatGate();
-    if (gate) return gate;
-    loadPublic();
-    return `${searchField('data-chat-pubsearch', chat.pubQuery, t('Öffentliche Gruppen suchen …'))}
-      <a class="chat-alt" href="#/chat/neu/gruppe">${icon('ph-plus')}<span>${t('Eigene Gruppe erstellen')}<small>${t('Privat oder öffentlich – mit eigenen Regeln und Befehlen')}</small></span>${icon('ph-caret-right')}</a>
-      <div data-chat-pub>${chatPublicList()}</div>`;
-  }
-  function chatPublicList() {
-    if (!chat.pub) return loadingHtml();
-    if (!chat.pub.length) return `<p class="empty">${chat.pubQuery ? t('Keine Gruppe gefunden.') : t('Noch keine öffentlichen Gruppen. Erstell die erste!')}</p>`;
-    return `<div class="chat-list">${chat.pub.map((c) => `<div class="pub-row">
-        <a class="pub-row__link" href="#/chat/${esc(c.id)}">${groupBadge(c)}
-          <span class="pub-row__main"><b>${esc(c.name)}</b><small>${t('{n} Mitglieder', { n: c.count })} · ${chatAgo(c.updated)}</small>${c.desc ? `<span>${esc(c.desc)}</span>` : ''}</span></a>
-        ${c.joined ? `<a class="btn btn--soft btn--sm" href="#/chat/${esc(c.id)}">${t('Öffnen')}</a>` : `<button class="btn btn--primary btn--sm" type="button" data-chat-join="${esc(c.id)}">${t('Beitreten')}</button>`}
-      </div>`).join('')}</div>`;
-  }
-  function chatMod() {
-    if (!isModHere()) return `<p class="empty">${t('Die Moderation gibt es ab Supervisor.')}</p>`;
-    const gate = chatGate();
-    if (gate) return gate;
-    loadMod();
-    const kinds = [['', t('Alle')], ['direct', t('Privat-Chats')], ['group', t('Gruppen')], ['ticket', t('Anfragen')]];
-    return `<p class="chat-hint chat-hint--mod">${icon('ph-shield-check')}<span>${t('Zur Sicherheit kannst du jedes Gespräch unsichtbar beobachten oder sichtbar beitreten – außer bei Leuten mit höherem Rang. Jeder Blick wird vermerkt.')}</span></p>
-      ${searchField('data-chat-modsearch', chat.modQuery, t('Name, Gruppe oder Spieler …'))}
-      <div class="chips chips--block" role="group" aria-label="${esc(t('Art'))}">${kinds.map(([id, label]) => `<button class="chip${chat.modKind === id ? ' is-active' : ''}" type="button" data-mod-kind="${id}">${label}</button>`).join('')}</div>
-      <div data-chat-modlist>${chatModList()}</div>`;
-  }
-  function chatModList() {
-    if (!chat.mod) return loadingHtml();
-    if (!chat.mod.length) return `<p class="empty">${t('Keine Gespräche gefunden.')}</p>`;
-    return `<div class="chat-list">${chat.mod.map((c) => chatRow(c, { mod: true })).join('')}</div>`;
-  }
-  function chatTeam() {
-    if (!chat.staff) { loadStaff(); return `<p class="empty">${t('Team wird geladen …')}</p>`; }
-    return `<a class="chat-alt" href="#/chat/neu/spieler">${icon('ph-user-plus')}<span>${t('Jemand anderem schreiben?')}<small>${t('Jeden Roblox-Spieler per Name finden')}</small></span>${icon('ph-caret-right')}</a>
-      ${searchField('data-chat-search', chat.query, t('Name oder Rang suchen …'))}
-      <div data-chat-team>${chatTeamList()}</div>`;
-  }
-  function chatTeamList() {
-    const me = meSub();
-    const q = norm(chat.query.trim());
-    const list = chat.staff.filter((p) => String(p.userId) !== me && (!q || norm(`${p.displayName} ${p.username} ${p.rank} ${rankOf(p.rank).prefix}`).includes(q)));
-    const groups = RANKS.slice().reverse().filter((r) => rankIdx(r.name) >= rankIdx('Supervisor')).map((r) => [r, list.filter((p) => p.rank === r.name)]).filter(([, l]) => l.length);
-    return groups.length ? groups.map(([r, l]) => `<section class="team-group">
-          <h2 class="pgroup__title"><i style="--rc:${r.color}"></i>${esc(r.name)}<small>${esc(t(r.label))} · ${l.length}</small></h2>
-          <ul class="team-list">${l.map((p) => `<li class="team-row">
-            ${personImg(p)}
-            <span class="team-row__main"><b>${esc(p.displayName)}</b><small>@${esc(p.username)}</small></span>
-            ${rankPill(rankOf(p.rank))}
-            <a class="btn btn--soft btn--sm" href="#/chat/an/${esc(p.userId)}" aria-label="${esc(t('{name} schreiben', { name: p.displayName }))}">${icon('ph-paper-plane-tilt')}<span>${t('Schreiben')}</span></a>
-          </li>`).join('')}</ul>
-        </section>`).join('') : `<p class="empty">${q ? t('Niemanden gefunden.') : t('Gerade ist niemand im Team eingetragen.')}</p>`;
-  }
-
-  // ---------- Neu: Spieler, Gruppe, Anfrage ----------
-  const backTo = (href, label) => `<a class="back-link" href="${href}">${icon('ph-arrow-left')}${label}</a>`;
-  function chatNewChoice() {
-    const gate = chatGate();
-    const card = (href, ic, title, text) => `<a class="new-card" href="${href}"><span class="new-card__ic">${icon(ic)}</span><span class="new-card__text"><b>${title}</b><small>${text}</small></span>${icon('ph-caret-right', 'new-card__chev')}</a>`;
-    return `${backTo('#/chat', t('Chat'))}
-      ${gate || `<div class="new-grid">
-        ${card('#/chat/neu/spieler', 'ph-user-plus', t('Spieler anschreiben'), t('Privat mit einer Person schreiben – jeden Roblox-Spieler per Name'))}
-        ${card('#/chat/neu/gruppe', 'ph-users-three', t('Gruppe erstellen'), t('Mehrere Leute, privat oder öffentlich, mit eigenen Regeln und Befehlen'))}
-        ${card('#/chat/neu/server', 'ph-cell-signal-high', t('Server erstellen'), t('Mit Kanälen wie #allgemein – auf Wunsch mit deinen privaten Servern im Spiel verbunden'))}
-        ${card('#/chat/neu/anfrage', 'ph-chat-centered-dots', t('Anfrage ans Team'), t('Frage, Fehler oder Meldung – das zuständige Team antwortet'))}
-        ${card('#/chat/neu/beitreten', 'ph-link', t('Einem Server beitreten'), t('Mit einem Einladungslink oder Code'))}
-      </div>`}`;
-  }
-  function chatNewDm() {
-    const gate = chatGate();
-    const f = chat.found;
-    return `${backTo('#/chat/neu', t('Neu'))}
-      ${gate || `<form class="find-player" data-find-player>
-        <label class="f__label" for="fp-name">${icon('ph-magnifying-glass')}${t('Wem möchtest du schreiben?')}</label>
-        <div class="find-player__row"><input id="fp-name" name="name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t('Roblox-Name, z. B. Lokfuehrer_Max'))}">
-        <button class="btn btn--primary" type="submit">${t('Suchen')}</button></div>
-        <small>${t('Du kannst jedem Roblox-Spieler schreiben. Eine Benachrichtigung bekommt, wer die App nutzt.')}</small>
-      </form>
-      ${f ? `<div class="dm-card">${personImg(f, 'avatar--lg')}<span><b>${esc(f.displayName)}</b><small>@${esc(f.username)}</small></span>
-        <a class="btn btn--primary btn--sm" href="#/chat/an/${esc(f.userId)}">${icon('ph-paper-plane-tilt')}${t('Schreiben')}</a></div>` : ''}
-      <a class="chat-alt" href="#/chat/team">${icon('ph-users-three')}<span>${t('Jemandem aus dem Team schreiben?')}<small>${t('Alle ab Supervisor mit Suche')}</small></span>${icon('ph-caret-right')}</a>`}`;
-  }
-  function chatNewTicket() {
-    const gate = chatGate();
-    const next = nextRank(state.rank);
-    const nextArea = next && CHAT.areas.find((a) => a.rank === next.name);
-    return `${backTo('#/chat/neu', t('Neu'))}
-      ${gate || `<form class="cform chat-form" data-chat-new novalidate>
-        <fieldset class="f"><legend class="f__label">${t('Worum geht es?')}</legend>
-          <div class="pick-grid">${CHAT.reasons.map((r) => `<label class="pick"><input type="radio" name="reason" value="${r.id}" data-area-hint="${esc(r.area || (nextArea ? nextArea.id : 'driver'))}"><span>${icon(r.icon)}${esc(t(r.label))}</span></label>`).join('')}</div>
-        </fieldset>
-        <fieldset class="f"><legend class="f__label">${t('Welcher Bereich?')}</legend>
-          <div class="ch-area-grid">${CHAT.areas.map((a) => `<label class="ch-area"><input type="radio" name="area" value="${a.id}"><span class="ch-area__ic">${icon(a.icon)}</span><span class="ch-area__text"><b>${esc(t(a.label))}</b><small>${esc(t(a.desc))}</small></span></label>`).join('')}</div>
-        </fieldset>
-        <div class="f"><label class="f__label" for="ch-text">${t('Deine Nachricht')}</label><textarea id="ch-text" name="text" rows="5" maxlength="2000" placeholder="${esc(t('Beschreib kurz, worum es geht …'))}"></textarea></div>
-        <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-paper-plane-tilt')}${t('Anfrage senden')}</button>
-        <p class="f__note">${t('Alle aus dem Team dieses Bereichs sehen deine Anfrage. Wer sie annimmt, antwortet dir hier – du siehst, wer es ist.')}</p>
-      </form>`}`;
-  }
-  // Einstellungen einer Gruppe (beim Erstellen und unter „Info“)
-  function groupSettingsFields(st) {
-    const opt = (name, value, label) => `<option value="${value}"${String(st[name]) === String(value) ? ' selected' : ''}>${label}</option>`;
-    return `<div class="gset__grid">
-      <label class="f"><span class="f__label">${t('Wer darf Leute hinzufügen?')}</span><select name="invite">${opt('invite', 'owner', t('Nur der Inhaber'))}${opt('invite', 'admins', t('Inhaber und Admins'))}${opt('invite', 'all', t('Alle Mitglieder'))}</select></label>
-      <label class="f"><span class="f__label">${t('Wer darf schreiben?')}</span><select name="write">${opt('write', 'all', t('Alle Mitglieder'))}${opt('write', 'admins', t('Nur Inhaber und Admins'))}</select></label>
-      <label class="f"><span class="f__label">${t('Langsam-Modus')}</span><select name="slow">${opt('slow', 0, t('Aus'))}${[5, 10, 30, 60].map((s) => opt('slow', s, t('Alle {n} Sekunden', { n: s }))).join('')}${opt('slow', 300, t('Alle 5 Minuten'))}</select></label>
-      <label class="f"><span class="f__label">${t('Befehle wie /GetGroupData')}</span><select name="cmd">${opt('cmd', 'all', t('Für alle'))}${opt('cmd', 'admins', t('Nur Inhaber und Admins'))}${opt('cmd', 'off', t('Aus'))}</select></label>
-      <label class="f"><span class="f__label">${t('Wer darf das Gruppenbild ändern?')}</span><select name="photo">${opt('photo', 'owner', t('Nur der Inhaber'))}${opt('photo', 'admins', t('Inhaber und Admins'))}${opt('photo', 'all', t('Alle Mitglieder'))}</select></label>
-    </div>
-    <label class="toggle"><span class="toggle__text"><b>${t('Fotos, Videos und Dateien')}</b><small>${t('Aus = nur Inhaber und Admins dürfen Medien senden.')}</small></span>
-      <input type="checkbox" role="switch" name="media"${st.media ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>
-    <fieldset class="cmd-pick"><legend>${t('Erlaubte Befehle')}</legend>
-      ${CHAT_COMMANDS.map((c) => `<label class="cmd-pick__row"><input type="checkbox" name="cmds" value="${c.id}"${st.cmds.includes(c.id) ? ' checked' : ''}><span><code>${esc(c.usage)}</code><small>${esc(t(c.desc))}</small></span></label>`).join('')}
-    </fieldset>`;
-  }
-  function readGroupSettings(form) {
-    const f = form.elements;
-    return {
-      visibility: (form.querySelector('input[name="visibility"]:checked') || {}).value || 'private',
-      invite: f.invite.value, write: f.write.value, slow: +f.slow.value, cmd: f.cmd.value, media: f.media.checked, photo: f.photo.value,
-      cmds: [...form.querySelectorAll('input[name="cmds"]:checked')].map((x) => x.value),
-    };
-  }
-  const visPick = (value) => `<div class="vis-grid">
-      <label class="vis"><input type="radio" name="visibility" value="private"${value !== 'public' ? ' checked' : ''}><span>${icon('ph-lock')}<b>${t('Privat')}</b><small>${t('Nur wer eingeladen wird')}</small></span></label>
-      <label class="vis"><input type="radio" name="visibility" value="public"${value === 'public' ? ' checked' : ''}><span>${icon('ph-globe')}<b>${t('Öffentlich')}</b><small>${t('Jeder kann sie finden und beitreten')}</small></span></label>
-    </div>`;
-  const memberChips = () => chat.members.map((p) => `<span class="mchip">${personImg(p, 'avatar--xs')}<b>${esc(p.displayName)}</b><button type="button" data-member-del="${esc(p.userId)}" aria-label="${esc(t('Entfernen'))}">${icon('ph-x')}</button></span>`).join('');
-  function chatNewGroup() {
-    const gate = chatGate();
-    // Aus einem Privat-Chat: #/chat/neu/gruppe?mit=<id> – die Person ist schon dabei
-    const withId = new URLSearchParams(location.hash.split('?')[1] || '').get('mit');
-    if (withId && !chat.members.some((p) => p.userId === withId)) {
-      const p = (chat.staff || []).find((x) => x.userId === withId) || (typeof chatPlayers[withId] === 'object' ? chatPlayers[withId] : null);
-      if (p) chat.members.push(p); else if (!chatPlayers[withId]) loadPlayer(withId, () => { if (typeof chatPlayers[withId] === 'object') { chat.members.push(chatPlayers[withId]); const box = $('[data-member-chips]'); if (box) box.innerHTML = memberChips(); } });
-    }
-    return `${backTo('#/chat/neu', t('Neu'))}
-      ${gate || `<form class="cform group-form" data-group-new novalidate>
-        <div class="f"><label class="f__label" for="gr-name">${t('Name der Gruppe')}</label><input id="gr-name" name="name" maxlength="60" placeholder="${esc(defaultName('Gruppe'))}"><small class="f__hint">${t('Leer lassen für „{name}“', { name: esc(defaultName('Gruppe')) })}</small></div>
-        <div class="f"><label class="f__label" for="gr-desc">${t('Beschreibung')}</label><textarea id="gr-desc" name="desc" rows="2" maxlength="300" placeholder="${esc(t('Worum geht es in der Gruppe? (optional)'))}"></textarea></div>
-        <fieldset class="f"><legend class="f__label">${t('Wer kann die Gruppe sehen?')}</legend>${visPick('private')}</fieldset>
-        <div class="f"><span class="f__label">${t('Leute hinzufügen')}</span>
-          <div class="find-player__row"><input data-member-input autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t('Roblox-Name'))}"><button class="btn btn--soft" type="button" data-member-add>${icon('ph-plus')}${t('Dazu')}</button></div>
-          <div class="mchips" data-member-chips>${memberChips()}</div>
-        </div>
-        <div class="f"><label class="f__label" for="gr-rules">${t('Regeln')}</label><textarea id="gr-rules" name="rules" rows="3" maxlength="1500" placeholder="${esc(t('z. B. Freundlich bleiben, kein Spam, keine Werbung (optional)'))}"></textarea></div>
-        <details class="gset"><summary>${icon('ph-sliders-horizontal')}${t('Rechte, Medien und Befehle')}</summary>${groupSettingsFields(GROUP_DEFAULTS)}</details>
-        <div class="f"><label class="f__label" for="gr-text">${t('Erste Nachricht')}</label><textarea id="gr-text" name="text" rows="2" maxlength="2000" placeholder="${esc(t('Hallo zusammen! (optional)'))}"></textarea></div>
-        <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-users-three')}${t('Gruppe erstellen')}</button>
-        <p class="f__note">${icon('ph-shield-check')} ${t('Zur Sicherheit kann die Moderation (ab Supervisor) jede Gruppe einsehen.')}</p>
-      </form>`}`;
-  }
-  // Beitreten: über die App (Knopf mit dem Link zum privaten Server) oder nur über Roblox
-  const joinPick = (value) => `<div class="vis-grid">
-      <label class="vis"><input type="radio" name="join" value="app"${value === 'app' ? ' checked' : ''}><span>${icon('phf-play')}<b>${t('Über die App')}</b><small>${t('„Beitreten“ in der App mit deinem Link zum privaten Server')}</small></span></label>
-      <label class="vis"><input type="radio" name="join" value="roblox"${value !== 'app' ? ' checked' : ''}><span>${icon('ph-lock')}<b>${t('Nur über Roblox')}</b><small>${t('Freunde und Einladungen direkt in Roblox')}</small></span></label>
-    </div>`;
-  const linkField = (value = '') => `<div class="f"><label class="f__label" for="ps-link">${t('Link zum privaten Server')}</label>
-      <input id="ps-link" name="link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(value)}" placeholder="https://www.roblox.com/share?code=…&type=Server">
-      <small class="f__hint">${t('In Roblox beim privaten Server auf „Konfigurieren“ → „Link erstellen“ und hier einfügen. Nur nötig für „Über die App“.')}</small></div>`;
-  const psState = (p) => (p.online ? t('Online · {a}/{b} Spieler', { a: p.players, b: p.max }) : p.lastSeen ? t('Offline · zuletzt {when}', { when: fmtWhen(p.lastSeen) }) : t('Offline'));
-  function chatNewServer() {
-    const gate = chatGate();
-    if (!ps.list) loadPservers();
-    const mine = ps.list ? ps.list.mine : null;
-    const pick = !mine ? loadingHtml() : mine.length
-      ? `<div class="ps-pick">${mine.map((p) => `<label class="ps-pick__row"><input type="checkbox" name="servers" value="${esc(p.id)}"${mine.length === 1 ? ' checked' : ''}>
-          <span class="ps-pick__ic">${icon('ph-cell-signal-high')}</span><span class="ps-pick__text"><b>${esc(p.name)}</b><small>${psState(p)}${p.chat ? ` · ${t('jetzt mit „{name}“ verbunden', { name: esc(p.chat.name) })}` : ''}</small></span></label>`).join('')}</div>`
-      : `<p class="ps-empty">${icon('ph-info')}<span>${t('Noch kein privater Server von dir bekannt. Starte deinen privaten Server einmal in Roblox – dann erscheint er hier (das Spiel meldet ihn automatisch). Den Chat kannst du schon jetzt erstellen und den Server später unter „Info“ verbinden.')}</span></p>`;
-    return `${backTo('#/chat/neu', t('Neu'))}
-      ${gate || `<form class="cform group-form" data-server-new novalidate>
-        <div class="f"><label class="f__label" for="gr-name">${t('Name des Servers')}</label><input id="gr-name" name="name" maxlength="60" placeholder="${esc(defaultName('Server'))}"><small class="f__hint">${t('Leer lassen für „{name}“', { name: esc(defaultName('Server')) })}</small></div>
-        <div class="f"><label class="f__label" for="gr-desc">${t('Beschreibung')}</label><textarea id="gr-desc" name="desc" rows="2" maxlength="300" placeholder="${esc(t('Wofür ist der Server? (optional)'))}"></textarea></div>
-        <fieldset class="f"><legend class="f__label">${t('Mit einer Vorlage starten')}</legend>${templatePick()}<small class="f__hint">${t('Kanäle und Kategorien kannst du danach jederzeit ändern.')}</small></fieldset>
-        <fieldset class="f"><legend class="f__label">${t('Private Server verbinden')}</legend>${pick}</fieldset>
-        <fieldset class="f"><legend class="f__label">${t('Wie tritt man bei?')}</legend>${joinPick('app')}</fieldset>
-        ${linkField()}
-        <label class="toggle"><span class="toggle__text"><b>${t('Nur Mitglieder dieses Chats auf den Server')}</b><small>${t('Das Spiel weist alle anderen freundlich ab.')}</small></span>
-          <input type="checkbox" role="switch" name="membersOnly"><span class="toggle__ui" aria-hidden="true"></span></label>
-        <label class="toggle"><span class="toggle__text"><b>${t('Nachrichten im Spiel anzeigen')}</b><small>${t('Was hier geschrieben wird, erscheint im Spiel-Chat des Servers (von Roblox gefiltert).')}</small></span>
-          <input type="checkbox" role="switch" name="relay"><span class="toggle__ui" aria-hidden="true"></span></label>
-        <div class="f"><label class="f__label" for="sv-welcome">${t('Begrüßung im Spiel')}</label><textarea id="sv-welcome" name="welcome" rows="2" maxlength="300" placeholder="${esc(t('Willkommen auf unserem Server! (optional)'))}"></textarea></div>
-        <fieldset class="f"><legend class="f__label">${t('Wer kann den Chat sehen?')}</legend>${visPick('private')}</fieldset>
-        <div class="f"><span class="f__label">${t('Leute hinzufügen')}</span>
-          <div class="find-player__row"><input data-member-input autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t('Roblox-Name'))}"><button class="btn btn--soft" type="button" data-member-add>${icon('ph-plus')}${t('Dazu')}</button></div>
-          <div class="mchips" data-member-chips>${memberChips()}</div>
-        </div>
-        <div class="f"><label class="f__label" for="gr-rules">${t('Regeln')}</label><textarea id="gr-rules" name="rules" rows="3" maxlength="1500" placeholder="${esc(t('Gelten im Chat und werden im Spiel beim Betreten gezeigt (optional)'))}"></textarea></div>
-        <details class="gset"><summary>${icon('ph-sliders-horizontal')}${t('Rechte, Medien und Befehle')}</summary>${groupSettingsFields(GROUP_DEFAULTS)}</details>
-        <div class="f"><label class="f__label" for="gr-text">${t('Erste Nachricht')}</label><textarea id="gr-text" name="text" rows="2" maxlength="2000" placeholder="${esc(t('Hallo zusammen! (optional)'))}"></textarea></div>
-        <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-cell-signal-high')}${t('Server-Chat erstellen')}</button>
-        <p class="f__note">${icon('ph-info')} ${t('Die Einstellungen holt sich dein Server beim nächsten Abgleich mit der App (spätestens nach 30 Sekunden).')}</p>
-      </form>`}`;
   }
 
   // ---------- Private Server (aus dem Spiel gemeldet) ----------
@@ -4022,22 +3544,18 @@
     ps.busy = true;
     try { ps.list = await api('/api/pservers'); } catch (e) { ps.list = ps.list || { mine: [], visible: [] }; } finally { ps.busy = false; ps.at = Date.now(); }
     if (state.page === 'server' && !state.serverId) { renderPservers(); renderServers(); }
-    if (state.page === 'chat' && ['new-server', 'info'].includes(state.chatView)) renderChat();
   }
-  function pserverCard(p, { inChat = null } = {}) {
+  function pserverCard(p) {
     const status = p.online ? `<span class="status status--ok">${t('Online')} · ${p.players}/${p.max}</span>` : `<span class="status">${t('Offline')}</span>`;
-    const why = p.join === 'roblox' ? t('Beitreten nur über Roblox') : p.access === 'members' && !p.member && !p.mine ? t('Nur für Mitglieder des Server-Chats') : t('Noch kein Link hinterlegt');
+    const why = p.join === 'roblox' ? t('Beitreten nur über Roblox') : t('Noch kein Link hinterlegt');
     const join = p.canJoin && p.link ? `<a class="btn btn--primary btn--sm" href="${esc(p.link)}" target="_blank" rel="noopener">${icon('phf-play')}${t('Beitreten')}</a>`
       : `<span class="ps-note">${icon(p.join === 'roblox' ? 'ph-lock' : 'ph-info')}${why}</span>`;
-    const unlink = inChat && (p.mine || (inChat.me && inChat.me.role === 'owner'));
     return `<article class="ps-card">
       <div class="ps-card__head"><span class="ps-card__ic">${icon('ph-cell-signal-high')}</span>
         <span class="ps-card__name"><b>${esc(p.name)}</b><small>${t('Privater Server')}${p.ownerName ? ` · ${t('von {name}', { name: esc(p.ownerName) })}` : ''}${!p.online && p.lastSeen ? ` · ${t('zuletzt {when}', { when: fmtWhen(p.lastSeen) })}` : ''}</small></span>${status}</div>
-      ${p.chat && !inChat ? `<a class="ps-card__chat" href="#/chat/${esc(p.chat.id)}">${icon('ph-chats-circle')}<span>${t('Server-Chat „{name}“', { name: esc(p.chat.name) })}</span>${icon('ph-caret-right')}</a>` : ''}
-      <div class="ps-card__tags">${p.join === 'app' ? `<span class="pill pill--info">${icon('phf-play')}${t('Beitritt über die App')}</span>` : `<span class="pill">${icon('ph-lock')}${t('Beitritt über Roblox')}</span>`}${p.access === 'members' ? `<span class="pill">${icon('ph-users-three')}${t('Nur Mitglieder')}</span>` : ''}${p.relay ? `<span class="pill">${icon('ph-chats-circle')}${t('Chat im Spiel')}</span>` : ''}</div>
+      <div class="ps-card__tags">${p.join === 'app' ? `<span class="pill pill--info">${icon('phf-play')}${t('Beitritt über die App')}</span>` : `<span class="pill">${icon('ph-lock')}${t('Beitritt über Roblox')}</span>`}</div>
       <div class="ps-card__foot">${join}
-        ${p.mine ? `<button class="btn btn--soft btn--sm" type="button" data-pserver-edit="${esc(p.id)}">${icon('ph-gear-six')}${t('Einstellungen')}</button>` : ''}
-        ${unlink ? `<button class="btn btn--soft btn--sm" type="button" data-ps-unlink="${esc(p.id)}">${t('Trennen')}</button>` : ''}</div>
+        ${p.mine ? `<button class="btn btn--soft btn--sm" type="button" data-pserver-edit="${esc(p.id)}">${icon('ph-gear-six')}${t('Einstellungen')}</button>` : ''}</div>
     </article>`;
   }
   // Private Server stehen als Karten in der Serverliste; hier nur der Hinweis, wenn es noch keinen gibt
@@ -4047,14 +3565,18 @@
     if (!apiReady()) { box.innerHTML = ''; return; }
     if (!ps.list) { loadPservers(); box.innerHTML = ''; return; }
     const any = ps.list.mine.length || ps.list.visible.length;
-    box.innerHTML = !any && sessionToken() ? `<section class="ps-sec"><p class="ps-empty">${icon('ph-info')}<span>${t('Hast du einen privaten Server? Starte ihn einmal in Roblox – dann erscheint er hier und bleibt dauerhaft stehen. Du kannst ihn benennen, mit einem Server-Chat verbinden und festlegen, ob man über die App oder nur über Roblox beitritt.')}</span></p></section>` : '';
+    box.innerHTML = !any && sessionToken() ? `<section class="ps-sec"><p class="ps-empty">${icon('ph-info')}<span>${t('Hast du einen privaten Server? Starte ihn einmal in Roblox – dann erscheint er hier und bleibt dauerhaft stehen. Du kannst ihn benennen und festlegen, ob man über die App oder nur über Roblox beitritt.')}</span></p></section>` : '';
   }
-  // Bearbeiten in Abschnitten: Vorschau oben, darunter Name, Beitritt, Zutritt, Sichtbarkeit, Chat und Spiel
+  // Bearbeiten in Abschnitten: Vorschau oben, darunter Name, Beitritt, Sichtbarkeit und Spiel
+  // Link zum privaten Server (nur nötig für „Über die App“)
+  const linkField = (value = '') => `<div class="f"><label class="f__label" for="ps-link">${t('Link zum privaten Server')}</label>
+      <input id="ps-link" name="link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(value)}" placeholder="https://www.roblox.com/share?code=…&type=Server">
+      <small class="f__hint">${t('In Roblox beim privaten Server auf „Konfigurieren“ → „Link erstellen“ und hier einfügen. Nur nötig für „Über die App“.')}</small></div>`;
+  // Zustand eines privaten Servers als kurzer Text
+  const psState = (p) => (p.online ? t('Online · {a}/{b} Spieler', { a: p.players, b: p.max }) : p.lastSeen ? t('Offline · zuletzt {when}', { when: fmtWhen(p.lastSeen) }) : t('Offline'));
   function pserverForm(id) {
     const p = ps.list && ps.list.mine.find((x) => x.id === id);
     if (!p) return `<p class="muted">${t('Diesen Server gibt es nicht oder er gehört dir nicht.')}</p>`;
-    const chats = (chat.list ? chat.list.chats : []).filter((c) => c.kind === 'group' && c.admin);
-    const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${label}</option>`;
     const card = (name, value, cur, ic, title, text) => `<label class="pe-opt"><input type="radio" name="${name}" value="${value}"${value === cur ? ' checked' : ''}><span>${icon(ic)}<b>${title}</b><small>${text}</small></span></label>`;
     const seg = (value, label) => `<label class="pe-seg__item"><input type="radio" name="show" value="${value}"${(p.show || 'public') === value ? ' checked' : ''}><span>${label}</span></label>`;
     const sec = (no, title, text, inner) => `<section class="pe-sec"><header class="pe-sec__head"><span class="pe-sec__no">${no}</span><div><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}</div></header>${inner}</section>`;
@@ -4070,1167 +3592,45 @@
           ${card('join', 'roblox', p.join === 'app' ? 'app' : 'roblox', 'ph-lock', t('Nur über Roblox'), t('Freunde und Einladungen direkt in Roblox'))}
         </div>
         <div class="pe-link" data-pe-link${p.join === 'app' ? '' : ' hidden'}>${linkField(p.link || '')}</div>`)}
-      ${sec('03', t('Zutritt'), t('Wer darf auf den Server?'), `<div class="pe-opts">
-          ${card('access', 'all', p.access === 'members' ? 'members' : 'all', 'ph-globe', t('Jeder mit Link'), t('Wie bei Roblox üblich'))}
-          ${card('access', 'members', p.access === 'members' ? 'members' : 'all', 'ph-users-three', t('Nur Chat-Mitglieder'), t('Das Spiel weist andere ab'))}
-        </div>`)}
-      ${sec('04', t('Sichtbarkeit'), t('Wer sieht den Server in der App?'), `<div class="pe-seg" role="radiogroup" aria-label="${esc(t('Wer sieht den Server in der App?'))}">${seg('public', t('Alle'))}${seg('members', t('Mitglieder'))}${seg('owner', t('Nur ich'))}</div>`)}
-      ${sec('05', t('Server-Chat'), t('Gruppen, in denen du Inhaber oder Admin bist. Sie werden damit zum Server-Chat.'), `<div class="f"><div class="select"><select name="chat" aria-label="${esc(t('Server-Chat'))}">${opt('', p.chat ? p.chat.id : '', t('Keiner'))}${chats.map((c) => opt(c.id, p.chat ? p.chat.id : '', esc(c.name))).join('')}</select>${icon('ph-caret-down')}</div></div>`)}
-      ${sec('06', t('Im Spiel'), '', `<div class="f"><label class="f__label" for="ps-welcome">${t('Begrüßung im Spiel')}</label><textarea id="ps-welcome" name="welcome" rows="2" maxlength="300" placeholder="${esc(t('z. B. Willkommen auf unserem Server!'))}">${esc(p.welcome || '')}</textarea></div>
-        <label class="toggle pe-toggle"><span class="toggle__text"><b>${t('Nachrichten aus dem Server-Chat im Spiel anzeigen')}</b><small>${t('Vorher von Roblox gefiltert.')}</small></span>
-          <input type="checkbox" role="switch" name="relay"${p.relay ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>`)}
-      <p class="pe-note">${t('Der Server übernimmt die Einstellungen beim nächsten Abgleich (spätestens nach 30 Sekunden). Für Zutritt, Begrüßung und Chat im Spiel braucht das Spiel die Skripte TSGAppSync und TSGAppChat.')}</p>
+      ${sec('03', t('Sichtbarkeit'), t('Wer sieht den Server in der App?'), `<div class="pe-seg" role="radiogroup" aria-label="${esc(t('Wer sieht den Server in der App?'))}">${seg('public', t('Alle'))}${seg('members', t('Mitglieder'))}${seg('owner', t('Nur ich'))}</div>`)}
+      ${sec('04', t('Im Spiel'), '', `<div class="f"><label class="f__label" for="ps-welcome">${t('Begrüßung im Spiel')}</label><textarea id="ps-welcome" name="welcome" rows="2" maxlength="300" placeholder="${esc(t('z. B. Willkommen auf unserem Server!'))}">${esc(p.welcome || '')}</textarea></div>`)}
+      <p class="pe-note">${t('Der Server übernimmt die Einstellungen beim nächsten Abgleich (spätestens nach 30 Sekunden). Für die Begrüßung im Spiel braucht das Spiel das Skript TSGAppSync.')}</p>
       <div class="pe-save"><button class="site-btn site-btn--brand site-btn--block" type="submit">${icon('ph-check')}${t('Speichern')}</button></div>
     </form>`;
   }
 
-  // Spieler zu einer ID oder einem Namen (für Direktnachrichten und Gruppen)
-  const chatPlayers = {};
-  async function loadPlayer(id, done) {
-    if (chatPlayers[id]) return;
-    chatPlayers[id] = 'loading';
-    try { chatPlayers[id] = await api(`/api/players/find?q=${encodeURIComponent(id)}`); } catch (e) { chatPlayers[id] = 'missing'; }
-    if (done) done();
-    else if (state.page === 'chat' && state.chatView === 'direct') renderChat();
-  }
-  function chatDirect(userId) {
-    const gate = chatGate();
-    if (!chat.staff) loadStaff();
-    let p = chat.staff && chat.staff.find((x) => x.userId === String(userId));
-    if (!p && chatReady()) {
-      if (!chatPlayers[userId]) loadPlayer(userId);
-      if (typeof chatPlayers[userId] === 'object') p = chatPlayers[userId];
-      else if (chatPlayers[userId] !== 'missing') return `${backTo('#/chat/neu/spieler', t('Zurück'))}${loadingHtml()}`;
-    }
-    return `${backTo('#/chat/neu/spieler', t('Zurück'))}
-      ${!p ? `<p class="empty">${chat.staff ? t('Diesen Spieler gibt es nicht.') : t('Wird geladen …')}</p>` : `
-      <div class="dm-card">${personImg(p, 'avatar--lg')}<span><b>${esc(p.displayName)}</b><small>@${esc(p.username)}</small>${p.rank ? rankPill(rankOf(p.rank)) : `<span class="pill pill--info">${t('Spieler')}</span>`}</span></div>
-      ${gate || `<form class="cform" data-chat-direct="${esc(p.userId)}" novalidate>
-        <div class="f"><label class="f__label" for="dm-text">${t('Nachricht an {name}', { name: esc(p.displayName) })}</label><textarea id="dm-text" name="text" rows="5" maxlength="2000"></textarea></div>
-        <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-paper-plane-tilt')}${t('Senden')}</button>
-        <p class="f__note">${icon('ph-lock')} ${t('Nur ihr beide seht die Nachrichten – zur Sicherheit kann die Moderation (ab Supervisor) mitlesen.')}</p>
-      </form>`}`}`;
-  }
+  // ---------- Spieler: alle, die gerade im Spiel sind (von A bis Z) ----------
+  // Mit Backend kommt die Liste von /api/players/online (Name, Profilbild, Rang in der Gruppe, Rolle im Spiel,
+  // Zugfahrt). Ohne Backend zeigt die Seite die Spieler der Demo-Server.
+  const pl = { liste: null, at: 0, busy: false, suche: '', data: {} };
+  const playerPic = (p, cls = '') => (p && p.avatar
+    ? `<span class="avatar avatar--img ${cls}" aria-hidden="true"><img src="${esc(p.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
+    : avatar((p && (p.username || p.displayName)) || '?', cls));
+  const tripCat = (tr) => { const L = lineByName(tr.line); return L ? L.cat : catOfTrain(tr.veh) || 're'; };
+  // Name, nach dem sortiert wird (Anzeigename, sonst Roblox-Name)
+  const spielerName = (x) => String(x.displayName || x.username || x.name || '');
 
-  // ---------- Ein Gespräch ----------
-  const SYS_TEXT = {
-    claimed: (m) => t('{name} hat die Anfrage angenommen', { name: esc(m.name) }),
-    closed: (m) => t('{name} hat das Gespräch beendet', { name: esc(m.name) }),
-    created: (m) => t('{name} hat die Gruppe erstellt', { name: esc(m.name) }),
-    joined: (m) => t('{name} ist beigetreten', { name: esc(m.name) }),
-    left: (m) => t('{name} hat die Gruppe verlassen', { name: esc(m.name) }),
-    added: (m) => t('{name} hat {target} hinzugefügt', { name: esc(m.name), target: esc(m.target) }),
-    removed: (m) => t('{name} hat {target} entfernt', { name: esc(m.name), target: esc(m.target) }),
-    mod: (m) => t('{name} ist als Moderation beigetreten', { name: esc(m.name) }),
-    settings: (m) => t('{name} hat die Gruppe bearbeitet', { name: esc(m.name) }),
-    role: (m) => t('{target} ist jetzt {role}', { target: esc(m.target), role: m.role === 'owner' ? t('Inhaber') : m.role === 'admin' ? t('Admin') : t('Mitglied') }),
-    photo: (m) => t('{name} hat das Gruppenbild geändert', { name: esc(m.name) }),
-    servers: (m) => t('{name} hat die verbundenen Server geändert', { name: esc(m.name) }),
-    roles: (m) => t('{name} hat die Rollen geändert', { name: esc(m.name) }),
-    discord: (m) => ({
-      pending: t('{name} hat die Discord-Verbindung zur Prüfung eingereicht', { name: esc(m.name) }),
-      accepted: t('Die Discord-Verbindung wurde angenommen'), denied: t('Die Discord-Verbindung wurde abgelehnt'),
-      removed: t('{name} hat die Discord-Verbindung entfernt', { name: esc(m.name) }),
-    }[m.target] || ''),
-  };
-  const ROLE_TAG = { owner: 'Inhaber', admin: 'Admin', mod: 'Moderation' };
-  function peopleOf(c) {
-    const out = {};
-    [c.from, c.to, c.claimedBy].forEach((p) => { if (p) out[p.sub] = p; });
-    (c.members || []).forEach((p) => { out[p.sub] = p; });
-    return out;
-  }
-  const timeOf = (ms) => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
-  function filesHtml(m) {
-    const files = m.files || [];
-    const url = (f) => esc(API + f.url);
-    const imgs = files.filter((f) => f.kind === 'image');
-    const vids = files.filter((f) => f.kind === 'video');
-    const docs = files.filter((f) => f.kind === 'file');
-    return `${imgs.length ? `<div class="msg-media msg-media--${Math.min(imgs.length, 3)}">${imgs.map((f) => `<button class="msg-photo" type="button" data-photo="${url(f)}" aria-label="${esc(t('Foto öffnen'))}">
-        <img src="${url(f)}" alt="${esc(f.name)}" loading="lazy"${f.w && f.h && imgs.length === 1 ? ` style="aspect-ratio:${f.w}/${f.h}"` : ''}></button>`).join('')}</div>` : ''}
-      ${vids.map((f) => videoPlayer(`${API + f.url}#t=0.1`, { cls: 'vp--chat' })).join('')}
-      ${docs.map((f) => `<a class="msg-file" href="${url(f)}" target="_blank" rel="noopener">${icon('ph-file')}<span><b>${esc(f.name)}</b><small>${sizeText(f.size)}</small></span>${icon('ph-download-simple')}</a>`).join('')}`;
-  }
-  // @Name hervorheben (eigener Name und @alle in Rot)
-  function mentionHtml(text) {
-    const mine = String((state.profile && state.profile.username) || '').toLowerCase();
-    return esc(text).replace(/@([A-Za-z0-9_]{2,20})/g, (all, n) => `<span class="mention${[mine, 'alle', 'everyone'].includes(n.toLowerCase()) ? ' is-me' : ''}">@${n}</span>`);
-  }
-  function chatMessages(c) {
-    const me = meSub();
-    const people = peopleOf(c);
-    const many = c.kind === 'group' || (c.members || []).length > 2;
-    let lastDay = '';
-    let lastBy = '';
-    if (c.switching) return `<li class="msg-sys">${t('Wird geladen …')}</li>`;
-    const all = c.messages;
-    const botMeta = (id) => (c.bots || []).find((b) => b.id === id) || null;
-    return all.map((m) => {
-      const day = fmtDate(m.at);
-      const sep = day !== lastDay ? `<li class="msg-day"><span>${day}</span></li>` : '';
-      lastDay = day;
-      if (m.by === 'system') {
-        lastBy = '';
-        return `${sep}<li class="msg-sys">${(SYS_TEXT[m.text] || (() => ''))(m)}</li>`;
-      }
-      const time = timeOf(m.at);
-      // Eigener Bot des Chats (local = ClientScript, nur hier sichtbar)
-      if (m.kind === 'bot' && m.botId) {
-        const key = `bot:${m.botId}`;
-        const first = key !== lastBy || sep;
-        lastBy = key;
-        const meta = botMeta(m.botId) || { id: m.botId, name: m.title };
-        return `${sep}<li class="msg msg--bot${first ? ' is-first' : ''}">
-          ${first ? botAvatar(c.id, meta, 'bot-ava--sm') : '<span class="msg__gap"></span>'}
-          <div class="msg__col"><div class="msg__bubble">${first ? `<b class="msg__name">${esc(meta.name || m.title || 'Bot')} <span class="bot-tag">BOT</span></b>` : ''}<p>${mentionHtml(m.text || (m.embed ? [m.embed.title, m.embed.text].filter(Boolean).join(' – ') : ''))}</p><time>${time}</time></div></div>
-        </li>`;
-      }
-      // Antwort vom TSG-Bot auf einen Befehl: eine normale Nachricht (ohne Karten)
-      if (m.kind === 'bot') {
-        const key = 'bot:tsg';
-        const firstB = key !== lastBy || sep;
-        lastBy = key;
-        const lines = [m.text || '', ...(m.rows || []).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('\n');
-        return `${sep}<li class="msg msg--bot msg--tsg${firstB ? ' is-first' : ''}${m.only ? ' is-local' : ''}">
-          ${firstB ? `<span class="bot-ava bot-ava--sm bot-ava--tsg">${icon('ph-terminal-window')}</span>` : '<span class="msg__gap"></span>'}
-          <div class="msg__col"><div class="msg__bubble">${firstB ? `<b class="msg__name">TSG-Bot <span class="bot-tag">BOT</span>${m.only ? `<small class="bot-only">${icon('ph-eye')}${t('Nur für dich')}</small>` : ''}</b>` : ''}
-            ${m.title ? `<p><b>${esc(m.title)}</b></p>` : ''}${lines ? `<p>${esc(lines)}</p>` : ''}
-            ${(m.buttons || []).length ? `<span class="msg__links">${botButtons(m)}</span>` : ''}<time>${time}</time></div></div>
-        </li>`;
-      }
-      const mine = m.by === me;
-      const p = people[m.by] || { username: m.name || '?', displayName: m.name || '?' };
-      const first = m.by !== lastBy || sep;
-      lastBy = m.by;
-      const canDel = !m.deleted && (mine || c.canModerate);
-      const body = m.deleted
-        ? `<p class="msg__deleted">${icon('ph-prohibit')}${m.deletedBy ? t('Von der Moderation gelöscht') : t('Nachricht gelöscht')}</p>`
-        : `${m.files ? filesHtml(m) : ''}${m.text ? `<p>${mentionHtml(m.text)}</p>` : ''}`;
-      const tr = c.kind === 'group' ? topRole(c, p) : null;
-      return `${sep}<li class="msg${mine ? ' msg--mine' : ''}${first ? ' is-first' : ''}${m.files && !m.text ? ' msg--media' : ''}">
-        ${!mine ? (first ? personImg(p, 'avatar--sm') : '<span class="msg__gap"></span>') : ''}
-        <div class="msg__col"><div class="msg__bubble"${canDel ? ` data-msg="${esc(m.id)}"` : ''}>${!mine && first && (many || p.rank) ? `<b class="msg__name"${tr ? ` style="--rc:${esc(tr.color)}"` : ''}>${esc(nameOfP(p))}${p.rank ? ` ${rankPill(rankOf(p.rank))}` : ''}${ROLE_TAG[p.role] ? `<span class="role-tag role-tag--${p.role}">${t(ROLE_TAG[p.role])}</span>` : ''}</b>` : ''}${body}<time>${time}</time></div>
-        ${canDel ? `<div class="msg__acts"><button type="button" data-msg-del="${esc(m.id)}">${icon('ph-trash')}${mine ? t('Löschen') : t('Löschen (Moderation)')}</button></div>` : ''}</div>
-      </li>`;
-    }).join('');
-  }
-  function chatBackHref(c) {
-    const me = meSub();
-    if (c.me && c.me.observe) return '#/chat/moderation';
-    if (c.kind === 'ticket' && chat.list && chat.list.areas.includes(c.area) && c.from.sub !== me && !(c.claimedBy && c.claimedBy.sub === me)) return '#/chat/anfragen';
-    if (c.kind === 'group' && c.me && !c.me.role) return '#/chat/gruppen';
-    return '#/chat';
-  }
-  // Kopf eines Gesprächs: zurück, Bild, Name mit Rang und Stand, Info – bleibt beim Scrollen oben
-  function chatConvHead(c) {
-    const area = c.kind === 'ticket' ? areaOf(c.area) : null;
-    const other = chatOther(c);
-    const [tone, stateText] = c.status === 'closed' ? ['done', t('Erledigt')]
-      : c.kind === 'group' ? [c.settings && c.settings.visibility === 'public' ? 'ok' : 'lock', `${c.settings && c.settings.visibility === 'public' ? t('Öffentlich') : t('Privat')} · ${t('{n} Mitglieder', { n: (c.members || []).length })}${c.category === 'server' ? ` · ${(c.servers || []).filter((x) => x.online).length ? t('Server online') : (c.servers || []).length === 1 ? t('1 Server') : t('{n} Server', { n: (c.servers || []).length })}` : ''}`]
-        : c.kind === 'direct' ? ['lock', t('Privat')]
-          : c.status === 'open' ? ['warn', t('Wartet auf Annahme')] : ['ok', t('Angenommen von {name}', { name: esc(c.claimedBy ? c.claimedBy.username : '') })];
-    const sub = [
-      other && other.rank && c.kind !== 'group' ? rankPill(rankOf(other.rank)) : '',
-      area ? `<span>${esc(t(area.label))}</span>` : '',
-      `<span class="conv-state conv-state--${tone}">${tone === 'lock' ? icon('ph-lock') : '<i></i>'}${stateText}</span>`,
-    ].filter(Boolean).join('');
-    return `<div class="conv-bar">
-        <a class="conv-bar__back" href="${chatBackHref(c)}" aria-label="${esc(t('Alle Gespräche'))}">${icon('ph-arrow-left')}</a>
-        <a class="conv-bar__who" href="#/chat/${esc(c.id)}/info">
-          ${c.kind === 'group' ? groupBadge(c, 'conv-bar__avatar') : other ? personImg(other, 'conv-bar__avatar') : `<span class="conv-bar__ic">${icon(area ? area.icon : 'ph-chats-circle')}</span>`}
-          <span class="conv-bar__text"><h1>${esc(chatTitle(c))}</h1><p>${sub}</p></span>
-        </a>
-        ${c.canClose && c.kind === 'ticket' ? `<button class="conv-bar__close" type="button" data-chat-close="${esc(c.id)}">${icon('ph-check')}<span>${t('Beenden')}</span></button>` : ''}
-        <a class="conv-bar__info" href="#/chat/${esc(c.id)}/info" aria-label="${esc(t('Info und Einstellungen'))}">${icon('ph-info')}</a>
-      </div>`;
-  }
-  // Hinweis am Anfang: wer sieht das Gespräch, Regeln der Gruppe
-  function chatIntro(c) {
-    const me = meSub();
-    const safety = `<small class="msg-intro__safe">${icon('ph-shield-check')}${t('Zur Sicherheit kann die Moderation (ab Supervisor) Gespräche einsehen.')}</small>`;
-    if (c.kind === 'group') {
-      return `<li class="msg-intro msg-intro--group">${groupBadge(c, 'group-badge--lg')}
-        <b class="msg-intro__name">${esc(c.name)}</b>
-        ${c.desc ? `<span class="msg-intro__desc">${esc(c.desc)}</span>` : ''}
-        ${c.rules ? `<span class="msg-rules"><b>${icon('ph-scroll')}${t('Regeln')}</b><span>${esc(c.rules)}</span></span>` : ''}
-        ${c.commands && c.commands.length ? `<small class="msg-intro__cmd">${icon('ph-terminal-window')}${t('Tipp: Schreib / für Befehle, z. B. /GetGroupData')}</small>` : ''}
-        ${safety}</li>`;
-    }
-    if (c.kind === 'direct') {
-      const other = chatOther(c);
-      return `<li class="msg-intro">${icon('ph-lock')}<span>${t('Privates Gespräch mit {name}. Nur ihr beide seht diese Nachrichten.', { name: `<b>${esc(nameOfP(other))}</b>` })}${safety}</span></li>`;
-    }
-    const area = areaOf(c.area);
-    return `<li class="msg-intro">${icon(area ? area.icon : 'ph-chats-circle')}<span><b>${esc(t(reasonOf(c.reason).label))}</b>${area ? ` · ${esc(t(area.label))}` : ''}<br>${c.from.sub === me
-      ? t('Alle aus dem Team dieses Bereichs sehen deine Anfrage. Wer sie annimmt, antwortet dir hier – du siehst, wer es ist.')
-      : t('Anfrage von {name}', { name: `<b>${esc(nameOfP(c.from))}</b>` })}
-      ${c.ref && c.from.sub !== me ? `<a class="btn btn--soft btn--sm msg-intro__ref" href="#/chat/${esc(c.ref)}">${icon('ph-eye')}${t('Gemeldetes Gespräch ansehen')}</a>` : ''}</span></li>`;
-  }
-  function trayHtml(id) {
-    return (chat.pending[id] || []).map((p) => `<div class="tray-item" data-tray="${p.key}">
-        ${p.kind === 'image' ? `<img src="${p.preview}" alt="">` : `<span class="tray-item__ic">${icon(p.kind === 'video' ? 'ph-video-camera' : 'ph-file')}</span>`}
-        <span class="tray-item__name">${esc(p.name)}<small>${sizeText(p.size)}</small></span>
-        <i class="tray-item__bar"><span style="width:${Math.round(p.progress * 100)}%"></span></i>
-        ${chat.sending ? '' : `<button type="button" class="tray-item__x" data-tray-del="${p.key}" aria-label="${esc(t('Entfernen'))}">${icon('ph-x')}</button>`}
-      </div>`).join('');
-  }
-  function renderTray(id) {
-    const box = $('[data-chat-tray]');
-    if (box) box.innerHTML = trayHtml(id);
-    const form = $('form[data-chat-send]');
-    if (form) form.classList.toggle('has-files', !!(chat.pending[id] || []).length);
-  }
-  function chatComposer(c) {
-    if (c.me && c.me.observe) {
-      return `<div class="compose compose--note compose--mod">${icon('ph-eye-slash')}<span>${t('Du beobachtest dieses Gespräch unsichtbar (Moderation).')}</span>
-        ${c.canJoinMod ? `<button class="btn btn--soft btn--sm" type="button" data-chat-joinmod="${esc(c.id)}">${t('Sichtbar beitreten')}</button>` : ''}</div>`;
-    }
-    if (c.canJoin) {
-      return `<div class="compose compose--claim"><p>${t('Öffentliche Gruppe – du liest gerade mit.')}</p>
-        <button class="btn btn--primary btn--lg btn--block" type="button" data-chat-join="${esc(c.id)}">${icon('ph-user-plus')}${t('Gruppe beitreten')}</button></div>`;
-    }
-    if (c.canClaim) {
-      return `<div class="compose compose--claim"><p>${t('Diese Anfrage wartet auf jemanden aus deinem Bereich.')}</p>
-        <button class="btn btn--primary btn--lg btn--block" type="button" data-chat-claim="${esc(c.id)}">${icon('ph-hand-waving')}${t('Anfrage annehmen')}</button></div>`;
-    }
-    if (c.status === 'closed') return `<p class="compose compose--note">${icon('ph-check-circle')}${t('Dieses Gespräch ist beendet. Für etwas Neues starte eine neue Anfrage.')}</p>`;
-    if (!c.canWrite) {
-      const ch = c.community ? (c.channels || []).find((x) => x.id === c.channel) : null;
-      if (ch && ch.locked && c.me && c.me.role) return `<p class="compose compose--note">${icon('ph-megaphone')}${t('In #{name} schreiben nur Inhaber, Admins und Rollen mit dem Recht „Schreiben“.', { name: esc(ch.name) })}</p>`;
-      if (c.kind === 'group' && c.me && c.me.role) return `<p class="compose compose--note">${icon('ph-megaphone')}${t('In dieser Gruppe schreiben nur Inhaber und Admins.')}</p>`;
-      return `<p class="compose compose--note">${icon('ph-lock')}${t('Angenommen von {name}. Schreiben können nur die beiden.', { name: esc(c.claimedBy ? c.claimedBy.username : '') })}</p>`;
-    }
-    const files = (chat.pending[c.id] || []).length;
-    return `<form class="compose${files ? ' has-files' : ''}" data-chat-send="${esc(c.id)}">
-      <div class="compose__tray" data-chat-tray>${trayHtml(c.id)}</div>
-      <div class="compose__cmds" data-chat-cmds hidden></div>
-      <div class="compose__row">
-        ${c.canMedia ? `<label class="compose__attach" title="${esc(t('Foto, Video oder Datei anhängen'))}"><span class="sr-only">${t('Foto, Video oder Datei anhängen')}</span>${icon('ph-paperclip')}
-          <input type="file" data-chat-file multiple accept="image/*,video/*,application/pdf"></label>` : ''}
-        <label class="sr-only" for="msg-text">${t('Nachricht')}</label>
-        <textarea id="msg-text" name="text" rows="1" maxlength="2000" placeholder="${esc(c.community ? t('Nachricht an #{name}', { name: chLabel(((c.channels || []).find((x) => x.id === c.channel) || {}).name || '') }) : c.commands && c.commands.length ? t('Nachricht oder / für Befehle …') : t('Nachricht schreiben …'))}"></textarea>
-        <button class="compose__send" type="submit" aria-label="${esc(t('Senden'))}">${icon('ph-paper-plane-tilt')}</button>
-      </div>
-    </form>`;
-  }
-  function chatConv(id) {
-    const c = chat.conv[id];
-    if (!c) {
-      openConv(id, { observe: true });
-      return { head: backTo('#/chat', t('Alle Gespräche')), body: loadingHtml() };
-    }
-    if (c.error) return { head: backTo('#/chat', t('Alle Gespräche')), body: `<p class="empty">${t('Dieses Gespräch gibt es nicht (mehr) oder du darfst es nicht sehen.')}</p>` };
-    markSeen(c);
-    if (c.community) {
-      markChSeen(c);
-      if (!chat.list || Date.now() - chat.at > 10000) loadChats();
-      if (chat.sideAuto === c.id) { chat.sideAuto = null; if (window.innerWidth < 900) chat.side = true; }
-      return {
-        head: cmHead(c),
-        body: `<div class="cm${chat.side ? ' is-open' : ''}" data-cm>${cmSide(c)}<button class="cm-scrim" type="button" data-cm-side-close aria-label="${esc(t('Kanäle schließen'))}"></button>
-          <div class="cm-main"><ol class="msgs" data-chat-msgs>${cmIntro(c)}${chatMessages(c)}</ol><div class="compose-dock" data-chat-compose>${chatComposer(c)}</div></div></div>`,
-      };
-    }
-    return {
-      head: chatConvHead(c),
-      body: `<ol class="msgs" data-chat-msgs>${chatIntro(c)}${chatMessages(c)}</ol><div class="compose-dock" data-chat-compose>${chatComposer(c)}</div>`,
-    };
-  }
-  async function openConv(id, { since = 0, observe = false } = {}) {
-    if (!chatReady()) { chat.conv[id] = { error: true }; renderChat(); return; }
-    try {
-      const q = new URLSearchParams();
-      if (chat.conv[id] && chat.conv[id].switching) since = 0;
-      if (since) q.set('since', since); else if (observe) q.set('observe', '1');
-      if (chat.ch[id]) q.set('ch', chat.ch[id]);
-      const r = await api(`/api/chats/${encodeURIComponent(id)}${q.toString() ? `?${q}` : ''}`);
-      // Inzwischen anderer Kanal gewählt: diese Antwort gehört nicht mehr dazu
-      if (r.community && chat.ch[id] && r.channel !== chat.ch[id] && (r.channels || []).some((x) => x.id === chat.ch[id])) { if (!r.unchanged) openConv(id); return; }
-      if (r.unchanged) {
-        const c = chat.conv[id];
-        const flags = ['status', 'claimedBy', 'canWrite', 'canClaim', 'canClose'];
-        if (c && flags.some((k) => JSON.stringify(c[k]) !== JSON.stringify(r[k]))) { flags.forEach((k) => { c[k] = r[k]; }); updateConv(id); }
-        return;
-      }
-      chat.conv[id] = r;
-      if (r.community) chat.ch[id] = r.channel;
-    } catch (e) {
-      chat.conv[id] = { error: true };
-    }
-    if (state.chatView === 'info' && state.chatArg === id) renderChat();
-    else updateConv(id);
-  }
-  // Nur Nachrichten und Kopf neu zeichnen – was im Eingabefeld steht, bleibt
-  function updateConv(id) {
-    if (state.page !== 'chat' || state.chatView !== 'conv' || state.chatArg !== id) return;
-    const list = $('[data-chat-msgs]');
-    const c = chat.conv[id];
-    if (!list || !c || c.error) {
-      // Erstes Laden: gleich bei der neuesten Nachricht anfangen
-      renderChat();
-      if (!list && c && !c.error) window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' });
-      return;
-    }
-    const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
-    if (c.community) {
-      const side = $('[data-cm-side]');
-      if (!side) { renderChat(); return; }
-      $('[data-chat-head]').innerHTML = cmHead(c);
-      side.outerHTML = cmSide(c);
-      list.innerHTML = cmIntro(c) + chatMessages(c);
-      markChSeen(c);
+  async function ladeSpielerOnline(force = false) {
+    if (pl.busy || (!force && pl.liste && Date.now() - pl.at < 25000)) return;
+    pl.busy = true;
+    if (apiReady()) {
+      try {
+        const r = await api('/api/players/online');
+        pl.liste = r.players || [];
+        pl.liste.forEach((x) => { pl.data[x.userId] = { ...x, at: Date.now() }; });
+      } catch (e) { pl.liste = pl.liste || []; }
     } else {
-      $('[data-chat-head]').innerHTML = chatConvHead(c);
-      list.innerHTML = chatIntro(c) + chatMessages(c);
+      // Demo: Spieler der Beispiel-Server aus data.js
+      pl.liste = D.servers.flatMap((s) => serverModel(s).players.map((x) => ({
+        userId: '', username: x.name, displayName: x.name, rank: null, role: x.role,
+        trip: x.train ? { line: x.train.line.name, dest: x.train.to } : null,
+      })));
     }
-    const box = $('[data-chat-compose]');
-    const wasForm = !!$('form', box);
-    if (!wasForm || !c.canWrite) box.innerHTML = chatComposer(c);
-    markSeen(c);
-    if (atEnd) window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' });
+    pl.busy = false;
+    pl.at = Date.now();
+    if (state.page === 'spieler') renderPlayers();
   }
-  function chatPoll() {
-    clearInterval(chat.timer);
-    chat.timer = null;
-    if (state.page !== 'chat' || !chatReady()) return;
-    chat.timer = setInterval(() => {
-      if (document.visibilityState !== 'visible' || state.page !== 'chat') return;
-      if (state.chatView === 'conv') { const c = chat.conv[state.chatArg]; if (c && !c.error) openConv(state.chatArg, { since: c.updated }); }
-      else if (['mine', 'queue'].includes(state.chatView)) loadChats(true);
-      else if (state.chatView === 'mod') loadMod(true);
-    }, state.chatView === 'conv' ? 4000 : 15000);
-  }
-
-  // ---------- Server (Communities): Kanäle und Kategorien wie bei Discord ----------
-  // Links die Kanalliste (auf dem Handy als Schublade), rechts der offene Kanal. Ungelesen merkt sich jedes Gerät selbst.
-  const membersText = (n) => (n === 1 ? t('1 Mitglied') : t('{n} Mitglieder', { n }));
-  // „📄-·-hub“ → „📄 · hub“
-  const chLabel = (name) => String(name || '').replace(/-·-/g, ' · ');
-  const chFind = (c, id = c.channel) => (c.channels || []).find((x) => x.id === id) || null;
-  const chIcon = (x, cls = 'cm-ch__ic') => icon(x && x.kind === 'news' ? 'ph-megaphone' : 'ph-hash', cls);
-  function chSeenOf(c) {
-    const all = store.get('tsg-ch-seen', {}) || {};
-    // Erster Besuch: alles bisher Geschriebene gilt als gelesen
-    if (!all[c.id]) {
-      all[c.id] = Object.fromEntries((c.channels || []).map((x) => [x.id, x.last ? x.last.at : 0]));
-      store.set('tsg-ch-seen', all);
-    }
-    return all[c.id];
-  }
-  function markChSeen(c) {
-    const ch = chFind(c);
-    if (!ch || c.switching) return;
-    const all = store.get('tsg-ch-seen', {}) || {};
-    const mine = all[c.id] || chSeenOf(c);
-    const at = Math.max(ch.last ? ch.last.at : 0, ...c.messages.map((m) => m.at || 0));
-    if ((mine[ch.id] || 0) >= at) return;
-    all[c.id] = { ...mine, [ch.id]: at };
-    store.set('tsg-ch-seen', all);
-  }
-  const chUnread = (c, x, seenMap) => !!(x.id !== c.channel && x.last && x.last.by !== meSub() && x.last.at > (seenMap[x.id] || 0));
-  const cmShut = (id) => ((store.get('tsg-cm-cats', {}) || {})[id] || []);
-  function cmSide(c) {
-    const seenMap = chSeenOf(c);
-    const shutCats = chat.cmq ? [] : cmShut(c.id);
-    const cats = c.categories || [];
-    const q = (chat.cmq || '').trim().toLowerCase();
-    const match = (x) => !q || chLabel(x.name).toLowerCase().includes(q);
-    const row = (x) => (match(x) ? `<div class="cm-ch-row">
-        <button type="button" class="cm-ch${x.id === c.channel ? ' is-active' : ''}${chUnread(c, x, seenMap) ? ' is-unread' : ''}" data-cm-ch="${esc(x.id)}"${x.id === c.channel ? ' aria-current="true"' : ''}>
-          ${chIcon(x)}<span class="cm-ch__name">${esc(chLabel(x.name))}</span></button>
-        ${c.canManage ? `<button type="button" class="cm-ch__edit" data-cm-edit="${esc(x.id)}" aria-label="${esc(t('Kanal bearbeiten'))}">${icon('ph-gear-six')}</button>` : ''}
-      </div>` : '');
-    const loose = (c.channels || []).filter((x) => !x.cat || !cats.some((k) => k.id === x.cat));
-    const groups = cats.map((k) => {
-      const list = (c.channels || []).filter((x) => x.cat === k.id);
-      if (q && !list.some(match)) return '';
-      const shut = shutCats.includes(k.id);
-      const unread = shut && list.some((x) => chUnread(c, x, seenMap));
-      return `<div class="cm-cat${shut ? ' is-shut' : ''}">
-        <div class="cm-cat__head">
-          <button type="button" class="cm-cat__toggle" data-cm-cat="${esc(k.id)}" aria-expanded="${!shut}"><span>${esc(k.name)}</span>${icon('ph-caret-down', 'cm-cat__chev')}${unread ? '<i class="cm-dot" aria-hidden="true"></i>' : ''}</button>
-          ${c.canManage ? `<button type="button" class="cm-cat__add" data-cm-new="${esc(k.id)}" aria-label="${esc(t('Kanal in {name} erstellen', { name: k.name }))}">${icon('ph-plus')}</button>` : ''}
-        </div>
-        ${(shut ? list.filter((x) => x.id === c.channel) : list).map(row).join('')}
-      </div>`;
-    }).join('');
-    // Leiste ganz links: alle eigenen Gruppen-Chats und Server
-    const rail = (chat.list ? chat.list.chats : []).filter((x) => x.kind === 'group').sort((a, b) => (b.category === 'server') - (a.category === 'server') || b.updated - a.updated);
-    const p = state.profile;
-    const unreadAll = chat.list ? chat.list.chats.filter(isUnread).length : 0;
-    return `<aside class="cm-side" data-cm-side aria-label="${esc(t('Kanäle'))}">
-      <nav class="cm-rail" aria-label="${esc(t('Server'))}">
-        <a class="cm-rail__dm" href="#/chat" aria-label="${esc(t('Alle Gespräche'))}">${icon('phf-chats-circle')}</a><i class="cm-rail__sep"></i>
-        ${rail.map((x) => `<a class="cm-rail__srv${x.id === c.id ? ' is-active' : ''}" href="#/chat/${esc(x.id)}" title="${esc(x.name)}">${groupBadge(x, 'cm-rail__img')}${isUnread(x) && x.id !== c.id ? '<i class="cm-rail__dot"></i>' : ''}</a>`).join('')}
-        <a class="cm-rail__add" href="#/chat/neu/server" aria-label="${esc(t('Server erstellen'))}">${icon('ph-plus')}</a>
-      </nav>
-      <div class="cm-panel">
-        <div class="cm-panel__head">
-          <a class="cm-panel__name" href="#/chat/${esc(c.id)}/info"><b>${esc(c.name)}</b>${c.canManage ? icon('phf-gear-six', 'cm-panel__gear') : ''}${icon('ph-caret-right', 'cm-panel__chev')}</a>
-          <small>${membersText((c.members || []).length)} • ${t('Community')}</small>
-        </div>
-        <div class="cm-tools">
-          <label class="cm-search">${icon('ph-magnifying-glass')}<input type="search" data-cm-q value="${esc(chat.cmq || '')}" placeholder="${esc(t('Suche'))}" autocomplete="off"></label>
-          ${c.me && c.me.role ? `<button class="cm-tool" type="button" data-cm-invite-id="${esc(c.id)}" aria-label="${esc(t('Leute einladen'))}">${icon('ph-user-plus')}</button>` : ''}
-          <a class="cm-tool" href="#/trainings" aria-label="${esc(t('Events'))}">${icon('phf-calendar-blank')}</a>
-        </div>
-        <div class="cm-links">
-          <button type="button" data-cm-browse>${icon('ph-list-checks')}<span>${t('Kanäle durchstöbern')}</span></button>
-          <a href="#/chat/${esc(c.id)}/info">${icon('ph-sliders-horizontal')}<span>${c.canManage ? t('Server-Einstellungen') : t('Server-Info')}</span></a>
-        </div>
-        <nav class="cm-side__list">${loose.map(row).join('')}${groups}${c.canManage ? `<div class="cm-side__foot"><button type="button" class="cm-side__btn" data-cm-new="">${icon('ph-plus')}${t('Kanal')}</button><button type="button" class="cm-side__btn" data-cm-cat-new>${icon('ph-folder')}${t('Kategorie')}</button></div>` : ''}</nav>
-        <div class="cm-user">
-          <button class="cm-user__me" type="button" data-open="profile" aria-label="${esc(t('Profil'))}">${p && p.avatar ? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<b>${esc(initials(p ? p.username : 'G'))}</b>`}<i class="cm-user__dot"></i></button>
-          <button class="cm-user__text" type="button" data-open="profile"><span><b>${esc(p ? p.displayName || p.username : t('Gast'))}</b><span class="cm-user__tag">${icon('phf-heart')}${esc(rankOf(state.rank).prefix)}</span></span><small>@${esc(p ? p.username : '')}</small></button>
-          <a class="cm-user__bell" href="#/chat" aria-label="${esc(t('Benachrichtigungen'))}">${icon('phf-bell')}${unreadAll ? `<i>${unreadAll > 9 ? '9+' : unreadAll}</i>` : ''}</a>
-        </div>
-      </div>
-    </aside>`;
-  }
-  function cmHead(c) {
-    const ch = chFind(c) || {};
-    const seenMap = chSeenOf(c);
-    const unread = (c.channels || []).some((x) => chUnread(c, x, seenMap));
-    return `<div class="conv-bar conv-bar--cm">
-        <a class="conv-bar__back" href="${chatBackHref(c)}" aria-label="${esc(t('Alle Gespräche'))}">${icon('ph-arrow-left')}</a>
-        <button class="cm-toggle${unread ? ' has-unread' : ''}" type="button" data-cm-side-open aria-label="${esc(t('Kanäle'))}">${icon('ph-list')}</button>
-        <a class="conv-bar__who" href="#/chat/${esc(c.id)}/info">
-          ${groupBadge(c, 'conv-bar__avatar cm-head__badge')}
-          <span class="conv-bar__text"><h1 class="cm-head__ch">${chIcon(ch, 'cm-head__ic')}<span>${esc(chLabel(ch.name))}</span></h1><p><span>${esc(c.name)}</span>${ch.topic ? `<span class="cm-head__topic">${esc(ch.topic)}</span>` : ''}</p></span>
-        </a>
-        <a class="conv-bar__info" href="#/chat/${esc(c.id)}/info" aria-label="${esc(t('Info und Einstellungen'))}">${icon('ph-info')}</a>
-      </div>`;
-  }
-  // Anfang eines Kanals (wie bei Discord); im Standardkanal dazu Beschreibung und Regeln des Servers
-  function cmIntro(c) {
-    const ch = chFind(c) || {};
-    return `<li class="cm-intro"><span class="cm-intro__ic">${chIcon(ch, '')}</span>
-        <b>${t('Willkommen in #{name}!', { name: esc(chLabel(ch.name)) })}</b>
-        <span>${ch.topic ? esc(ch.topic) : ch.id === c.home ? t('Das ist der Anfang von {name}. Hier landen auch Begrüßungen und Hinweise.', { name: `<b>${esc(c.name)}</b>` }) : t('Das ist der Anfang des Kanals #{name}.', { name: esc(chLabel(ch.name)) })}</span>
-        ${ch.kind === 'news' ? `<small>${icon('ph-megaphone')}${t('Ankündigungen: schreiben dürfen Inhaber, Admins und Rollen mit dem Recht „Schreiben“.')}</small>` : ''}
-      </li>${ch.id === c.home ? chatIntro(c) : ''}`;
-  }
-  function switchChannel(id, ch) {
-    const c = chat.conv[id];
-    if (!c || c.error) return;
-    chat.ch[id] = ch;
-    store.set('tsg-ch', chat.ch);
-    chat.side = false;
-    adresseErsetzen(`#/chat/${id}?k=${encodeURIComponent(ch)}`);
-    if (c.channel === ch && !c.switching) { const box = $('[data-cm]'); if (box) box.classList.remove('is-open'); return; }
-    haptic('light');
-    Object.assign(c, { channel: ch, messages: [], switching: true });
-    c.canWrite = !(chFind(c) || {}).locked && c.canWrite;
-    renderChat();
-    openConv(id);
-  }
-  function toggleCategory(id, cat) {
-    const all = store.get('tsg-cm-cats', {}) || {};
-    const list = all[id] || [];
-    all[id] = list.includes(cat) ? list.filter((x) => x !== cat) : [...list, cat];
-    store.set('tsg-cm-cats', all);
-    const c = chat.conv[id];
-    const side = $('[data-cm-side]');
-    if (c && side) side.outerHTML = cmSide(c);
-  }
-  // Kanäle und Kategorien bearbeiten: immer die ganze Liste an das Backend
-  const layoutBody = (c) => ({
-    home: c.home,
-    categories: (c.categories || []).map(({ id, name }) => ({ id, name })),
-    channels: (c.channels || []).map(({ id, name, cat, kind, topic }) => ({ id, name, cat, kind, topic })),
-  });
-  async function saveLayout(id, body, okText) {
-    try {
-      const r = await api(`/api/chats/${encodeURIComponent(id)}/channels`, { method: 'PUT', body });
-      chat.conv[id] = r;
-      if (r.community) chat.ch[id] = r.channel;
-      haptic('success');
-      if (okText) toast(okText);
-      closeModal();
-      chat.at = 0;
-      if (state.page === 'chat') renderChat();
-      return r;
-    } catch (e) { toast(chatError(e)); return null; }
-  }
-  const chName = (v) => [...String(v || '').toLowerCase().trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_\-·\p{Extended_Pictographic}\u200d\ufe0f]/gu, '').replace(/-{3,}/g, '--').replace(/^-+|-+$/g, '')].slice(0, 32).join('');
-  function channelView(arg) {
-    const [cid, chId, catId] = String(arg).split(':');
-    const c = chat.conv[cid];
-    if (!c || !c.community) return loadingHtml();
-    const ch = chId && chId !== 'neu' ? chFind(c, chId) : null;
-    const cat = ch ? ch.cat || '' : catId || '';
-    const kind = ch ? ch.kind : 'text';
-    return `<form class="cform ch-form" data-ch-form="${esc(cid)}:${esc(ch ? ch.id : 'neu')}" novalidate>
-      <div class="f"><label class="f__label" for="ch-name">${t('Name des Kanals')}</label>
-        <div class="ch-name">${icon(kind === 'news' ? 'ph-megaphone' : 'ph-hash')}<input id="ch-name" name="name" maxlength="30" value="${esc(ch ? ch.name : '')}" placeholder="${esc(t('neuer-kanal'))}" autocomplete="off" autocapitalize="off" spellcheck="false" data-ch-name></div>
-        <small class="f__hint">${t('Kleinbuchstaben, Zahlen und Bindestriche – Leerzeichen werden zu „-“.')}</small></div>
-      <fieldset class="f"><legend class="f__label">${t('Art')}</legend><div class="vis-grid">
-        <label class="vis"><input type="radio" name="kind" value="text"${kind !== 'news' ? ' checked' : ''}><span>${icon('ph-hash')}<b>${t('Text')}</b><small>${t('Alle Mitglieder schreiben')}</small></span></label>
-        <label class="vis"><input type="radio" name="kind" value="news"${kind === 'news' ? ' checked' : ''}><span>${icon('ph-megaphone')}<b>${t('Ankündigungen')}</b><small>${t('Nur Inhaber, Admins und Rollen mit „Schreiben“')}</small></span></label>
-      </div></fieldset>
-      <label class="f"><span class="f__label">${t('Kategorie')}</span><select name="cat"><option value="">${t('Ohne Kategorie')}</option>${(c.categories || []).map((k) => `<option value="${esc(k.id)}"${k.id === cat ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
-      <div class="f"><label class="f__label" for="ch-topic">${t('Thema')}</label><input id="ch-topic" name="topic" maxlength="200" value="${esc(ch ? ch.topic || '' : '')}" placeholder="${esc(t('Worum geht es hier? (optional)'))}"></div>
-      ${ch ? `<label class="toggle"><span class="toggle__text"><b>${t('Standardkanal')}</b><small>${t('Begrüßungen, Hinweise und Weitergabe ins Spiel und nach Discord')}</small></span>
-        <input type="checkbox" role="switch" name="home"${c.home === ch.id ? ' checked disabled' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>
-      <div class="ch-move"><button class="btn btn--soft btn--sm" type="button" data-ch-move="-1">${icon('ph-arrow-up')}${t('Nach oben')}</button><button class="btn btn--soft btn--sm" type="button" data-ch-move="1">${icon('ph-arrow-down')}${t('Nach unten')}</button></div>` : ''}
-      <button class="btn btn--primary btn--lg btn--block" type="submit">${icon(ch ? 'ph-check' : 'ph-plus')}${ch ? t('Speichern') : t('Kanal erstellen')}</button>
-      ${ch && (c.channels || []).length > 1 ? `<button class="btn btn--danger btn--block" type="button" data-ch-del>${icon('ph-trash')}${t('Kanal löschen')}</button>
-        <p class="f__note">${t('Beim Löschen verschwinden auch alle Nachrichten in diesem Kanal.')}</p>` : ''}
-    </form>`;
-  }
-  function categoryView(arg) {
-    const [cid, catId] = String(arg).split(':');
-    const c = chat.conv[cid];
-    if (!c || !c.community) return loadingHtml();
-    const k = catId && catId !== 'neu' ? (c.categories || []).find((x) => x.id === catId) : null;
-    return `<form class="cform" data-cat-form="${esc(cid)}:${esc(k ? k.id : 'neu')}" novalidate>
-      <div class="f"><label class="f__label" for="cat-name">${t('Name der Kategorie')}</label><input id="cat-name" name="name" maxlength="30" value="${esc(k ? k.name : '')}" placeholder="${esc(t('z. B. Spiel'))}"></div>
-      ${k ? `<div class="ch-move"><button class="btn btn--soft btn--sm" type="button" data-cat-move="-1">${icon('ph-arrow-up')}${t('Nach oben')}</button><button class="btn btn--soft btn--sm" type="button" data-cat-move="1">${icon('ph-arrow-down')}${t('Nach unten')}</button></div>` : ''}
-      <button class="btn btn--primary btn--lg btn--block" type="submit">${icon(k ? 'ph-check' : 'ph-plus')}${k ? t('Speichern') : t('Kategorie erstellen')}</button>
-      ${k ? `<button class="btn btn--danger btn--block" type="button" data-cat-del>${icon('ph-trash')}${t('Kategorie löschen')}</button><p class="f__note">${t('Die Kanäle darin bleiben erhalten (ohne Kategorie).')}</p>` : ''}
-    </form>`;
-  }
-  // Übersicht in „Info“: alle Kanäle nach Kategorie, zum Bearbeiten antippen
-  function channelsSection(c) {
-    if (c.kind !== 'group') return '';
-    if (!c.community) {
-      return c.canManage ? `<section class="info-sec"><h3>${icon('ph-hash')}${t('Kanäle wie bei Discord')}</h3>
-        <p class="muted">${t('Mach diese Gruppe zu einem Server mit Kanälen und Kategorien – die bisherigen Nachrichten landen in #allgemein.')}</p>
-        <button class="btn btn--soft btn--block" type="button" data-cm-convert="${esc(c.id)}">${icon('ph-plus-square')}${t('In einen Server umwandeln')}</button></section>` : '';
-    }
-    const cats = c.categories || [];
-    const line = (x) => `<li><button type="button" class="ch-line" ${c.canManage ? `data-cm-edit="${esc(x.id)}"` : `data-cm-go="${esc(x.id)}"`}>${chIcon(x, 'ch-line__ic')}<span><b>${esc(x.name)}</b>${x.topic ? `<small>${esc(x.topic)}</small>` : ''}</span>
-      ${x.id === c.home ? `<span class="pill">${t('Standard')}</span>` : ''}${x.kind === 'news' ? `<span class="pill pill--info">${t('Ankündigungen')}</span>` : ''}${c.canManage ? icon('ph-caret-right', 'ch-line__chev') : ''}</button></li>`;
-    const loose = (c.channels || []).filter((x) => !x.cat || !cats.some((k) => k.id === x.cat));
-    return `<section class="info-sec"><h3>${icon('ph-hash')}${t('Kanäle')}</h3>
-      ${loose.length ? `<ul class="ch-lines">${loose.map(line).join('')}</ul>` : ''}
-      ${cats.map((k) => `<div class="ch-group"><div class="ch-group__head"><b>${esc(k.name)}</b>${c.canManage ? `<button type="button" class="link-btn" data-cm-cat-edit="${esc(k.id)}">${icon('ph-pencil-simple')}${t('Bearbeiten')}</button>` : ''}</div>
-        <ul class="ch-lines">${(c.channels || []).filter((x) => x.cat === k.id).map(line).join('') || `<li class="muted ch-lines__empty">${t('Noch keine Kanäle')}</li>`}</ul></div>`).join('')}
-      ${c.canManage ? `<div class="ch-actions"><button class="btn btn--primary btn--sm" type="button" data-cm-new="">${icon('ph-plus')}${t('Kanal erstellen')}</button><button class="btn btn--soft btn--sm" type="button" data-cm-cat-new>${icon('ph-folder')}${t('Kategorie erstellen')}</button></div>` : ''}
-    </section>`;
-  }
-
-  // ---------- Info und Einstellungen eines Gesprächs ----------
-  function memberRow(c, p) {
-    const me = meSub();
-    const myRole = c.me && c.me.role;
-    const boss = myRole === 'owner' || myRole === 'mod' || (c.me && c.me.observe && c.canModerate);
-    const acts = [];
-    if (c.kind === 'group' && c.canManage && (c.roles || []).length) acts.push(`<button type="button" data-mem-roles="${esc(p.sub)}">${icon('ph-identification-badge')}${t('Rollen')}</button>`);
-    if (c.kind === 'group' && p.sub !== me) {
-      if (boss && p.role === 'member') acts.push(`<button type="button" data-mem-role="admin" data-mem="${esc(p.sub)}">${icon('ph-crown')}${t('Admin machen')}</button>`);
-      if (boss && p.role === 'admin') acts.push(`<button type="button" data-mem-role="member" data-mem="${esc(p.sub)}">${t('Kein Admin mehr')}</button>`);
-      if (myRole === 'owner' && p.role !== 'mod') acts.push(`<button type="button" data-mem-role="owner" data-mem="${esc(p.sub)}">${t('Zum Inhaber machen')}</button>`);
-      if ((boss && p.role !== 'owner') || c.canModerate && !myRole || (myRole === 'admin' && p.role === 'member')) acts.push(`<button class="is-danger" type="button" data-mem-del="${esc(p.sub)}">${icon('ph-user-minus')}${t('Entfernen')}</button>`);
-    }
-    return `<li class="mem-row">
-      ${personImg(p)}
-      <span class="mem-row__main"><b>${esc(nameOfP(p))}${p.sub === me ? ` <small>(${t('Du')})</small>` : ''}</b><small>@${esc(p.username)}</small></span>
-      <span class="mem-row__tags">${p.rank ? rankPill(rankOf(p.rank)) : ''}${ROLE_TAG[p.role] ? `<span class="role-tag role-tag--${p.role}">${t(ROLE_TAG[p.role])}</span>` : ''}${(c.roles || []).filter((r) => (p.roles || []).includes(r.id)).map(roleChip).join('')}</span>
-      ${acts.length ? `<span class="mem-row__acts">${acts.join('')}</span>` : ''}
-    </li>`;
-  }
-  function chatInfo(id) {
-    const c = chat.conv[id];
-    if (!c) { openConv(id, { observe: true }); return loadingHtml(); }
-    if (c.error) return `${backTo('#/chat', t('Alle Gespräche'))}<p class="empty">${t('Dieses Gespräch gibt es nicht (mehr) oder du darfst es nicht sehen.')}</p>`;
-    const st = c.settings || GROUP_DEFAULTS;
-    const other = chatOther(c);
-    const role = c.me && c.me.role;
-    const yesNo = (v) => (v ? t('Ja') : t('Nein'));
-    const label = { invite: { owner: t('Nur der Inhaber'), admins: t('Inhaber und Admins'), all: t('Alle Mitglieder') }, write: { all: t('Alle Mitglieder'), admins: t('Nur Inhaber und Admins') }, cmd: { all: t('Für alle'), admins: t('Nur Inhaber und Admins'), off: t('Aus') } };
-    const head = `<div class="info-head">
-        ${c.kind === 'group' ? groupBadge(c, 'group-badge--xl') : other ? personImg(other, 'avatar--xl') : `<span class="chat-row__ic avatar--xl">${icon(areaOf(c.area).icon)}</span>`}
-        <h2>${esc(chatTitle(c))}</h2>
-        ${c.kind === 'group' && c.desc ? `<p>${esc(c.desc)}</p>` : other ? `<p>@${esc(other.username)}</p>` : ''}
-        <div class="info-head__tags">${chatStatus(c)}${other && other.rank && c.kind !== 'group' ? rankPill(rankOf(other.rank)) : ''}</div>
-        ${c.canPhoto ? `<div class="photo-ctl"><label class="btn btn--soft btn--sm photo-ctl__pick">${icon('ph-image')}${c.photo ? t('Bild ändern') : t('Gruppenbild hochladen')}<input type="file" accept="image/*" data-group-photo="${esc(c.id)}"></label>
-          ${c.photo ? `<button class="btn btn--soft btn--sm" type="button" data-group-photo-del="${esc(c.id)}">${icon('ph-trash')}${t('Entfernen')}</button>` : ''}</div>` : ''}
-      </div>`;
-    // Server-Chat: verbundene private Server
-    if (c.kind === 'group' && (c.category === 'server' || (c.servers || []).length) && !ps.list) loadPservers();
-    const free = ps.list ? ps.list.mine.filter((p) => !(c.servers || []).some((x) => x.id === p.id)) : [];
-    const servers = c.kind === 'group' && (c.category === 'server' || (c.servers || []).length) ? `<section class="info-sec"><h3>${icon('ph-cell-signal-high')}${t('Private Server')}</h3>
-        ${(c.servers || []).length ? `<div class="ps-list">${c.servers.map((p) => pserverCard(p, { inChat: c })).join('')}</div>` : `<p class="muted">${t('Noch kein Server verbunden.')}</p>`}
-        ${c.canAdmin && free.length ? `<form class="find-player find-player--inline" data-ps-link="${esc(c.id)}"><div class="find-player__row"><select name="server">${free.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="btn btn--primary" type="submit">${icon('ph-plus')}${t('Verbinden')}</button></div></form>` : ''}
-        ${c.canAdmin && ps.list && !ps.list.mine.length ? `<p class="ps-empty">${icon('ph-info')}<span>${t('Verbinden kann nur der Besitzer eines privaten Servers. Starte deinen privaten Server einmal in Roblox, dann erscheint er hier.')}</span></p>` : ''}
-      </section>` : '';
-    // Bearbeiten (Inhaber, Admins, Moderation)
-    const edit = c.canAdmin ? `<section class="info-sec"><h3>${icon('ph-sliders-horizontal')}${t('Gruppe bearbeiten')}</h3>
-        <form class="cform group-form" data-group-edit="${esc(c.id)}" novalidate>
-          <div class="f"><label class="f__label" for="ge-name">${t('Name')}</label><input id="ge-name" name="name" maxlength="60" value="${esc(c.name)}"></div>
-          <div class="f"><label class="f__label" for="ge-desc">${t('Beschreibung')}</label><textarea id="ge-desc" name="desc" rows="2" maxlength="300">${esc(c.desc)}</textarea></div>
-          <fieldset class="f"><legend class="f__label">${t('Farbe')}</legend><div class="swatches">${GROUP_COLORS.map((col) => `<label class="swatch" style="--gc:${col}"><input type="radio" name="color" value="${col}"${c.color === col ? ' checked' : ''}><span></span></label>`).join('')}</div></fieldset>
-          <fieldset class="f"><legend class="f__label">${t('Wer kann die Gruppe sehen?')}</legend>${visPick(st.visibility)}</fieldset>
-          <div class="f"><label class="f__label" for="ge-rules">${t('Regeln')}</label><textarea id="ge-rules" name="rules" rows="4" maxlength="1500">${esc(c.rules)}</textarea></div>
-          ${groupSettingsFields(st)}
-          <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-check')}${t('Speichern')}</button>
-        </form></section>`
-      : c.kind === 'group' ? `<section class="info-sec"><h3>${icon('ph-scroll')}${t('Regeln und Einstellungen')}</h3>
-        ${c.rules ? `<p class="info-rules">${esc(c.rules)}</p>` : `<p class="muted">${t('Diese Gruppe hat keine eigenen Regeln.')}</p>`}
-        <dl class="info-dl">
-          <div><dt>${t('Leute hinzufügen')}</dt><dd>${label.invite[st.invite]}</dd></div>
-          <div><dt>${t('Schreiben')}</dt><dd>${label.write[st.write]}</dd></div>
-          <div><dt>${t('Fotos und Videos')}</dt><dd>${yesNo(st.media)}</dd></div>
-          <div><dt>${t('Langsam-Modus')}</dt><dd>${st.slow ? t('{n} Sekunden', { n: st.slow }) : t('Aus')}</dd></div>
-          <div><dt>${t('Befehle')}</dt><dd>${label.cmd[st.cmd]}</dd></div>
-        </dl></section>` : '';
-    const members = c.members || [];
-    const people = `<section class="info-sec"><h3>${icon('ph-users-three')}${c.kind === 'group' ? t('{n} Mitglieder', { n: members.length }) : t('Im Gespräch')}</h3>
-        ${c.canInvite ? `<form class="find-player find-player--inline" data-member-invite="${esc(c.id)}"><div class="find-player__row"><input name="name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t('Roblox-Name'))}"><button class="btn btn--primary" type="submit">${icon('ph-user-plus')}${t('Hinzufügen')}</button></div></form>` : ''}
-        <ul class="mem-list">${members.map((p) => memberRow(c, p)).join('')}</ul></section>`;
-    const cmds = c.commands && c.commands.length ? `<section class="info-sec"><h3>${icon('ph-terminal-window')}${t('Befehle')}</h3>
-        <ul class="cmd-list">${c.commands.map((x) => `<li><code>${esc(x.usage)}</code><span>${esc(t(x.desc))}</span></li>`).join('')}</ul></section>` : '';
-    const mine = role ? `<section class="info-sec"><h3>${icon('ph-bell')}${t('Für dich')}</h3>
-        <label class="toggle"><span class="toggle__text"><b>${t('Stummschalten')}</b><small>${t('Keine Benachrichtigungen aus diesem Gespräch.')}</small></span>
-          <input type="checkbox" role="switch" data-chat-mute="${esc(c.id)}"${c.me.muted ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label></section>` : '';
-    const btn = (attr, ic, text, cls = 'btn--soft') => `<button class="btn ${cls} btn--block" type="button" ${attr}>${icon(ic)}${text}</button>`;
-    const actions = [
-      c.kind === 'direct' && role && other ? `<button class="btn btn--soft btn--block" type="button" data-invite-player="${esc(other.sub)}" data-invite-name="${esc(nameOfP(other))}">${icon('phf-play')}${t('{name} ins Spiel einladen', { name: esc(nameOfP(other)) })}</button>` : '',
-      c.kind === 'direct' && role && other ? `<a class="btn btn--soft btn--block" href="#/chat/neu/gruppe?mit=${esc(other.sub)}">${icon('ph-user-plus')}${t('Gruppe mit {name} und weiteren Leuten', { name: esc(nameOfP(other)) })}</a>` : '',
-      c.canJoinMod ? btn(`data-chat-joinmod="${esc(c.id)}"`, 'ph-shield-check', t('Sichtbar als Moderation beitreten')) : '',
-      c.canJoin ? btn(`data-chat-join="${esc(c.id)}"`, 'ph-user-plus', t('Gruppe beitreten'), 'btn--primary') : '',
-      c.canReport ? btn(`data-chat-report="${esc(c.id)}"`, 'ph-flag', t('Gespräch melden')) : '',
-      c.canLeave ? btn(`data-chat-leave="${esc(c.id)}"`, 'ph-sign-out', c.kind === 'group' ? t('Gruppe verlassen') : t('Gespräch verlassen')) : '',
-      role ? btn(`data-chat-hide="${esc(c.id)}"`, 'ph-trash', t('Für mich löschen')) : '',
-      c.canDeleteAll ? btn(`data-chat-delete="${esc(c.id)}"`, 'ph-trash-simple', t('Für alle löschen'), 'btn--danger') : '',
-    ].filter(Boolean);
-    const mod = c.canModerate && (c.reports || c.modlog) ? `<section class="info-sec info-sec--mod"><h3>${icon('ph-shield-check')}${t('Moderation')}</h3>
-        ${(c.reports || []).length ? `<ul class="mod-log">${c.reports.map((r) => `<li>${icon('ph-flag')}<span><b>${esc(r.name)}</b> ${t('hat gemeldet')} · ${fmtWhen(r.at)}${r.text ? `<small>${esc(r.text)}</small>` : ''}</span>${r.ticket ? `<a href="#/chat/${esc(r.ticket)}">${t('Meldung')}</a>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${t('Keine Meldungen.')}</p>`}
-        ${(c.modlog || []).length ? `<ul class="mod-log mod-log--quiet">${c.modlog.slice().reverse().map((x) => `<li>${icon(x.action === 'join' ? 'ph-user-plus' : 'ph-eye')}<span>${esc(x.name)} ${x.action === 'join' ? t('ist beigetreten') : t('hat mitgelesen')} · ${fmtWhen(x.at)}</span></li>`).join('')}</ul>` : ''}
-      </section>` : '';
-    return `${backTo(`#/chat/${esc(c.id)}`, t('Zurück zum Gespräch'))}${head}${channelsSection(c)}${servers}${discordSection(c)}${edit}${rolesSection(c)}${botsSection(c)}${people}${cmds}${mine}
-      ${actions.length ? `<section class="info-sec"><div class="btn-stack">${actions.join('')}</div></section>` : ''}${mod}`;
-  }
-
-  // ---------- Eigene Rollen in Gruppen (wie bei Discord): Name, Farbe, Rechte ----------
-  const PERM_LABELS = [
-    ['write', 'Schreiben, auch wenn nur Admins dürfen'], ['media', 'Fotos und Videos senden'], ['invite', 'Leute hinzufügen'],
-    ['commands', 'Befehle nutzen, auch wenn nur Admins dürfen'], ['messages', 'Nachrichten anderer löschen'], ['kick', 'Mitglieder entfernen'],
-    ['mention', '@alle erwähnen'], ['manage', 'Gruppe verwalten (Einstellungen, Rollen, Discord)'],
-  ];
-  const ROLE_COLORS = ['#EC0016', '#F27405', '#E2A512', '#408335', '#0F8C8C', '#1455C0', '#7A4BD1', '#C2185B', '#878C96'];
-  const topRole = (c, p) => (c.roles || []).find((r) => (p.roles || []).includes(r.id)) || null;
-  const roleChip = (r) => `<span class="crole" style="--rc:${esc(r.color)}"><i></i>${esc(r.name)}</span>`;
-  function rolesSection(c) {
-    if (c.kind !== 'group') return '';
-    const roles = c.roles || [];
-    if (!roles.length && !c.canManage) return '';
-    const count = (r) => (c.members || []).filter((m) => (m.roles || []).includes(r.id)).length;
-    const perms = (r) => (r.perms.length ? r.perms.map((x) => t((PERM_LABELS.find(([k]) => k === x) || [x, x])[1])).join(' · ') : t('Keine Extra-Rechte'));
-    return `<section class="info-sec"><h3>${icon('ph-identification-badge')}${t('Rollen')}</h3>
-      ${roles.length ? `<ul class="crole-list">${roles.map((r) => `<li>
-        <span class="crole-list__main">${roleChip(r)}<small>${t('{n} Mitglieder', { n: count(r) })} · ${perms(r)}</small></span>
-        ${c.canManage ? `<button class="btn btn--soft btn--sm" type="button" data-role-edit="${esc(r.id)}">${icon('ph-note-pencil')}${t('Bearbeiten')}</button>` : ''}
-      </li>`).join('')}</ul>` : `<p class="muted">${t('Noch keine eigenen Rollen. Rollen geben Mitgliedern einen Namen, eine Farbe und Rechte – wie bei Discord.')}</p>`}
-      ${c.canManage ? `<button class="btn btn--outline btn--block" type="button" data-role-edit="new">${icon('ph-plus')}${t('Rolle hinzufügen')}</button>` : ''}
-    </section>`;
-  }
-  function roleView(arg) {
-    const [cid, rid] = String(arg).split(':');
-    const c = chat.conv[cid];
-    if (!c) return `<p class="muted">${t('Nicht gefunden.')}</p>`;
-    const r = (c.roles || []).find((x) => x.id === rid) || { id: 'new', name: '', color: ROLE_COLORS[(c.roles || []).length % ROLE_COLORS.length], perms: [] };
-    return `<form class="cform role-form" data-role-form="${esc(cid)}" data-role-id="${esc(r.id)}" novalidate>
-      <div class="f"><label class="f__label" for="role-name">${t('Name der Rolle')}</label><input id="role-name" name="name" maxlength="30" value="${esc(r.name)}" placeholder="${esc(t('z. B. Fahrdienst'))}"></div>
-      <fieldset class="f"><legend class="f__label">${t('Farbe')}</legend><div class="swatches">${ROLE_COLORS.map((col) => `<label class="swatch" style="--gc:${col}"><input type="radio" name="color" value="${col}"${r.color === col ? ' checked' : ''}><span></span></label>`).join('')}</div></fieldset>
-      <fieldset class="f"><legend class="f__label">${t('Rechte')}</legend><div class="toggles">${PERM_LABELS.map(([k, label]) => `<label class="toggle"><span class="toggle__text"><b>${t(label)}</b></span><input type="checkbox" role="switch" name="perm" value="${k}"${r.perms.includes(k) ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>`).join('')}</div></fieldset>
-      <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-check')}${t('Speichern')}</button>
-      ${r.id !== 'new' ? `<button class="btn btn--danger btn--block" type="button" data-role-del="${esc(r.id)}" data-role-chat="${esc(cid)}">${icon('ph-trash')}${t('Rolle löschen')}</button>` : ''}
-    </form>`;
-  }
-  function memberRolesView(arg) {
-    const [cid, sub] = String(arg).split(':');
-    const c = chat.conv[cid];
-    const p = c && (c.members || []).find((m) => m.sub === sub);
-    if (!p) return `<p class="muted">${t('Nicht gefunden.')}</p>`;
-    if (!(c.roles || []).length) return `<p class="muted">${t('Lege zuerst unter „Rollen“ eine Rolle an.')}</p>`;
-    return `<form class="cform" data-mem-roles-form="${esc(cid)}" data-mem="${esc(sub)}" novalidate>
-      <p class="sp-head">${personImg(p)}<span><b>${esc(nameOfP(p))}</b> · @${esc(p.username)}</span></p>
-      <div class="toggles">${c.roles.map((r) => `<label class="toggle"><span class="toggle__text">${roleChip(r)}</span><input type="checkbox" role="switch" name="role" value="${esc(r.id)}"${(p.roles || []).includes(r.id) ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>`).join('')}</div>
-      <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-check')}${t('Speichern')}</button>
-    </form>`;
-  }
-  async function saveRoles(cid, roles, msg) {
-    const r = await chatCall(cid, '/roles', { method: 'PUT', body: { roles } }, () => {});
-    if (r) { closeModal(); renderChat(); toast(msg); }
-  }
-
-  // ---------- Discord: Server-Chat verbinden (Webhook oder eigener Bot), Automationen ----------
-  const DISCORD_STATUS = { none: ['', 'Nicht verbunden'], draft: ['', 'Entwurf'], pending: ['pill--warn', 'Wird geprüft'], active: ['pill--ok', 'Verbunden'], denied: ['pill--bad', 'Abgelehnt'] };
-  function discordSection(c) {
-    const d = c.discord;
-    if (c.kind !== 'group' || !d) return '';
-    if (!c.canManage) {
-      return d.status === 'active' ? `<section class="info-sec"><h3>${icon('si-discord')}Discord</h3><p class="muted">${t('Dieser Server-Chat ist mit Discord verbunden. Nachrichten erscheinen auch dort.')}</p></section>` : '';
-    }
-    if (c.category !== 'server') return '';
-    const st = DISCORD_STATUS[d.status] || DISCORD_STATUS.none;
-    const req = d.requirements || [];
-    const ready = req.every((r) => r.ok);
-    const mode = d.mode || 'webhook';
-    return `<section class="info-sec info-sec--discord">
-      <h3>${icon('si-discord')}${t('Discord verbinden')}<span class="pill ${st[0]}">${t(st[1])}</span></h3>
-      <p class="muted">${t('Zeigt die Nachrichten dieses Server-Chats auch auf deinem Discord-Server – per Webhook oder mit deinem eigenen Bot. Das Team prüft jede Verbindung, bevor sie startet.')}</p>
-      ${d.status === 'denied' ? `<p class="note note--bad">${icon('ph-info')}<span>${d.reason ? t('Abgelehnt: {reason}', { reason: esc(d.reason) }) : t('Abgelehnt. Du kannst die Verbindung anpassen und erneut einreichen.')}</span></p>` : ''}
-      ${d.status === 'pending' ? `<p class="note">${icon('ph-timer')}<span>${t('Eingereicht – das Team prüft die Verbindung. Du bekommst eine Benachrichtigung.')}</span></p>` : ''}
-      ${d.lastError && d.status === 'active' ? `<p class="note note--bad">${icon('ph-warning')}<span>${t('Discord hat zuletzt eine Nachricht abgelehnt ({when}). Webhook bzw. Bot prüfen.', { when: fmtWhen(d.lastError.at) })}</span></p>` : ''}
-      <h4 class="info-sub">${t('Voraussetzungen')}</h4>
-      <ul class="req-list">${req.map((r) => `<li class="${r.ok ? 'is-ok' : ''}">${icon(r.ok ? 'phf-check-circle' : 'ph-circle')}<span>${t(r.text)}</span></li>`).join('')}</ul>
-      <form class="cform dc-form" data-discord-form="${esc(c.id)}" novalidate>
-        <fieldset class="f"><legend class="f__label">${t('Verbindung')}</legend><div class="vis-grid">
-          <label class="vis"><input type="radio" name="mode" value="webhook"${mode === 'webhook' ? ' checked' : ''}><span>${icon('ph-link')}<b>Webhook</b><small>${t('Einfach: Link aus Discord')}</small></span></label>
-          <label class="vis"><input type="radio" name="mode" value="bot"${mode === 'bot' ? ' checked' : ''}><span>${icon('ph-robot')}<b>${t('Eigener Bot')}</b><small>${t('Bot-Token und Kanal')}</small></span></label>
-        </div></fieldset>
-        <div class="f dc-webhook"><label class="f__label" for="dc-hook">Webhook</label><input id="dc-hook" name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(mode === 'webhook' && d.hint ? d.hint : 'https://discord.com/api/webhooks/…')}">
-          <small class="f__hint">${t('In Discord: Kanal bearbeiten → Integrationen → Webhooks → „Webhook-URL kopieren“.')}${mode === 'webhook' && d.info ? ` ${t('Verbunden mit „{name}“.', { name: esc(d.info.name) })}` : ''}</small></div>
-        <div class="f dc-bot"><label class="f__label" for="dc-token">${t('Bot-Token')}</label><input id="dc-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(mode === 'bot' && d.hint ? d.hint : t('Token aus dem Discord-Entwicklerportal'))}"></div>
-        <div class="f dc-bot"><label class="f__label" for="dc-channel">${t('Kanal-ID')}</label><input id="dc-channel" name="channel" inputmode="numeric" autocomplete="off" value="${esc(d.channel || '')}">
-          <small class="f__hint">${mode === 'bot' && d.info ? t('Bot „{name}“ schreibt in #{channel}.', { name: esc(d.info.name), channel: esc(d.info.channel) }) : t('In Discord den Entwicklermodus einschalten, dann Rechtsklick auf den Kanal → „Kanal-ID kopieren“.')}</small></div>
-        <div class="f"><label class="f__label" for="dc-name">${t('Name deines Bots')}</label><input id="dc-name" name="botName" maxlength="40" value="${esc(d.botName || 'TSG-Bot')}"></div>
-        <fieldset class="f"><legend class="f__label">${t('Was nach Discord geht')}</legend><div class="toggles">
-          <label class="toggle"><span class="toggle__text"><b>${t('Nachrichten aus dem Server-Chat')}</b><small>${t('Mit Name und Profilbild, ohne Erwähnungen.')}</small></span><input type="checkbox" role="switch" name="messages"${!d.events || d.events.messages ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>
-          <label class="toggle"><span class="toggle__text"><b>${t('Wer beitritt und geht')}</b></span><input type="checkbox" role="switch" name="joins"${!d.events || d.events.joins ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>
-        </div></fieldset>
-        <p class="f__hint">${icon('ph-robot')} ${t('Was dein Bot schreibt (z. B. eine Begrüßung), stellst du unter „Bots“ ein – dort kann jede Regel auch nach Discord gehen.')}</p>
-        <div class="btn-row dc-actions">
-          <button class="btn btn--primary" type="submit">${icon('ph-check')}${t('Speichern')}</button>
-          ${d.verified ? `<button class="btn btn--soft" type="button" data-discord-test="${esc(c.id)}">${icon('ph-paper-plane-tilt')}${t('Testnachricht')}</button>` : ''}
-          ${['draft', 'denied', 'none'].includes(d.status) ? `<button class="btn btn--soft" type="button" data-discord-submit="${esc(c.id)}"${ready ? '' : ' disabled'}>${icon('ph-paper-plane-right')}${t('Zur Prüfung einreichen')}</button>` : ''}
-          ${d.status !== 'none' ? `<button class="btn btn--ghost" type="button" data-discord-remove="${esc(c.id)}">${icon('ph-trash')}${t('Entfernen')}</button>` : ''}
-        </div>
-      </form>
-    </section>`;
-  }
-  function readDiscordForm(form) {
-    const f = form.elements;
-    const body = {
-      mode: (form.querySelector('input[name="mode"]:checked') || {}).value, botName: f.botName.value,
-      events: { messages: f.messages.checked, joins: f.joins.checked },
-    };
-    if (body.mode === 'webhook' && f.webhook.value.trim()) body.webhook = f.webhook.value.trim();
-    if (body.mode === 'bot') {
-      if (f.token.value.trim()) body.token = f.token.value.trim();
-      if (f.channel.value.trim()) body.channel = f.channel.value.trim();
-    }
-    return body;
-  }
-  async function discordCall(id, path, opts, msg) {
-    try {
-      const r = await api(`/api/chats/${encodeURIComponent(id)}/discord${path}`, opts);
-      if (chat.conv[id]) chat.conv[id].discord = r;
-      if (msg) toast(msg);
-      if (state.page === 'chat') renderChat();
-      return r;
-    } catch (e) {
-      haptic('error');
-      toast(chatError(e));
-      return null;
-    }
-  }
-
-  // ---------- Eigene Bots: Regeln mit Vorlagen ----------
-  const BOT_TRIGGERS = [['join', 'Jemand tritt dem Chat bei'], ['leave', 'Jemand verlässt den Chat'], ['command', 'Befehl, z. B. !regeln'], ['game_join', 'Jemand betritt einen verbundenen Server im Spiel'], ['game_leave', 'Jemand verlässt den Server im Spiel']];
-  const BOT_TARGETS = [['chat', 'In den Chat'], ['discord', 'Nach Discord'], ['both', 'Chat und Discord']];
-  const BOT_PH = ['username', 'displayName', 'server', 'chat', 'members', 'game', 'gameId', 'players', 'command', 'args', 'time', 'date'];
-  const botPhotoUrl = (cid, b) => (b && b.avatar && apiReady() ? `${API}/media/bot/${encodeURIComponent(cid)}/${encodeURIComponent(b.id)}?v=${b.avatar}` : '');
-  // Ohne Bild: zwei Buchstaben auf einer Farbe aus dem Namen (wie bei Servern und Gruppen)
-  function botAvatar(cid, b, cls = '') {
-    const src = botPhotoUrl(cid, b);
-    if (src) return `<span class="bot-ava ${cls}"><img src="${esc(src)}" alt="" loading="lazy"></span>`;
-    const [a1, a2] = AVATAR_COLORS[hash(String((b && b.name) || 'Bot')) % AVATAR_COLORS.length];
-    return `<span class="bot-ava bot-ava--ini ${cls}" style="--a1:${a1};--a2:${a2}">${esc(initials(String((b && b.name) || 'Bot')))}</span>`;
-  }
-  const botsFull = {};
-  async function loadBotFull(cid, bid) {
-    try { botsFull[bid] = await api(`/api/chats/${encodeURIComponent(cid)}/bots/${encodeURIComponent(bid)}`); } catch (e) { botsFull[bid] = { error: e.message || 'error' }; }
-    return botsFull[bid];
-  }
-  async function botCall(cid, path, opts) {
-    try { return await api(`/api/chats/${encodeURIComponent(cid)}/bots${path}`, opts); } catch (e) { haptic('error'); toast(chatError(e)); return null; }
-  }
-  function botsSection(c) {
-    if (c.kind !== 'group') return '';
-    const bots = c.bots || [];
-    if (!bots.length && !c.canBots) return '';
-    return `<section class="info-sec info-sec--bots"><h3>${icon('ph-robot')}${t('Bots')}</h3>
-      ${bots.length ? `<ul class="bot-list">${bots.map((b) => `<li class="bot-row${b.on ? '' : ' is-off'}">
-        ${botAvatar(c.id, b)}
-        <span class="bot-row__main"><b>${esc(b.name)} <span class="bot-tag">BOT</span></b><small>${b.desc ? esc(b.desc) : t('Vorlagen mit Platzhaltern')}${b.on ? '' : ` · ${t('Aus')}`}</small></span>
-        ${c.canBots ? `<span class="bot-row__acts">
-          <button class="btn btn--soft btn--sm" type="button" data-bot-edit="${esc(c.id)}:${esc(b.id)}">${icon('ph-gear-six')}${t('Einstellungen')}</button></span>` : ''}
-      </li>`).join('')}</ul>` : `<p class="muted">${t('Eigene Bots begrüßen neue Mitglieder, antworten auf Befehle wie !regeln und melden, wer im Spiel ist – einfach mit Vorlagen.')}</p>`}
-      ${c.canBots && bots.length < 5 ? `<button class="btn btn--outline btn--block" type="button" data-bot-new="${esc(c.id)}">${icon('ph-plus')}${t('Bot erstellen')}</button>` : ''}
-    </section>`;
-  }
-  function botNewView(cid) {
-    return `<form class="cform" data-bot-create="${esc(cid)}" novalidate>
-      <div class="f"><label class="f__label" for="bot-name">${t('Name des Bots')}</label><input id="bot-name" name="name" maxlength="32" placeholder="${esc(defaultName('Bot'))}"><small class="f__hint">${t('Leer lassen für „{name}“', { name: esc(defaultName('Bot')) })}</small></div>
-      <p class="f__hint">${t('Bild, Beschreibung und Regeln wie „Willkommen {username}!“ stellst du danach ein. Bots brauchen kein Discord – sie laufen direkt in diesem Chat.')}</p>
-      <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-plus')}${t('Bot erstellen')}</button>
-    </form>`;
-  }
-  function ruleRow(a = {}, discordOn = true) {
-    return `<li class="auto-row" data-auto-row data-auto-id="${esc(a.id || '')}">
-      <div class="auto-row__head">
-        <select name="trigger" aria-label="${esc(t('Wann'))}">${BOT_TRIGGERS.map(([k, l]) => `<option value="${k}"${(a.trigger || 'join') === k ? ' selected' : ''}>${t(l)}</option>`).join('')}</select>
-        <select name="target" aria-label="${esc(t('Wohin'))}">${BOT_TARGETS.map(([k, l]) => `<option value="${k}"${(a.target || 'chat') === k ? ' selected' : ''}${k !== 'chat' && !discordOn ? ' disabled' : ''}>${t(l)}</option>`).join('')}</select>
-      </div>
-      <label class="auto-row__cmd"><span>${t('Befehl')}</span><input name="command" maxlength="24" value="${esc(a.command || '')}" placeholder="regeln" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-      <textarea class="code-field" name="template" rows="2" maxlength="500" spellcheck="false" autocapitalize="off" placeholder="Willkommen {username} auf {server}!">${esc(a.template || '')}</textarea>
-      <div class="auto-row__foot">
-        <label class="mini-toggle"><input type="checkbox" name="on"${a.on === false ? '' : ' checked'}><span>${t('Aktiv')}</span></label>
-        <button class="btn btn--ghost btn--sm" type="button" data-auto-del>${icon('ph-trash')}${t('Entfernen')}</button>
-      </div>
-    </li>`;
-  }
-  function botView(arg) {
-    const [cid, bid] = String(arg).split(':');
-    const c = chat.conv[cid];
-    const b = botsFull[bid];
-    if (!b) { loadBotFull(cid, bid).then(() => { if (modalView && modalView.name === 'bot') refreshModal(); }); return loadingHtml(); }
-    if (b.error) return `<p class="muted">${t('Nicht gefunden.')}</p>`;
-    const discordOn = !!(c && c.discord && c.discord.status === 'active');
-    const pre = esc(b.prefix || '!');
-    return `<form class="cform bot-form" data-bot-form="${esc(cid)}" data-bot-id="${esc(bid)}" novalidate>
-      <div class="bot-head">
-        ${botAvatar(cid, b, 'bot-ava--xl')}
-        <div class="photo-ctl"><label class="btn btn--soft btn--sm photo-ctl__pick">${icon('ph-image')}${b.avatar ? t('Bild ändern') : t('Bild hochladen')}<input type="file" accept="image/*" data-bot-photo="${esc(cid)}:${esc(bid)}"></label>
-          ${b.avatar ? `<button class="btn btn--soft btn--sm" type="button" data-bot-photo-del="${esc(cid)}:${esc(bid)}">${icon('ph-trash')}${t('Entfernen')}</button>` : ''}</div>
-      </div>
-      <div class="f"><label class="f__label" for="bf-name">${t('Name')}</label><input id="bf-name" name="name" maxlength="32" value="${esc(b.name)}"></div>
-      <div class="f"><label class="f__label" for="bf-desc">${t('Beschreibung')}</label><input id="bf-desc" name="desc" maxlength="140" value="${esc(b.desc || '')}" placeholder="${esc(t('Was macht dein Bot?'))}"></div>
-      <div class="f"><label class="f__label" for="bf-prefix">${t('Präfix für Befehle')}</label><input id="bf-prefix" name="prefix" maxlength="3" value="${pre}" autocapitalize="off" autocomplete="off" spellcheck="false">
-        <small class="f__hint">${t('Mit {ex} ruft man den Befehl „regeln“ auf. Befehle mit / gehören zum TSG-Bot.', { ex: `<code>${pre}regeln</code>` })}</small></div>
-      <label class="toggle"><span class="toggle__text"><b>${t('Bot ist aktiv')}</b><small>${t('Ausgeschaltet reagiert er auf nichts.')}</small></span><input type="checkbox" role="switch" name="on"${b.on ? ' checked' : ''}><span class="toggle__ui" aria-hidden="true"></span></label>
-      <div class="bot-rules">
-        <h4 class="info-sub">${t('Regeln')}</h4>
-        <ul class="auto-list" data-auto-list>${(b.rules || []).map((r) => ruleRow(r, discordOn)).join('')}</ul>
-        <button class="btn btn--outline btn--sm" type="button" data-auto-add data-discord-on="${discordOn ? 1 : 0}">${icon('ph-plus')}${t('Regel hinzufügen')}</button>
-        <p class="f__hint code-help">${t('Platzhalter:')} ${BOT_PH.map((x) => `<code>{${x}}</code>`).join(' ')}</p>
-        ${discordOn ? '' : `<p class="f__hint">${t('Nach Discord geht es erst, wenn dieser Server-Chat mit Discord verbunden und angenommen ist.')}</p>`}
-      </div>
-      <button class="btn btn--primary btn--lg btn--block" type="submit">${icon('ph-check')}${t('Speichern')}</button>
-      <button class="btn btn--danger btn--block" type="button" data-bot-del="${esc(cid)}:${esc(bid)}">${icon('ph-trash')}${t('Bot löschen')}</button>
-    </form>`;
-  }
-  // Quadratisches JPEG (256 × 256) für Gruppen- und Bot-Bilder
-  async function squareJpeg(file) {
-    const bmp = await createImageBitmap(file);
-    const side = Math.min(bmp.width, bmp.height);
-    const cv = document.createElement('canvas');
-    cv.width = 256;
-    cv.height = 256;
-    cv.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
-    if (bmp.close) bmp.close();
-    return new Promise((ok, fail) => cv.toBlob((b) => (b ? ok(b) : fail(new Error('blob'))), 'image/jpeg', 0.86));
-  }
-  function botChanged(cid, bot) {
-    if (bot && bot.id) botsFull[bot.id] = bot;
-    openConv(cid);
-    if (modalView && modalView.name === 'bot') refreshModal();
-  }
-  async function uploadBotPhoto(arg, file) {
-    const [cid, bid] = arg.split(':');
-    try {
-      const blob = await squareJpeg(file);
-      const r = await botCall(cid, `/${bid}/photo`, { method: 'PUT', raw: blob, type: 'image/jpeg' });
-      if (r) { botChanged(cid, r); toast(t('Bild gespeichert')); }
-    } catch (e) {
-      toast(t('Dieses Bild lässt sich nicht verwenden.'));
-    }
-  }
-
-  // ---------- Prüfung der Discord-Verbindungen (Ränge über Public Relations Department) ----------
-  const dreq = { list: null, at: 0, busy: false };
-  const isReviewer = () => isTeam('Project Engineer');
-  async function loadDiscordRequests(force = false) {
-    if (!apiReady() || !sessionToken() || !isReviewer() || dreq.busy || (!force && dreq.list && Date.now() - dreq.at < 30000)) return;
-    dreq.busy = true;
-    try { dreq.list = (await api('/api/discord/requests')).requests; } catch (e) { dreq.list = dreq.list || []; }
-    dreq.busy = false;
-    dreq.at = Date.now();
-    if (state.page === 'chat' && !['conv', 'info'].includes(state.chatView)) renderChat();
-  }
-  function dreqCard(r) {
-    const st = DISCORD_STATUS[r.status] || DISCORD_STATUS.none;
-    const how = r.mode === 'bot' ? t('Eigener Bot „{name}“ in #{channel}', { name: esc((r.info || {}).name || '?'), channel: esc((r.info || {}).channel || r.channel || '?') })
-      : t('Webhook „{name}“', { name: esc((r.info || {}).name || '?') });
-    return `<article class="dreq">
-      <header class="dreq__head">${groupBadge(r)}<span class="dreq__title"><b>${esc(r.name)}</b><small>${t('{n} Mitglieder', { n: r.members })} · ${t('{n} Server', { n: r.servers })}</small></span><span class="pill ${st[0]}">${t(st[1])}</span></header>
-      <dl class="info-dl">
-        <div><dt>${t('Inhaber')}</dt><dd>${esc(r.owner ? r.owner.name : '–')}</dd></div>
-        <div><dt>${t('Eingereicht')}</dt><dd>${r.requestedBy ? `${esc(r.requestedBy.displayName || r.requestedBy.username)} · ${fmtWhen(r.requestedAt)}` : '–'}</dd></div>
-        <div><dt>${t('Verbindung')}</dt><dd>${how}</dd></div>
-        <div><dt>${t('Bot-Name')}</dt><dd>${esc(r.botName || 'TSG-Bot')}</dd></div>
-      </dl>
-      ${r.rules ? `<p class="info-rules">${esc(r.rules)}</p>` : ''}
-      ${(r.roles || []).length ? `<div class="dreq__roles">${r.roles.map((x) => `${roleChip(x)}<small>${x.count}</small>`).join('')}</div>` : ''}
-      ${(r.bots || []).length ? `<p class="dreq__bots">${icon('ph-robot')}${r.bots.map((b) => `<span>${esc(b.name)} <small>${b.mode === 'advanced' ? 'Luna' : t('Basis')}${b.on ? '' : ` · ${t('Aus')}`}</small></span>`).join('')}</p>` : ''}
-      ${r.status === 'pending' ? `<div class="btn-row"><button class="btn btn--primary" type="button" data-dreq-accept="${esc(r.id)}">${icon('ph-check')}${t('Annehmen')}</button>
-        <button class="btn btn--soft" type="button" data-dreq-deny="${esc(r.id)}">${icon('ph-x')}${t('Ablehnen')}</button></div>`
-        : r.reviewedBy ? `<p class="muted">${r.status === 'active' ? t('Angenommen von {name}', { name: esc(r.reviewedBy.name) }) : t('Abgelehnt von {name}', { name: esc(r.reviewedBy.name) })} · ${fmtWhen(r.reviewedAt)}${r.reason ? ` – ${esc(r.reason)}` : ''}</p>` : ''}
-    </article>`;
-  }
-  function chatDiscordReview() {
-    if (!isReviewer()) return `<p class="empty">${t('Discord-Verbindungen prüfen die Ränge über Public Relations Department.')}</p>`;
-    if (!dreq.list) { loadDiscordRequests(); return loadingHtml(); }
-    if (!dreq.list.length) return `<div class="chat-empty">${icon('si-discord')}<h2>${t('Keine Anfragen')}</h2><p>${t('Eingereichte Discord-Verbindungen von Server-Chats erscheinen hier.')}</p></div>`;
-    return `<div class="dreq-list">${dreq.list.map(dreqCard).join('')}</div>`;
-  }
-  async function reviewDiscord(id, decision) {
-    let reason = '';
-    if (decision === 'deny') {
-      reason = prompt(t('Warum wird die Verbindung abgelehnt? (Der Antragsteller sieht den Grund.)'));
-      if (reason === null) return;
-    }
-    try {
-      await api(`/api/discord/requests/${encodeURIComponent(id)}`, { method: 'POST', body: { decision, reason } });
-      haptic('success');
-      toast(decision === 'accept' ? t('Verbindung angenommen') : t('Verbindung abgelehnt'));
-      loadDiscordRequests(true);
-    } catch (e) { toast(chatError(e)); }
-  }
-
-  function renderChat() {
-    const v = state.chatView;
-    const head = $('[data-chat-head]');
-    const body = $('[data-chat]');
-    if (v === 'conv') {
-      const r = chatConv(state.chatArg);
-      head.innerHTML = r.head;
-      body.innerHTML = r.body;
-      return;
-    }
-    const sub = { new: t('Neu'), 'new-dm': t('Spieler anschreiben'), 'new-group': t('Neue Gruppe'), 'new-server': t('Neuer Server'), 'new-ticket': t('Neue Anfrage'), join: t('Beitreten'), direct: t('Direktnachricht'), info: t('Info') }[v];
-    if (sub) {
-      head.innerHTML = `<div class="appbar"><div class="appbar__title"><span class="appbar__label">${t('Chat')}</span><h1 class="appbar__value">${sub}</h1></div></div>`;
-      body.innerHTML = v === 'new' ? chatNewChoice() : v === 'new-dm' ? chatNewDm() : v === 'new-group' ? chatNewGroup() : v === 'new-server' ? chatNewServer()
-        : v === 'new-ticket' ? chatNewTicket() : v === 'join' ? chatJoinView() : v === 'info' ? chatInfo(state.chatArg) : chatDirect(state.chatArg);
-      return;
-    }
-    head.innerHTML = chatHead();
-    if (isReviewer() && !dreq.list) loadDiscordRequests();
-    body.innerHTML = v === 'team' ? chatTeam() : v === 'queue' ? chatQueue() : v === 'public' ? chatPublic() : v === 'mod' ? chatMod() : v === 'discord' ? chatDiscordReview() : chatMine();
-  }
-
-  // ---------- Aktionen ----------
-  async function findPlayer(form) {
-    const name = form.elements.name.value.trim().replace(/^@/, '');
-    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { toast(t('Bitte gib einen gültigen Roblox-Namen ein.')); return; }
-    const btn = $('button', form);
-    btn.disabled = true;
-    try {
-      const p = await api(`/api/players/find?q=${encodeURIComponent(name)}`);
-      chatPlayers[p.userId] = p;
-      chat.found = p;
-      renderChat();
-    } catch (e) {
-      btn.disabled = false;
-      toast(e.status === 404 ? t('Diesen Roblox-Namen gibt es nicht.') : errorText(e));
-    }
-  }
-  async function addGroupMember() {
-    const input = $('[data-member-input]');
-    const name = input ? input.value.trim().replace(/^@/, '') : '';
-    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { toast(t('Bitte gib einen gültigen Roblox-Namen ein.')); return; }
-    try {
-      const p = await api(`/api/players/find?q=${encodeURIComponent(name)}`);
-      if (String(p.userId) === meSub()) { toast(t('Du bist sowieso dabei.')); return; }
-      if (!chat.members.some((x) => x.userId === p.userId)) chat.members.push(p);
-      input.value = '';
-      $('[data-member-chips]').innerHTML = memberChips();
-    } catch (e) {
-      toast(e.status === 404 ? t('Diesen Roblox-Namen gibt es nicht.') : errorText(e));
-    }
-  }
-  async function sendChat(form) {
-    const btn = $('button[type="submit"]', form);
-    let body;
-    if ('groupNew' in form.dataset || 'serverNew' in form.dataset) {
-      const name = form.elements.name.value.trim();
-      // Leer = Standardname („Name's Gruppe“ bzw. „Name's Server“)
-      if (name.length === 1) { toast(t('Der Name braucht mindestens 2 Zeichen.')); form.elements.name.focus(); return; }
-      body = {
-        kind: 'group', name, desc: form.elements.desc.value, rules: form.elements.rules.value, text: form.elements.text.value.trim(),
-        members: chat.members.map((p) => p.userId), settings: readGroupSettings(form),
-      };
-      if ('serverNew' in form.dataset) {
-        const f = form.elements;
-        Object.assign(body, {
-          category: 'server', template: (form.querySelector('input[name="template"]:checked') || {}).value || '', servers: [...form.querySelectorAll('input[name="servers"]:checked')].map((x) => x.value),
-          server: { join: (form.querySelector('input[name="join"]:checked') || {}).value || 'roblox', link: f.link.value.trim(), access: f.membersOnly.checked ? 'members' : 'all', relay: f.relay.checked, welcome: f.welcome.value },
-        });
-      }
-    } else {
-      const text = form.elements.text.value.trim();
-      if (!text) { form.elements.text.focus(); return; }
-      if ('chatNew' in form.dataset) {
-        const reason = (form.querySelector('input[name="reason"]:checked') || {}).value;
-        const area = (form.querySelector('input[name="area"]:checked') || {}).value;
-        if (!reason || !area) { toast(t('Bitte wähle Grund und Bereich.')); return; }
-        body = { kind: 'ticket', reason, area, text };
-      } else body = { kind: 'direct', to: form.dataset.chatDirect, text };
-    }
-    btn.disabled = true;
-    try {
-      const c = await api('/api/chats', { method: 'POST', body });
-      chat.conv[c.id] = c;
-      chat.at = 0;
-      if (body.kind === 'group') { chat.members = []; if (body.category === 'server') { chat.cat = 'server'; loadPservers(true); } }
-      gehe(`#/chat/${c.id}`);
-      toast(body.kind === 'ticket' ? t('Anfrage gesendet') : body.category === 'server' ? t('Server-Chat erstellt') : body.kind === 'group' ? t('Gruppe erstellt') : t('Nachricht gesendet'));
-    } catch (e) {
-      btn.disabled = false;
-      toast(chatError(e));
-    }
-  }
-  // Dateien anhängen: Fotos werden verkleinert (max. 1920 px), Videos und PDFs bleiben wie sie sind
-  const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime', 'application/pdf'];
-  const FILE_LIMIT = { image: 15, video: 80, file: 20 };
-  const kindOf = (type) => (type.startsWith('image/') ? 'image' : type.startsWith('video/') ? 'video' : 'file');
-  async function shrinkChatImage(file) {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * scale);
-    const h = Math.round(bmp.height * scale);
-    const cv = document.createElement('canvas');
-    cv.width = w;
-    cv.height = h;
-    cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
-    if (bmp.close) bmp.close();
-    const blob = await new Promise((ok, fail) => cv.toBlob((b) => (b ? ok(b) : fail(new Error('blob'))), 'image/jpeg', 0.85));
-    return { blob, w, h };
-  }
-  async function addChatFiles(id, files) {
-    const list = chat.pending[id] || (chat.pending[id] = []);
-    for (const f of [...files]) {
-      if (list.length >= 10) { toast(t('Höchstens 10 Dateien auf einmal.')); break; }
-      let blob = f;
-      let type = (f.type || '').toLowerCase();
-      let w = null;
-      let h = null;
-      const kind = kindOf(type);
-      if (kind === 'image' && type !== 'image/gif') {
-        try { ({ blob, w, h } = await shrinkChatImage(f)); type = 'image/jpeg'; } catch (e) { /* unverändert senden */ }
-      }
-      if (!FILE_TYPES.includes(type)) { toast(t('„{name}“ kann man nicht senden. Erlaubt sind Fotos, Videos und PDFs.', { name: f.name })); continue; }
-      if (blob.size > FILE_LIMIT[kind] * 1048576) { toast(t('„{name}“ ist zu groß (höchstens {n} MB).', { name: f.name, n: FILE_LIMIT[kind] })); continue; }
-      list.push({ key: Math.random().toString(36).slice(2), name: f.name || 'datei', type, kind, size: blob.size, blob, w, h, preview: kind === 'image' ? URL.createObjectURL(blob) : null, progress: 0 });
-    }
-    renderTray(id);
-  }
-  async function uploadGroupPhoto(id, file) {
-    try {
-      const bmp = await createImageBitmap(file);
-      const side = Math.min(bmp.width, bmp.height);
-      const cv = document.createElement('canvas');
-      cv.width = 256;
-      cv.height = 256;
-      cv.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
-      if (bmp.close) bmp.close();
-      const blob = await new Promise((ok, fail) => cv.toBlob((b) => (b ? ok(b) : fail(new Error('blob'))), 'image/jpeg', 0.86));
-      if (await chatCall(id, '/photo', { method: 'PUT', raw: blob, type: 'image/jpeg' })) { chat.at = 0; toast(t('Gruppenbild gespeichert')); }
-    } catch (e) {
-      toast(t('Dieses Bild lässt sich nicht verwenden.'));
-    }
-  }
-  async function uploadPending(id) {
-    const ids = [];
-    for (const p of chat.pending[id] || []) {
-      if (!p.remoteId) {
-        const s = await api(`/api/chats/${encodeURIComponent(id)}/files`, { method: 'POST', body: { name: p.name, type: p.type, size: p.size, w: p.w, h: p.h } });
-        for (let n = 0; n < s.chunks; n++) {
-          await api(`/api/files/${s.id}/${n}`, { method: 'PUT', raw: p.blob.slice(n * s.chunk, (n + 1) * s.chunk), type: 'application/octet-stream' });
-          p.progress = (n + 1) / s.chunks;
-          const bar = $(`[data-tray="${p.key}"] .tray-item__bar span`);
-          if (bar) bar.style.width = `${Math.round(p.progress * 100)}%`;
-        }
-        p.remoteId = s.id;
-      }
-      ids.push(p.remoteId);
-    }
-    return ids;
-  }
-  async function sendMessage(form) {
-    const id = form.dataset.chatSend;
-    const ta = form.elements.text;
-    const text = ta.value.trim();
-    const pending = chat.pending[id] || [];
-    if ((!text && !pending.length) || chat.sending) return;
-    chat.sending = true;
-    form.classList.add('is-sending');
-    renderTray(id);
-    const btn = $('.compose__send', form);
-    btn.disabled = true;
-    try {
-      const files = pending.length ? await uploadPending(id) : [];
-      ta.value = '';
-      ta.style.height = '';
-      const cc = chat.conv[id];
-      chat.conv[id] = await api(`/api/chats/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { text, files, ...(cc && cc.community ? { ch: cc.channel } : {}) } });
-      pending.forEach((p) => { if (p.preview) URL.revokeObjectURL(p.preview); });
-      chat.pending[id] = [];
-      chat.sending = false;
-      renderTray(id);
-      hideCommands();
-      updateConv(id);
-      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-    } catch (e) {
-      chat.sending = false;
-      if (!ta.value) ta.value = text;
-      renderTray(id);
-      toast(chatError(e));
-    } finally {
-      chat.sending = false;
-      btn.disabled = false;
-      form.classList.remove('is-sending');
-    }
-  }
-  // Befehle vorschlagen, sobald man „/“ tippt
-  function showCommands(ta) {
-    const box = $('[data-chat-cmds]');
-    const c = chat.conv[state.chatArg];
-    if (!box || !c) return;
-    const v = ta.value;
-    const q = v.startsWith('/') && !/\s/.test(v) ? v.slice(1).toLowerCase() : null;
-    const list = q === null ? [] : (c.commands || []).filter((x) => x.usage.slice(1).toLowerCase().startsWith(q));
-    box.hidden = !list.length;
-    box.innerHTML = list.map((x) => `<button type="button" data-cmd="${esc(x.usage.split(' ')[0])}${x.usage.includes('<') ? ' ' : ''}"><code>${esc(x.usage)}</code><small>${esc(t(x.desc))}</small></button>`).join('');
-  }
-  function hideCommands() {
-    const box = $('[data-chat-cmds]');
-    if (box) { box.hidden = true; box.innerHTML = ''; }
-  }
-  // Aktionen im Gespräch und in der Info (Beitreten, Rollen, Stumm, Löschen, Melden …)
-  async function chatCall(id, path, opts = {}, done = null) {
-    try {
-      const r = await api(`/api/chats/${encodeURIComponent(id)}${path}`, opts);
-      if (r && r.id === id && r.messages) chat.conv[id] = r;
-      chat.at = 0;
-      if (done) done(r);
-      else if (state.page === 'chat') renderChat();
-      return r;
-    } catch (e) {
-      toast(e.status === 409 && path === '/claim' ? t('Jemand anderes war schneller.') : chatError(e));
-      return null;
-    }
-  }
-  async function chatAction(id, action) {
-    const r = await chatCall(id, `/${action}`, { method: 'POST' });
-    if (r) toast(action === 'claim' ? t('Du hast die Anfrage angenommen') : t('Gespräch beendet'));
-    else openConv(id);
-  }
-
-  // ---------- Spieler: auf Roblox verfolgen ----------
-  // Nur verfolgte Spieler (keine Freundesliste) mit Status: nur ob jemand in Train Sim Germany ist (nie andere Spiele),
-  // auf welchem Server, in welcher Rolle und mit welchem Zug. Die Liste der Verfolgten gilt auf allen Geräten.
-  const pl = {
-    track: store.get('tsg-track', []).filter((x) => /^\d{1,20}$/.test(x)), data: {}, at: 0, busy: false, found: null, finding: false,
-  };
-  const saveTrack = () => { store.set('tsg-track', pl.track); settingsChanged(); };
-  const isTracked = (id) => pl.track.includes(String(id));
+  // „vor 5 Min.“, „vor 2 Std.“ – sonst Datum und Uhrzeit
   function agoText(ms) {
     const min = Math.round((Date.now() - ms) / 60000);
     if (min < 1) return t('gerade eben');
@@ -5238,221 +3638,83 @@
     if (min < 24 * 60) return t('vor {n} Std.', { n: Math.round(min / 60) });
     return fmtWhen(ms);
   }
+  // Zugfahrt eines Spielers für das Fenster (Server-Seite): Linie, Zug, Ziel, nächster Halt
   async function loadStatus(ids, done) {
     if (!apiReady() || !ids.length) return;
     try {
       const r = await api('/api/players/status', { method: 'POST', body: { ids } });
-      r.players.forEach((p) => { pl.data[p.userId] = { ...p, at: Date.now() }; });
+      r.players.forEach((x) => { pl.data[x.userId] = { ...(pl.data[x.userId] || {}), ...x, at: Date.now() }; });
     } catch (e) { /* alter Stand bleibt */ }
     if (done) done();
   }
-  async function loadTracked(force = false) {
-    if (pl.busy || (!force && Date.now() - pl.at < 25000)) return;
-    pl.busy = true;
-    await loadStatus(pl.track);
-    pl.busy = false;
-    pl.at = Date.now();
-    if (state.page === 'spieler') renderPlayers();
-    if (modalView && modalView.name === 'player') refreshModal();
-  }
-  function setTracked(id, on) {
-    id = String(id);
-    pl.track = on ? [id, ...pl.track.filter((x) => x !== id)].slice(0, 100) : pl.track.filter((x) => x !== id);
-    saveTrack();
-    haptic(on ? 'success' : 'tap');
-    toast(on ? t('Du verfolgst jetzt {name}.', { name: (pl.data[id] && pl.data[id].displayName) || id }) : t('Nicht mehr verfolgt.'));
-    if (on && !pl.data[id]) loadStatus([id], () => { if (state.page === 'spieler') renderPlayers(); });
-    if (state.page === 'spieler') renderPlayers();
-    if (modalView && modalView.name === 'player') refreshModal();
-  }
-  async function findTrackPlayer(form) {
-    const q = form.q.value.trim();
-    if (!q) return;
-    pl.finding = true;
-    pl.found = null;
-    renderPlayers();
-    try {
-      const p = await api(`/api/players/find?q=${encodeURIComponent(q)}`);
-      pl.found = p;
-      await loadStatus([p.userId]);
-    } catch (e) {
-      pl.found = { missing: true, q };
-      haptic('error');
-    }
-    pl.finding = false;
-    renderPlayers();
-  }
 
-  // Zugfahrt eines verfolgten Spielers: Linie, Zug, Ziel, nächster Halt (sonst nichts)
-  const tripCat = (tr) => { const L = lineByName(tr.line); return L ? L.cat : catOfTrain(tr.veh) || 're'; };
-  function tripLine(p) {
-    if (!p) return `<span class="pstat">${t('Wird geladen …')}</span>`;
-    const tr = p.trip;
-    if (!tr) return `<span class="pstat">${t('Gerade keine Zugfahrt')}</span>`;
-    return `<span class="pstat pstat--on"><i></i>${tr.line ? `${esc(tr.line)} ` : ''}${tr.dest ? t('nach {to}', { to: esc(tr.dest) }) : esc(tr.train || t('unterwegs'))}</span>`;
+  // Eine Zeile: Profilbild, Name, @Name, Rang, Rolle im Spiel und – falls unterwegs – die Zugfahrt
+  function spielerZeile(x) {
+    const r = x.rank ? rankOf(x.rank) : null;
+    const tr = x.trip;
+    const fahrt = tr ? `<span class="spieler-fahrt"><span class="line line--${tripCat(tr)}">${esc(tr.line || tr.train || '')}</span>${tr.dest ? t('nach {to}', { to: esc(tr.dest) }) : t('unterwegs')}</span>` : '';
+    const inhalt = `${playerPic(x, 'avatar--lg')}
+        <span class="spieler-text"><b>${esc(spielerName(x))}</b><small>${x.username ? `@${esc(x.username)}` : ''}${x.role ? ` · ${esc(t(x.role))}` : ''}</small>${fahrt}</span>
+        ${r ? `<span class="spieler-rang">${rankPill(r)}<small>${esc(t(r.name))}</small></span>` : ''}`;
+    return x.userId
+      ? `<li><button class="spieler-zeile" type="button" data-player="${esc(x.userId)}">${inhalt}${window.symbol('pfeil')}</button></li>`
+      : `<li><div class="spieler-zeile">${inhalt}</div></li>`;
   }
-  const playerPic = (p, cls = '') => (p && p.avatar
-    ? `<span class="avatar avatar--img ${cls}" aria-hidden="true"><img src="${esc(p.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
-    : avatar((p && (p.username || p.displayName)) || '?', cls));
-  // Karte: Bild, Name und – falls unterwegs – die Fahrt mit Linie, Ziel und nächstem Halt
-  function playerCard(id) {
-    const p = pl.data[id];
-    const name = p ? p.displayName || p.username || id : id;
-    const tr = p && p.trip;
-    return `<article class="tr-card${tr ? ' is-driving' : ''}">
-      <button class="tr-card__open" type="button" data-player="${esc(id)}" aria-label="${esc(name)}">
-        <span class="tr-card__who">${playerPic(p, 'avatar--lg')}<span><b>${esc(name)}${p && p.me ? ` <em>${t('Du')}</em>` : ''}</b>${p && p.username ? `<small>@${esc(p.username)}</small>` : ''}</span></span>
-        ${tr ? `<span class="tr-card__trip">
-            <span class="tr-card__line"><span class="line line--${tripCat(tr)}">${esc(tr.line || tr.train || '')}</span>${tr.train && tr.line ? `<small>${esc(tr.train)}</small>` : ''}</span>
-            <b class="tr-card__dest">${tr.dest ? t('nach {to}', { to: esc(tr.dest) }) : t('unterwegs')}</b>
-            ${tr.next ? `<span class="tr-card__next">${icon('ph-map-pin')}${t('Nächster Halt')}: <b>${esc(tr.next)}</b></span>` : ''}
-            ${tr.veh ? `<small class="tr-card__veh">${icon('ph-train')}${esc(trainName(tr.veh))}</small>` : ''}
-          </span>` : `<span class="tr-card__idle">${icon('ph-train')}${t('Gerade keine Zugfahrt')}</span>`}
-      </button>
-      ${p && p.me ? '' : `<button class="pl-card__unfollow" type="button" data-track="${esc(id)}" aria-pressed="true" aria-label="${esc(t('Nicht mehr verfolgen'))}" title="${esc(t('Nicht mehr verfolgen'))}">${icon('ph-x')}</button>`}
-    </article>`;
-  }
-  const playersSorted = (ids) => [...ids].sort((a, b) => (!!(pl.data[b] || {}).trip - !!(pl.data[a] || {}).trip));
 
   function renderPlayers() {
-    const head = $('[data-players-head]');
     const body = $('[data-players]');
-    if (!head || !body) return;
-    // Kopf nur einmal bauen (sonst verschwindet beim Aktualisieren, was man gerade ins Suchfeld tippt)
-    if (head.dataset.lang !== lang) {
-      head.dataset.lang = lang;
-      head.innerHTML = `<nav class="brotkrumen" aria-label="${esc(t('Du bist hier'))}"><a href="index.html">${t('Startseite')}</a><span aria-hidden="true">›</span><span>${t('Spieler')}</span></nav>
-        <h1>${t('Spieler – wer fährt gerade?')}</h1>
-        <p class="site-head__lead">${t('Such nach einem Roblox-Namen und verfolge ihn. Dann siehst du hier seine Zugfahrt: Linie, Zug, Ziel und den nächsten Halt.')}</p>
-        <form class="sv-hero__bar pl-search" data-player-search novalidate>
-          <label class="sv-search">${icon('ph-magnifying-glass')}<span class="sr-only">${t('Roblox-Name oder ID')}</span><input name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t('Roblox-Name oder ID'))}"></label>
-          <button class="site-btn site-btn--brand" type="submit">${t('Suchen')}</button>
-        </form>`;
-    }
-    if (!apiReady()) {
-      body.innerHTML = `<div class="sv-empty"><span class="sv-empty__ic">${icon('ph-hard-drives')}</span><h3>${t('Der App-Server fehlt noch')}</h3><p>${t('Zugfahrten verfolgen geht nur mit dem Server der App.')}</p></div>`;
-      return;
-    }
-    let found = '';
-    if (pl.finding) found = `<div class="pl-found"><div class="sheet-loading">${icon('ph-spinner-gap')}<span>${t('Suche auf Roblox …')}</span></div></div>`;
-    else if (pl.found && pl.found.missing) found = `<div class="pl-found"><p class="cr-note cr-note--bad">${icon('ph-info')}<span>${t('Auf Roblox gibt es niemanden mit „{name}“.', { name: esc(pl.found.q) })}</span></p></div>`;
-    else if (pl.found) {
-      const id = pl.found.userId;
-      const p = pl.data[id] || pl.found;
-      const on = isTracked(id);
-      found = `<div class="pl-found">
-          <span class="pl-found__pic">${playerPic(p, 'avatar--lg')}</span>
-          <span class="pl-found__main"><small>${t('Gefunden')}</small><b>${esc(p.displayName || p.username || id)}</b>${p.username ? `<span>@${esc(p.username)}</span>` : ''}${pl.data[id] ? tripLine(pl.data[id]) : ''}</span>
-          <span class="pl-found__btns">
-            ${p.me ? '' : `<button class="site-btn ${on ? 'site-btn--ghost' : 'site-btn--brand'} site-btn--sm" type="button" data-track="${esc(id)}" aria-pressed="${on}">${icon(on ? 'ph-check' : 'ph-eye')}${on ? t('Wird verfolgt') : t('Verfolgen')}</button>`}
-          </span>
-        </div>`;
-    }
-    let list;
-    if (!pl.track.length) {
-      list = `<div class="sv-empty"><span class="sv-empty__ic">${icon('ph-train')}</span><h3>${t('Noch niemand verfolgt')}</h3><p>${t('Suche oben nach einem Roblox-Namen und tippe auf „Verfolgen“. Sobald er einen Zug fährt, siehst du hier Linie, Ziel und den nächsten Halt.')}</p></div>`;
-    } else {
-      if (!pl.at) loadTracked();
-      const sorted = playersSorted(pl.track);
-      const driving = sorted.filter((id) => pl.data[id] && pl.data[id].trip);
-      const idle = sorted.filter((id) => !(pl.data[id] && pl.data[id].trip));
-      const group = (title, ids, live) => (ids.length ? `<section class="pl-group">
-          <h2 class="pl-group__title">${live ? '<i class="pl-group__dot"></i>' : ''}${title}<small>${ids.length}</small></h2>
-          <div class="tr-grid" data-reveal>${ids.map(playerCard).join('')}</div>
-        </section>` : '');
-      list = `<div class="sv-stats pl-stats">
-          <div class="sv-stat"><b>${fmt(pl.track.length)}</b><span>${t('Verfolgt')}</span></div>
-          <div class="sv-stat"><b>${fmt(driving.length)}</b><span>${t('Gerade unterwegs')}</span></div>
-          <div class="sv-stat"><b>${fmt(idle.length)}</b><span>${t('Keine Zugfahrt')}</span></div>
+    if (!body) return;
+    if (!pl.liste) { ladeSpielerOnline(); body.innerHTML = loadingHtml(); return; }
+    // Von A bis Z (Groß-/Kleinschreibung egal, Umlaute richtig einsortiert)
+    const sortiert = [...pl.liste].sort((a, b) => spielerName(a).localeCompare(spielerName(b), 'de', { sensitivity: 'base' }));
+    const q = norm(pl.suche.trim());
+    const treffer = q ? sortiert.filter((x) => norm(`${spielerName(x)} ${x.username || ''} ${x.rank || ''}`).includes(q)) : sortiert;
+    // Nach dem ersten Buchstaben gruppieren (A, B, C …)
+    const gruppen = [];
+    treffer.forEach((x) => {
+      const b = (norm(spielerName(x)).charAt(0) || '#').toUpperCase();
+      const buchstabe = /[A-Z]/.test(b) ? b : '#';
+      if (!gruppen.length || gruppen[gruppen.length - 1][0] !== buchstabe) gruppen.push([buchstabe, []]);
+      gruppen[gruppen.length - 1][1].push(x);
+    });
+    // Suchfeld nur einmal bauen (sonst verschwindet beim Aktualisieren, was man gerade tippt)
+    if (!$('[data-spieler-suche]', body)) {
+      body.innerHTML = `<div class="abschnitt-kopf spieler-kopf">
+          <p class="info-streifen" data-spieler-anzahl></p>
+          <label class="feld spieler-suche"><span class="nur-fuer-bildschirmleser">${t('Spieler suchen')}</span>
+            <input class="feld-eingabe" type="search" data-spieler-suche placeholder="${esc(t('Name oder Rang suchen'))}" autocomplete="off"></label>
         </div>
-        ${group(t('Gerade unterwegs'), driving, true)}${group(t('Keine Zugfahrt'), idle, false)}`;
+        <div data-spieler-liste></div>`;
     }
-    body.innerHTML = found + list;
-    $$('[data-reveal]', body).forEach((x) => reveal(x));
+    $('[data-spieler-anzahl]', body).textContent = sortiert.length === 1 ? t('1 Spieler gerade im Spiel') : t('{n} Spieler gerade im Spiel', { n: fmt(sortiert.length) });
+    $('[data-spieler-liste]', body).innerHTML = !sortiert.length
+      ? `<p class="leer-hinweis">${t('Gerade ist niemand im Spiel.')}</p>`
+      : !treffer.length ? `<p class="leer-hinweis">${t('Niemand gefunden.')}</p>`
+        : gruppen.map(([b, liste]) => `<section class="spieler-gruppe"><h2 class="spieler-buchstabe">${b}</h2><ul class="spieler-liste">${liste.map(spielerZeile).join('')}</ul></section>`).join('');
   }
 
-  // Fenster eines Spielers: nur seine Zugfahrt mit den weiteren Halten
+  // Fenster eines Spielers: Bild, Name, Rang und die Zugfahrt mit den weiteren Halten
   function playerView(id) {
     const p = pl.data[id];
-    if (!p || Date.now() - (p.at || 0) > 30000) loadStatus([id], () => { if (modalView && modalView.name === 'player' && modalView.arg === id) refreshModal(); if (state.page === 'spieler') renderPlayers(); });
-    if (!p) return `<div class="sheet-loading">${icon('ph-spinner-gap')}<span>${t('Wird geladen …')}</span></div>`;
+    if (!p || Date.now() - (p.at || 0) > 30000) loadStatus([id], () => { if (modalView && modalView.name === 'player' && modalView.arg === id) refreshModal(); });
+    if (!p) return loadingHtml();
     const tr = p.trip;
-    const tracked = isTracked(id);
+    const r = p.rank ? rankOf(p.rank) : null;
     const trip = tr ? `<section class="trip-box">
         <div class="trip-box__head"><span class="line line--${tripCat(tr)}">${esc(tr.line || tr.train || '')}</span>
           <span><b>${tr.dest ? t('nach {to}', { to: esc(tr.dest) }) : t('unterwegs')}</b><small>${[tr.train, trainName(tr.veh)].filter(Boolean).map(esc).join(' · ')}</small></span></div>
         ${tr.next ? `<p class="train__now">${icon('ph-map-pin')}<span>${t('Nächster Halt')}: <b>${esc(tr.next)}</b></span></p>` : ''}
         ${liveStopsHtml(tr)}
       </section>`
-      : `<section class="trip-box is-idle">${icon('ph-train')}<p>${t('Gerade keine Zugfahrt. Sobald {name} einen Zug fährt, steht die Fahrt hier.', { name: esc(p.displayName || p.username || '') })}</p></section>`;
+      : `<p class="leer-hinweis">${t('Gerade keine Zugfahrt.')}</p>`;
     return `<div class="profile-box profile-box--player">
-        <span class="pbig${tr ? ' is-ingame' : ''}">${playerPic(p, 'avatar--xl')}</span>
+        <span class="pbig">${playerPic(p, 'avatar--xl')}</span>
         <h3>${esc(p.displayName || p.username || id)}</h3>
         ${p.username ? `<p>@${esc(p.username)}</p>` : ''}
+        ${r ? `<p>${rankPill(r)} ${esc(t(r.name))}</p>` : ''}
       </div>
-      ${trip}
-      ${p.me ? '' : `<div class="sheet-actions"><button class="btn ${tracked ? 'btn--soft' : 'btn--primary'} btn--lg btn--block" type="button" data-track="${esc(id)}" aria-pressed="${tracked}">${icon(tracked ? 'ph-check' : 'ph-eye')}${tracked ? t('Wird verfolgt – beenden') : t('Verfolgen')}</button></div>`}
-      <p class="sheet-note">${t('Angezeigt wird nur die Zugfahrt in Train Sim Germany – nichts anderes.')}</p>`;
+      ${trip}`;
   }
-
-  // Push-Nachrichten erscheinen immer als Benachrichtigung des Geräts (sw.js). Ist die App offen, meldet der
-  // Service Worker das nur kurz, damit Chatliste und roter Punkt gleich stimmen.
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', (e) => {
-      const m = e.data || {};
-      if (m.type === 'tsg-push' && String(m.tag || '').startsWith('chat-')) loadChats(true);
-    });
-  }
-
-  // ---------- Einladungen ins Spiel ----------
-  async function invitePlayer(id, name, btn) {
-    if (!sessionToken()) { openModal('profile'); return; }
-    if (btn) btn.disabled = true;
-    try {
-      const r = await api('/api/invites', { method: 'POST', body: { to: String(id) } });
-      haptic('success');
-      toast(r.sent ? t('Einladung an {name} gesendet', { name: name || r.toName || t('Spieler') })
-        : t('Eingeladen – {name} hat aber keine Benachrichtigungen an.', { name: name || r.toName || t('Spieler') }));
-    } catch (e) {
-      haptic('error');
-      toast(e.status === 429 ? t('Du hast gerade sehr viele Einladungen verschickt. Bitte warte etwas.') : errorText(e));
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-  const invites = {};
-  function inviteView(id) {
-    const inv = invites[id];
-    if (!inv) {
-      invites[id] = 'loading';
-      api(`/api/invites/${encodeURIComponent(id)}`).then((r) => { invites[id] = r; }).catch(() => { invites[id] = { error: true }; })
-        .finally(() => { if (modalView && modalView.name === 'invite') refreshModal(); });
-    }
-    if (!inv || inv === 'loading') return `<div class="sheet-loading">${icon('ph-spinner-gap')}<span>${t('Wird geladen …')}</span></div>`;
-    if (inv.error) return `<p class="muted">${t('Diese Einladung gibt es nicht mehr.')}</p>`;
-    const from = inv.from || {};
-    const open = inv.status === 'open' && inv.to === meSub();
-    return `<div class="profile-box">
-        <span class="pbig">${from.avatar ? `<span class="avatar avatar--img avatar--xl"><img src="${esc(from.avatar)}" alt="" referrerpolicy="no-referrer"></span>` : avatar(from.username || '?', 'avatar--xl')}</span>
-        <h3>${esc(from.displayName || from.username || t('Spieler'))}</h3>
-        <p>${inv.where ? t('Lädt dich zu Train Sim Germany ein – {where}', { where: esc(inv.where) }) : t('Lädt dich zu Train Sim Germany ein')}</p>
-      </div>
-      ${open ? `<div class="sheet-actions">
-        <a class="btn btn--primary btn--lg btn--block" href="${esc(inv.join)}" target="_blank" rel="noopener" data-invite-answer="join" data-invite-id="${esc(inv.id)}">${icon('phf-play')}${t('Beitreten')}</a>
-        <button class="btn btn--soft btn--lg btn--block" type="button" data-invite-answer="decline" data-invite-id="${esc(inv.id)}">${t('Ablehnen')}</button>
-      </div>` : `<p class="sheet-note">${inv.status === 'joined' ? t('Angenommen.') : inv.status === 'declined' ? t('Abgelehnt.') : t('Offen.')}</p>`}`;
-  }
-  document.addEventListener('click', (e) => {
-    const inv = e.target.closest('[data-invite-player]');
-    if (inv) { invitePlayer(inv.dataset.invitePlayer, inv.dataset.inviteName, inv); return; }
-    const ans = e.target.closest('[data-invite-answer]');
-    if (ans) {
-      const id = ans.dataset.inviteId;
-      api(`/api/invites/${encodeURIComponent(id)}/answer`, { method: 'POST', body: { answer: ans.dataset.inviteAnswer } })
-        .then((r) => { invites[id] = r; if (ans.dataset.inviteAnswer === 'decline') { toast(t('Einladung abgelehnt')); closeModal(); } })
-        .catch((err) => toast(errorText(err)));
-    }
-  });
 
   // ---------- Saison-Design: Halloween, Weihnachten, Neujahr, Ostern ----------
   // Nur in der passenden Zeit (deutsche Zeit) und nur, wenn es in den Einstellungen an ist.
@@ -5817,7 +4079,7 @@
   const SUCH_SEITEN = [
     ['index.html', 'Startseite', 'haus'], ['netz.html', 'Unser Netz', 'karte'], ['server.html', 'Server', 'server'],
     ['trainings.html', 'Trainings', 'kalender'], ['spieler.html', 'Spieler', 'zug'], ['neuigkeiten.html', 'Neuigkeiten', 'zeitung'],
-    ['chat.html', 'Chat', 'sprechblase'], ['karriere.html', 'Karriere', 'koffer'], ['team.html', 'Das Team', 'gruppe'],
+    ['karriere.html', 'Karriere', 'koffer'], ['team.html', 'Das Team', 'gruppe'],
     ['statistiken.html', 'Statistiken', 'diagramm'], ['faq.html', 'Häufige Fragen', 'frage'], ['einstellungen.html', 'Einstellungen', 'zahnrad'],
   ];
   function sucheTreffer(eingabe) {
@@ -5949,34 +4211,6 @@
       title: () => t('Spieler'),
       render: (id) => playerView(id),
     },
-    invite: {
-      title: () => t('Einladung'),
-      render: (id) => inviteView(id),
-    },
-    role: {
-      title: (arg) => (String(arg).endsWith(':new') ? t('Neue Rolle') : t('Rolle bearbeiten')),
-      render: (arg) => roleView(arg),
-    },
-    memroles: {
-      title: () => t('Rollen vergeben'),
-      render: (arg) => memberRolesView(arg),
-    },
-    botnew: {
-      title: () => t('Neuer Bot'),
-      render: (cid) => botNewView(cid),
-    },
-    bot: {
-      title: (arg) => { const b = botsFull[String(arg).split(':')[1]]; return b && b.name ? b.name : t('Bot'); },
-      render: (arg) => botView(arg),
-    },
-    channel: {
-      title: (arg) => { const [cid, ch] = String(arg).split(':'); const c = chat.conv[cid]; const x = c && ch !== 'neu' ? chFind(c, ch) : null; return x ? `#${x.name}` : t('Neuer Kanal'); },
-      render: (arg) => channelView(arg),
-    },
-    category: {
-      title: (arg) => (String(arg).split(':')[1] === 'neu' ? t('Neue Kategorie') : t('Kategorie bearbeiten')),
-      render: (arg) => categoryView(arg),
-    },
     'server-players': {
       title: () => t('Alle Spieler'),
       render: (id) => serverPeopleView(id),
@@ -5994,7 +4228,7 @@
       title: () => t('Privater Server'),
       render: (id) => pserverForm(id),
     },
-    // Foto aus dem Chat in groß
+    // Foto in groß
     photo: {
       title: () => t('Foto'),
       render: (src) => `<div class="photo-view"><img src="${esc(src)}" alt=""><a class="btn btn--soft btn--block" href="${esc(src)}" target="_blank" rel="noopener">${icon('ph-download-simple')}${t('Original öffnen')}</a></div>`,
@@ -6255,14 +4489,14 @@
   }
 
   function mediaHtml(n) {
-    if (!n.video) return `<div class="detail__media"><img src="${esc(newsImage(n))}" alt="" referrerpolicy="no-referrer"></div>`;
+    // Bild: bekommt automatisch den ©-Kasten und die große Ansicht (bausteine.js Abschnitt 3)
+    if (!n.video) return `<img class="artikel-bild" src="${esc(newsImage(n))}" alt="${esc(t(n.title))}" referrerpolicy="no-referrer">`;
+    // Video: Platzhalter, aus dem bausteine.js (Abschnitt 4) den eigenen Player im TSG-Design baut.
+    // YouTube lädt erst nach dem Antippen (Datenschutz).
     const yt = youtubeId(n.video);
-    if (yt) {
-      // Erst nach dem Antippen laden (Datenschutz): Vorschaubild mit Play-Knopf
-      return `<div class="detail__media detail__media--video"><button class="video-start" type="button" data-youtube="${yt}" aria-label="${esc(t('Video abspielen'))}">
-          <img src="https://i.ytimg.com/vi/${yt}/hqdefault.jpg" alt="" referrerpolicy="no-referrer"><span class="video-start__btn">${icon('phf-play')}</span></button></div>`;
-    }
-    return `<div class="detail__media detail__media--video detail__media--vp">${videoPlayer(n.video, { poster: n.poster || (n.img ? `assets/img/${n.img}` : '') })}</div>`;
+    return yt
+      ? `<div class="video-spieler" data-art="youtube" data-quelle="${esc(yt)}"></div>`
+      : `<div class="video-spieler" data-art="datei" data-quelle="${esc(n.video)}"></div>`;
   }
   // Wechsel zwischen Zug und Bahnhof im offenen Dialog: vorige Ansicht merken (Zurück-Knopf)
   let modalStack = [];
@@ -6279,10 +4513,10 @@
     $('[data-modal-title]').textContent = modalTitle(modalView);
     $('[data-modal-body]').innerHTML = modalBody(name, arg);
     // Ansichten mit Bild/Video: Inhalt beginnt oben in der Rundung, Griff und Schließen liegen darüber
-    $('.sheet-modal__panel', modal).classList.toggle('is-hero', !!VIEWS[name].hero);
-    $('.sheet-modal__panel', modal).scrollTop = 0;
+    $('[data-modal-panel]', modal).classList.toggle('is-hero', !!VIEWS[name].hero);
+    $('[data-modal-panel]', modal).scrollTop = 0;
     modal.hidden = false;
-    document.body.classList.add('menu-open');
+    document.documentElement.style.overflow = 'hidden';
     countUp($('[data-modal-body]'));
     const focusable = $('[data-modal-body] input', modal) || $('[data-modal-body] button:not([disabled])', modal) || $('[data-modal-close]', modal);
     focusable.focus({ preventScroll: true });
@@ -6299,7 +4533,7 @@
     $$('[data-modal-body] video', modal).forEach((v) => v.pause());
     modalView = null;
     modalStack = [];
-    document.body.classList.remove('menu-open');
+    document.documentElement.style.overflow = '';
     const finish = () => {
       modalCloseTimer = null;
       modal.classList.remove('is-closing');
@@ -6463,14 +4697,13 @@
   }
 
   // ---------- Benachrichtigungen (Einstellungen): auch bei geschlossener App ----------
-  // Das Gerät meldet sich beim Backend an; Chat-Nachrichten, Ergebnisse von Bewerbungen und (fürs Team)
+  // Das Gerät meldet sich beim Backend an; Ergebnisse von Bewerbungen und (fürs Team)
   // neue Anfragen kommen dann als echte Benachrichtigung des Systems. Gilt pro Gerät.
   const NOTIFY_KINDS = [
-    ['chat', 'Chat-Nachrichten', 'Wenn dir jemand im Chat schreibt oder deine Anfrage annimmt.'],
     ['applications', 'Bewerbungen', 'Ergebnis deiner Bewerbung (bestanden oder nicht).'],
     ['team', 'Team: neue Anfragen und Bewerbungen', 'Neue Anfragen in deinem Bereich, ab PRD auch neue Bewerbungen.'],
   ];
-  const notifyState = () => store.get('tsg-notify', { on: false, prefs: { chat: true, applications: true, team: true } });
+  const notifyState = () => store.get('tsg-notify', { on: false, prefs: { applications: true, team: true } });
   const pushSupported = () => notesSupported() && 'PushManager' in window;
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -6514,7 +4747,7 @@
       store.set('tsg-push-sig', '');
       syncPush();
       toast(linked ? t('Benachrichtigungen sind an – auch wenn die App geschlossen ist.')
-        : sessionToken() ? t('Benachrichtigungen sind an.') : t('Benachrichtigungen sind an. Für Chat und Bewerbungen melde dich mit Roblox an.'));
+        : sessionToken() ? t('Benachrichtigungen sind an.') : t('Benachrichtigungen sind an. Für Bewerbungen melde dich mit Roblox an.'));
     } else {
       await unlinkPush();
       try { const sub = await pushSubscription(false); if (sub) await sub.unsubscribe(); } catch (e) { /* schon weg */ }
@@ -6554,7 +4787,7 @@
     let note = '';
     if (!pushSupported()) note = isIOS() && !standalone() ? t('Auf dem iPhone/iPad gehen Benachrichtigungen nur in der installierten App: In Safari auf „Teilen“ → „Zum Home-Bildschirm“, dann die App von dort öffnen.') : t('Dein Browser unterstützt keine Benachrichtigungen.');
     else if (denied) note = t('Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen deines Geräts bzw. Browsers.');
-    else if (on && !sessionToken()) note = t('Für Chat und Bewerbungen melde dich mit Roblox an – Trainings-Erinnerungen gehen auch so.');
+    else if (on && !sessionToken()) note = t('Für Bewerbungen melde dich mit Roblox an – Trainings-Erinnerungen gehen auch so.');
     box.innerHTML = `${row('data-notify-set="on"', t('Benachrichtigungen erlauben'), t('Echte Benachrichtigungen auf diesem Gerät – auch wenn die App geschlossen ist.'), on, !pushSupported() || denied)}
       ${note ? `<p class="toggle__note notify-note">${icon('ph-info')}<span>${note}</span></p>` : ''}
       <div class="notify-kinds${on ? '' : ' is-off'}">
@@ -6591,7 +4824,7 @@
   let toastOutTimer;
   function toast(msg) {
     const el = $('[data-toast]');
-    el.innerHTML = `${icon('ph-check')}<span>${esc(msg)}</span>`;
+    el.textContent = msg;
     el.hidden = false;
     el.classList.remove('is-out');
     el.style.animation = 'none';
@@ -6605,264 +4838,61 @@
     }, 2800);
   }
 
-  // ---------- Standardnamen und Einladungslinks ----------
-  // Ohne Namen heißen neue Server, Gruppen und Bots „Name's Server“, „Name's Server2“ … (das Backend vergibt sie genauso)
-  function defaultName(what) {
-    const me = state.profile || {};
-    const base = `${me.username || me.displayName || t('Spieler')}'s ${what}`;
-    const taken = new Set((chat.list ? chat.list.chats : []).filter((c) => c.kind === 'group' && c.from && String(c.from.sub) === meSub()).map((c) => String(c.name || '').toLowerCase()));
-    if (what === 'Bot') Object.values(chat.conv).forEach((c) => ((c && c.bots) || []).forEach((b) => taken.add(String(b.name || '').toLowerCase())));
-    for (let n = 1; n < 1000; n++) { const name = n === 1 ? base : `${base}${n}`; if (!taken.has(name.toLowerCase())) return name; }
-    return base;
-  }
-  // Vorlagen beim Erstellen eines Servers (Kanäle und Kategorien kommen aus backend/channels.js)
-  const SERVER_TEMPLATES = [['', '✨', 'Standard'], ['gaming', '🎮', 'Gaming'], ['schule', '📘', 'Schulklub'], ['lernen', '🍎', 'Lerngruppe'], ['freunde', '💗', 'Freunde'], ['creator', '🎨', 'Künstler & Creator'], ['vorort', '🍃', 'Community vor Ort']];
-  const templatePick = () => `<div class="tpl-grid">${SERVER_TEMPLATES.map(([id, emo, label]) => `<label class="tpl"><input type="radio" name="template" value="${id}"${id === '' ? ' checked' : ''}><span><i aria-hidden="true">${emo}</i><b>${esc(t(label))}</b></span></label>`).join('')}</div>`;
-  const inviteCodeOf = (v) => { const m = String(v || '').trim().match(/(?:einladung\/)?([\w-]{6,12})\s*$/); return m ? m[1] : ''; };
-  const invite = { code: '', preview: null, busy: false };
-  function chatJoinView() {
-    const pv = invite.preview;
-    return `${backTo('#/chat/neu', t('Neu'))}
-      ${chatGate() || `<form class="cform" data-invite-join novalidate>
-        <div class="f"><label class="f__label" for="inv-code">${t('Einladungslink oder Code')}</label>
-          <input id="inv-code" name="code" value="${esc(invite.code || '')}" placeholder="${esc(`${seitenBasis()}#/einladung/aB3dE5fG`)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-        ${pv ? `<div class="inv-preview">${groupBadge(pv, 'inv-preview__img')}<span><b>${esc(pv.name)}</b><small>${membersText(pv.members)}${pv.desc ? ` · ${esc(pv.desc)}` : ''}</small></span></div>` : ''}
-        <button class="btn btn--primary btn--lg btn--block" type="submit"${invite.busy ? ' disabled' : ''}>${pv ? (pv.joined ? t('Öffnen') : t('Beitreten')) : t('Weiter')}</button>
-        <a class="back-link" href="#/chat/gruppen">${icon('ph-globe')}${t('Oder öffentliche Server und Gruppen entdecken')}</a>
-      </form>`}`;
-  }
-  async function joinSubmit(form) {
-    const code = inviteCodeOf(form.elements.code.value);
-    if (!code) { toast(t('Das ist kein gültiger Einladungslink.')); return; }
-    const pv = invite.preview;
-    invite.busy = true;
-    try {
-      if (pv && invite.code === code) {
-        if (pv.joined) { gehe(`#/chat/${pv.id}`); return; }
-        const r = await api(`/api/chat-invites/${encodeURIComponent(code)}/join`, { method: 'POST' });
-        chat.conv[r.id] = r;
-        chat.at = 0;
-        haptic('success');
-        toast(t('Willkommen in {name}!', { name: r.name }));
-        Object.assign(invite, { code: '', preview: null });
-        gehe(`#/chat/${r.id}`);
-        return;
-      }
-      invite.code = code;
-      invite.preview = await api(`/api/chat-invites/${encodeURIComponent(code)}`);
-      if (invite.preview.banned) { toast(t('Du kannst diesem Server nicht beitreten.')); invite.preview = null; }
-    } catch (e) { toast(e.status === 404 ? t('Diese Einladung gibt es nicht (mehr).') : chatError(e)); } finally { invite.busy = false; }
-    if (state.page === 'chat' && state.chatView === 'join') renderChat();
-  }
-  async function shareInvite(id) {
-    try {
-      const r = await api(`/api/chats/${encodeURIComponent(id)}/invite`, { method: 'POST' });
-      const url = `${seitenBasis()}#/einladung/${r.code}`;
-      try { await navigator.clipboard.writeText(url); toast(t('Einladungslink kopiert')); } catch (e) { prompt(t('Einladungslink'), url); }
-      haptic('success');
-    } catch (e) { toast(chatError(e)); }
-  }
 
-  // ---------- Website: Navigation, Startseite, Netz, FAQ, Team, Neuigkeit als eigene Seite ----------
-  // Oben eine schwebende weiße Leiste: links Logo und „TSG“, rechts das Profil-Symbol und das Menü-Symbol. Das Menü
-  // öffnet darunter eine Karte mit allen Seiten (Symbol und Name), Trennlinie und Sprache; angemeldet zeigt das
-  // Profil-Symbol das eigene Bild und öffnet das Konto in derselben Karte.
-  const navRoot = $('[data-nav-root]');
-  // Symbole der Knöpfe in der Leiste (aus symbole.js)
-  const NAV_SVG = {
-    menu: window.symbol('menue'),
-    close: window.symbol('schliessen'),
-    user: window.symbol('person'),
-  };
-  let navMode = null;
-  function navOpen(which) {
-    if (!navRoot) return;
-    const panel = $('[data-nav-panel]', navRoot);
-    if (!panel) return;
-    const show = which && which !== navMode ? which : null;
-    if (show) darstellungOeffnen(false);
-    navMode = show;
-    if (show) {
-      panel.innerHTML = show === 'account' ? navAccountHtml() : navMenuHtml();
-      panel.dataset.mode = show;
-      panel.hidden = false;
-      void panel.offsetWidth;
-      panel.classList.add('is-open');
-    } else if (!panel.hidden) {
-      panel.classList.remove('is-open');
-      if (reducedMotion()) panel.hidden = true;
-      else setTimeout(() => { if (!panel.classList.contains('is-open')) panel.hidden = true; }, 220);
-    }
-    navRoot.classList.toggle('is-menu', show === 'menu');
-    navRoot.classList.toggle('is-account', show === 'account');
-    const menuBtn = $('[data-nav-menu]', navRoot);
-    if (menuBtn) {
-      menuBtn.innerHTML = show === 'menu' ? NAV_SVG.close : NAV_SVG.menu;
-      menuBtn.setAttribute('aria-expanded', String(show === 'menu'));
-      menuBtn.setAttribute('aria-label', show === 'menu' ? t('Menü schließen') : t('Menü öffnen'));
-    }
-    $$('[data-nav-me]', navRoot).forEach((x) => x.setAttribute('aria-expanded', String(show === 'account')));
-    if (show) { const first = $('a, button', panel); if (first) first.focus({ preventScroll: true }); }
+  // ---------- Konto in der Kopfleiste (Knopf #konto-knopf und Karte #konto-karte, wie bei der MVB) ----------
+  // Öffnen und Schließen der Karte macht seite.js. Hier steht nur, WAS darin steht:
+  //   Gast:        Klick auf den Knopf öffnet die Anmeldung mit Roblox.
+  //   Angemeldet:  Knopf zeigt das eigene Profilbild, die Karte Name, Rang, Einstellungen, Statistiken, Abmelden.
+  // symbole.html: Download nur für Chief Engineer (höchster Rang). Alle anderen sehen einen Hinweis.
+  // Achtung: Das ist nur eine Sperre in der Anzeige – die Dateien selbst sind öffentlich.
+  function symbolSeiteFreigeben() {
+    const inhalt = $('[data-symbole-inhalt]');
+    const gesperrt = $('[data-symbole-gesperrt]');
+    if (!inhalt || !gesperrt) return;
+    const darf = !!state.profile && rankIdx(state.rank) >= rankIdx('Chief Engineer');
+    inhalt.hidden = !darf;
+    gesperrt.hidden = darf;
   }
-  const navClose = () => navOpen(null);
-  // Seiten im Menü: Gäste sehen die Webseite, angemeldet kommen Trainings und Spieler dazu
-  const NAV_GUEST = [['', 'Startseite', 'ph-house'], ['netz', 'Netz', 'ph-map-trifold'], ['server', 'Server', 'ph-hard-drives'], ['news', 'Neuigkeiten', 'ph-newspaper'],
-    ['karriere', 'Karriere', 'ph-rocket-launch'], ['entwickler', 'Team', 'ph-users-three'], ['faq', 'FAQ', 'ph-question']];
-  const NAV_AUTH = [['', 'Startseite', 'ph-house'], ['netz', 'Netz', 'ph-map-trifold'], ['server', 'Server', 'ph-hard-drives'], ['trainings', 'Trainings', 'ph-calendar-blank'],
-    ['spieler', 'Spieler', 'ph-train'], ['news', 'Neuigkeiten', 'ph-newspaper'], ['karriere', 'Karriere', 'ph-rocket-launch'], ['entwickler', 'Team', 'ph-users-three'], ['faq', 'FAQ', 'ph-question']];
-  function navMenuHtml() {
-    const list = state.profile ? NAV_AUTH : NAV_GUEST;
-    const cur = (id) => state.page === (id || 'home');
-    const other = lang === 'de' ? ['en', 'English'] : ['de', 'Deutsch'];
-    return `<nav class="nav__menu-list" aria-label="${esc(t('Hauptnavigation'))}">
-        ${list.map(([id, label, ic]) => `<a class="nav__item" href="${seitenLink(`#/${id}`)}" data-nav="${id || 'home'}"${cur(id) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(label))}</span></a>`).join('')}
-      </nav>
-      <hr class="nav__sep">
-      <button class="nav__item" type="button" data-lang-set="${other[0]}" lang="${other[0]}">${icon('ph-globe')}<span>${other[1]}</span></button>`;
-  }
-  function navAccountHtml() {
+  function kontoKarteHtml() {
     const p = state.profile;
     if (!p) return '';
     const r = rankOf(state.rank);
-    return `<div class="nav__acc-head">${ringHTML(p, r, 'avatar-ring--lg')}<span><b>${esc(p.displayName || p.username)}</b><small>@${esc(p.username)}</small></span>${rankPill(r)}</div>
-      <nav class="nav__menu-list" aria-label="${esc(t('Konto'))}">
-        ${rankIdx(state.rank) >= rankIdx('Junior Supervisor') && meSub() ? `<a class="nav__item" href="#/entwickler/${encodeURIComponent(meSub())}">${icon('ph-identification-badge')}<span>${t('Mein Steckbrief')}</span></a>` : ''}
-        <a class="nav__item" href="#/einstellungen"${state.page === 'einstellungen' ? ' aria-current="page"' : ''}>${icon('ph-gear-six')}<span>${t('Einstellungen')}</span></a>
-        <a class="nav__item" href="#/statistiken"${state.page === 'statistiken' ? ' aria-current="page"' : ''}>${icon('ph-chart-line-up')}<span>${t('Statistiken')}</span></a>
-      </nav>
-      <hr class="nav__sep">
-      <button class="nav__item nav__item--out" type="button" data-disconnect>${icon('ph-sign-out')}<span>${p.oauth ? t('Abmelden') : t('Trennen')}</span></button>`;
+    const eintrag = (href, sym, text, aktiv) => `<a href="${href}"${aktiv ? ' aria-current="page"' : ''}>${window.symbol(sym)}${esc(text)}</a>`;
+    return `<div class="konto-kopf">${avatarInner(p)}<span><b>${esc(p.displayName || p.username)}</b><small>@${esc(p.username)}</small></span>${rankPill(r)}</div>
+      ${eintrag('einstellungen.html', 'zahnrad', t('Einstellungen'), HIER === 'einstellungen')}
+      ${eintrag('statistiken.html', 'diagramm', t('Statistiken'), HIER === 'statistiken')}
+      ${darfSymbole() ? eintrag('symbole.html', 'raster', t('Symbole herunterladen'), HIER === 'symbole') : ''}
+      <hr>
+      <button type="button" data-disconnect>${window.symbol('abmelden')}<span>${p.oauth ? t('Abmelden') : t('Trennen')}</span></button>`;
   }
-  // Menü-Inhalt neu zeichnen, wenn es offen ist (Seitenwechsel, Anmeldung, Sprache)
-  function renderNavLinks() {
-    if (!navRoot) return;
-    navRoot.classList.toggle('is-auth', !!state.profile);
-    const panel = $('[data-nav-panel]', navRoot);
-    if (panel && navMode && !panel.hidden) panel.innerHTML = navMode === 'account' ? navAccountHtml() : navMenuHtml();
-  }
-  // Rechts in der Leiste: Profil-Symbol (Gast) bzw. eigenes Bild mit rotem Ring (angemeldet), daneben das Menü
+  // Knopf in der Leiste: Person (Gast) bzw. eigenes Profilbild (angemeldet)
   function renderNavAccount() {
-    if (!navRoot) return;
-    const box = $('[data-nav-account]', navRoot);
+    const knopf = $('#konto-knopf');
+    const karte = $('#konto-karte');
+    symbolSeiteFreigeben();
+    if (!knopf) return;
     const p = state.profile;
     if (!p) {
-      if (navMode === 'account') navClose();
-      box.innerHTML = `<button class="nav__icon nav__profile" type="button" data-open="profile" aria-label="${esc(loginReady() ? t('Anmelden') : t('Verbinden'))}" title="${esc(loginReady() ? t('Anmelden') : t('Verbinden'))}">${NAV_SVG.user}</button>`;
+      knopf.innerHTML = window.symbol('person');
+      knopf.setAttribute('aria-label', loginReady() ? t('Anmelden') : t('Verbinden'));
+      knopf.classList.remove('konto-knopf-bild');
+      if (karte) { karte.hidden = true; karte.innerHTML = ''; }
     } else {
-      const unread = chatDot.last > 0;
-      box.innerHTML = `<button class="nav__icon nav__me" type="button" data-nav-me aria-expanded="${navMode === 'account'}" aria-label="${esc(t('Konto von {name}', { name: p.displayName || p.username }))}" title="${esc(p.displayName || p.username)}">
-        <span class="nav__me-pic">${avatarInner(p)}</span><i class="nav__me-dot${unread ? ' is-unread' : ''}" aria-hidden="true"></i></button>`;
+      knopf.innerHTML = `<span class="konto-bild">${avatarInner(p)}</span>`;
+      knopf.setAttribute('aria-label', t('Konto von {name}', { name: p.displayName || p.username }));
+      knopf.classList.add('konto-knopf-bild');
+      if (karte) karte.innerHTML = kontoKarteHtml();
     }
-    renderNavLinks();
   }
-  // Deckkraft der Leiste nach dem, was gerade darunter liegt: auf dunklen Flächen (Video, Nachthimmel, Zahlen,
-  // Fußzeile) etwas durchscheinender mit stärkerem Schatten, auf hellen Flächen deckend weiß – Schrift immer schwarz
-  let toneFrame = 0;
-  function navTone() {
-    if (!navRoot || toneFrame) return;
-    toneFrame = requestAnimationFrame(() => {
-      toneFrame = 0;
-      const bar = $('.nav__bar', navRoot);
-      const r = bar.getBoundingClientRect();
-      const y = r.top + r.height / 2;
-      let dark = false;
-      for (const el of $$('[data-tone="dark"]')) {
-        if (el === navRoot || el.closest('[hidden]')) continue;
-        const b = el.getBoundingClientRect();
-        if (b.height && b.top <= y && b.bottom >= y) { dark = true; break; }
-      }
-      navRoot.dataset.tone = dark ? 'dark' : 'light';
-    });
-  }
-
-  // Darstellungs-Karte (Knopf mit dem Barrierefreiheit-Symbol): Dunkler/Heller Modus, „Wie mein Gerät“, Sprache
-  function renderDarstellung() {
-    const karte = $('[data-darstellung-karte]');
-    if (!karte) return;
-    const dunkel = document.documentElement.getAttribute('data-farbschema') === 'dunkel';
-    const andereSprache = lang === 'de' ? ['en', 'English'] : ['de', 'Deutsch'];
-    karte.innerHTML = `<button type="button" data-theme-set="${dunkel ? 'light' : 'dark'}">${window.symbol(dunkel ? 'sonne' : 'mond')}<span>${dunkel ? t('Heller Modus') : t('Dunkler Modus')}</span></button>
-      <button type="button" data-theme-set="system"${themeMode() === 'system' ? ' aria-pressed="true"' : ''}>${window.symbol('handy')}<span>${t('Wie mein Gerät')}</span></button>
-      <button type="button" data-lang-set="${andereSprache[0]}" lang="${andereSprache[0]}">${window.symbol('uebersetzen')}<span>${andereSprache[1]}</span></button>`;
-  }
-  function darstellungOeffnen(offen) {
-    const karte = $('[data-darstellung-karte]');
-    const knopf = $('[data-nav-darstellung]');
-    if (!karte || !knopf) return;
-    if (offen) { navClose(); renderDarstellung(); }
-    karte.hidden = !offen;
-    knopf.setAttribute('aria-expanded', String(offen));
-  }
-
-  // Sätze zum Durchblättern auf der Startseite
-  const QUOTES = [
-    'Train Sim Germany ist kein Spiel, das man nur nebenbei fährt – es ist ein Netz, das jeden Tag von echten Menschen betrieben wird.',
-    'Vom ersten Training als Learning Driver bis ins Stellwerk: Bei uns wächst du mit jeder Fahrt und jedem Rang.',
-    'Echte Bahnhöfe, echte Linien, echter Fahrplan – und eine Community, die pünktlich sein will.',
-    'Jeder Halt, jedes Signal und jede Ansage ist mit Liebe zum Detail gebaut. Und das Netz wächst weiter.',
-  ];
-  // Sätze: alle 7 Sekunden der nächste. Der Knopf in der Mitte ist ein grauer Kreis, um den sich ein roter Ring
-  // füllt – so sieht man, wie lange es noch bis zum nächsten Satz dauert. Pause hält den Ring an.
-  const QUOTE_MS = 7000;
-  const quote = { i: 0, timer: null, paused: false, left: QUOTE_MS, started: 0 };
-  function showQuote(i, dir = 1) {
-    const stage = $('[data-quote-stage]');
-    if (!stage) return;
-    quote.i = (i + QUOTES.length) % QUOTES.length;
-    stage.innerHTML = `<blockquote class="quotes__text" style="--dir:${dir}"><span class="quotes__mark" aria-hidden="true">„</span>${esc(t(QUOTES[quote.i]))}</blockquote>`;
-    const c = $('[data-quote-count]');
-    if (c) c.innerHTML = `<b>${pad(quote.i + 1)}</b> / ${pad(QUOTES.length)}`;
-  }
-  function quoteRing(restart) {
-    const ring = $('[data-quote-play]');
-    if (!ring) return;
-    ring.style.setProperty('--qdur', `${QUOTE_MS}ms`);
-    if (restart) { ring.classList.remove('is-running'); void ring.offsetWidth; }
-    ring.classList.add('is-running');
-    ring.classList.toggle('is-paused', quote.paused || reducedMotion());
-  }
-  function quoteAuto(restart = true) {
-    clearTimeout(quote.timer);
-    if (restart) quote.left = QUOTE_MS;
-    quoteRing(restart);
-    if (quote.paused || reducedMotion()) return;
-    quote.started = Date.now();
-    quote.timer = setTimeout(() => {
-      if (state.page === 'home' && document.visibilityState === 'visible') showQuote(quote.i + 1);
-      quoteAuto(true);
-    }, quote.left);
-  }
-  function quotePause(on) {
-    if (on && !quote.paused) quote.left = Math.max(300, quote.left - (Date.now() - quote.started));
-    quote.paused = on;
-    quoteAuto(false);
-  }
-
-  // Titel: Schiene mit Halten, der nächste Halt wechselt
-  const HERO_STOPS = ['Magdeburg Hbf', 'Halle (Saale) Hbf', 'Leipzig Hbf', 'Lutherstadt Wittenberg', 'Berlin Hbf', 'Frankfurt (Oder)', 'Poznań Główny'];
-  const hero = { i: 4, timer: null };
-  function heroLine() {
-    const box = $('[data-hero-line]');
-    if (!box) return;
-    box.innerHTML = `<span class="hero__rule"></span>${HERO_STOPS.map((s, i) => `<span class="hero__stop${i === hero.i ? ' is-next' : i < hero.i ? ' is-past' : ''}" style="--x:${(i / (HERO_STOPS.length - 1)) * 100}%"><i></i><small>${esc(s)}</small></span>`).join('')}`;
-    const name = $('[data-hero-stop]');
-    if (name) name.textContent = HERO_STOPS[hero.i];
-    clearInterval(hero.timer);
-    if (reducedMotion()) return;
-    hero.timer = setInterval(() => {
-      if (state.page !== 'home' || document.visibilityState !== 'visible') return;
-      hero.i = (hero.i + 1) % HERO_STOPS.length;
-      $$('.hero__stop', box).forEach((el, i) => { el.classList.toggle('is-next', i === hero.i); el.classList.toggle('is-past', i < hero.i); });
-      if (name) { name.classList.remove('is-in'); void name.offsetWidth; name.textContent = HERO_STOPS[hero.i]; name.classList.add('is-in'); }
-    }, 3200);
-  }
-  function heroStars() {
-    const sky = $('[data-stars]');
-    if (!sky || sky.childElementCount) return;
-    let seed = 7;
-    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    sky.innerHTML = Array.from({ length: 70 }, () => `<i style="left:${(rnd() * 100).toFixed(2)}%;top:${(rnd() * 70).toFixed(2)}%;--s:${(1 + rnd() * 2).toFixed(1)}px;--d:${(rnd() * 4).toFixed(2)}s"></i>`).join('');
-  }
+  // Wird von seite.js beim Klick auf den Konto-Knopf aufgerufen. false = keine Karte öffnen.
+  window.tsgKontoOeffnen = () => {
+    if (!state.profile) { openModal('profile'); return false; }
+    const karte = $('#konto-karte');
+    if (karte) karte.innerHTML = kontoKarteHtml();
+    return true;
+  };
+  // Nur der höchste Rang (Chief Engineer) sieht die Symbol-Seite
+  const darfSymbole = () => !!state.profile && rankIdx(state.rank) >= rankIdx('Chief Engineer');
 
   // Lesezeit: rund 200 Wörter pro Minute, mindestens 1 Minute
   const readMinutes = (n) => Math.max(1, Math.round(String(t(n.text || '')).split(/\s+/).filter(Boolean).length / 200));
@@ -6890,18 +4920,18 @@
     return `<a class="nr-row" href="${newsHref(n)}"><span class="nr-meta">${chipOf(n)}<span>${newsDate(n)}</span><span>${readText(n)}</span></span>
       <b class="nr-row__title">${esc(t(n.title))}</b><span class="nr-row__text">${esc(excerpt(t(n.text)))}</span></a>`;
   }
-  // Startseite: die drei neuesten Neuigkeiten als Karten (Datum mit rotem Strich, Titel, Pfeil)
+  // Karte einer Neuigkeit: Bild (leicht durchsichtig, wächst beim Überfahren), Datum mit rotem Strich, Titel, Pfeil.
+  // Das HTML baut neuigkeitKarte() aus bausteine.js (Abschnitt 2).
+  const newsKarte = (n) => window.neuigkeitKarte({
+    link: seitenLink(newsHref(n)), bild: newsImage(n), video: !!n.video,
+    datum: newsDate(n), titel: t(n.title), text: excerpt(t(n.text), 120),
+  });
+  // Startseite: die drei neuesten Neuigkeiten als Karten
   function renderHomeNews() {
     const box = $('[data-home-news]');
     if (!box) return;
     const list = newsItems();
-    if (!list.length) { box.innerHTML = `<p class="empty">${t('Hier gibt es noch keine Neuigkeiten.')}</p>`; return; }
-    box.innerHTML = list.slice(0, 3).map((n) => `<a class="neuigkeit" href="${seitenLink(newsHref(n))}">
-        <span class="neuigkeit-datum">${newsDate(n)}</span>
-        <span class="neuigkeit-titel">${esc(t(n.title))}</span>
-        <span>${esc(excerpt(t(n.text), 110))}</span>
-        <span class="kachel-pfeil">${window.symbol('pfeil')}</span>
-      </a>`).join('');
+    box.innerHTML = list.length ? list.slice(0, 3).map(newsKarte).join('') : `<p class="leer-hinweis">${t('Hier gibt es noch keine Neuigkeiten.')}</p>`;
   }
   // Startseite: „Wichtige Hinweise“ = die nächsten Trainings und die neueste Neuigkeit
   function renderHomeHints() {
@@ -6936,7 +4966,7 @@
     ['Was ist Train Sim Germany?', 'Train Sim Germany ist eine Bahnsimulation auf Roblox. Du fährst Züge nach Fahrplan, fertigst Bahnhöfe ab, begleitest Züge oder stellst im Stellwerk die Fahrstraßen – zusammen mit anderen Spielern auf denselben Servern.'],
     ['Brauche ich Roblox zum Spielen?', 'Ja. Roblox ist kostenlos und läuft auf PC, Mac, Handy, Tablet und Konsole. Über „Auf Roblox spielen“ kommst du direkt ins Spiel.'],
     ['Wie bekomme ich einen höheren Rang?', 'Tritt der Roblox-Gruppe bei – dann startest du als Learning Driver. Weitere Ränge wie Qualified Driver, Platform Staff, Conductor oder Signaller bekommst du in Trainings. Termine stehen unter „Trainings“.'],
-    ['Was bringt mir die Anmeldung auf der Webseite?', 'Mit deinem Roblox-Konto siehst du deinen Rang, bekommst Erinnerungen an Trainings, kannst chatten, Spieler auf ihrer Zugfahrt verfolgen, dich bewerben und deine Statistik ansehen. Wir erhalten nie dein Passwort.'],
+    ['Was bringt mir die Anmeldung auf der Webseite?', 'Mit deinem Roblox-Konto siehst du deinen Rang, bekommst Erinnerungen an Trainings, siehst, wer gerade im Spiel ist, kannst dich bewerben und deine Statistik ansehen. Wir erhalten nie dein Passwort.'],
     ['Wie kann ich im Team mitmachen?', 'Offene Stellen findest du unter „Karriere“ – vom Supervisor bis zum Game Developer. Die Bewerbung läuft direkt hier auf der Webseite.'],
     ['Kostet das Spiel etwas?', 'Nein, Train Sim Germany ist kostenlos.'],
     ['Wo erfahre ich, was es Neues gibt?', 'Unter „Neuigkeiten“ und auf unserem Discord-Server. Dort kannst du auch Fragen stellen und das Team erreichen.'],
@@ -6989,7 +5019,7 @@
     const mid = course.slice(1, -1).reduce((best, x) => (Math.abs(x.min - end / 2) < Math.abs(best.min - end / 2) ? x : best));
     return mid.name;
   }
-  function routeCard(r) {
+  function routeCard_alt(r) {
     const course = routeCourse(r);
     const end = course.length ? course[course.length - 1].min : 0;
     const via = routeVia(course);
@@ -7003,24 +5033,42 @@
       <span class="ln-card__foot"><span class="ln-card__dur">${icon('ph-clock')}${durText(end)}</span><span class="ln-card__km">${fmt(r.km)} km</span><span class="ln-card__go">${t('Details ansehen')}</span></span>
     </a>`;
   }
+  // Farbe einer Linie (Streifen der Karte): S-Bahn grün, Regionalverkehr grau, Fernverkehr schwarz
+  const LINIENFARBE = { s: '#408335', rv: '#646973', fv: '#282D37' };
+  // Linien-Karte wie bei der MVB: Farbstreifen links, Linienzeichen, Start und Ziel, Halte · Fahrzeit · km, Pfeil
+  function routeCard(r) {
+    const course = routeCourse(r);
+    const end = course.length ? course[course.length - 1].min : 0;
+    return `<a class="linien-karte" href="#/netz/${esc(r.no)}" style="--linienfarbe:${LINIENFARBE[lineKind(r.cat)]}">
+      ${lineMark(r.cat, r.line)}
+      <span class="linien-karte-text">
+        <span class="linien-karte-strecke"><span>${esc(r.from)}</span><span>${esc(r.to)}</span></span>
+        <small>${esc(r.no)} · ${t('{n} Halte', { n: course.length || '–' })} · ${durText(end)} · ${fmt(r.km)} km</small>
+      </span>
+      ${window.symbol('pfeil', 'linien-karte-weiter')}
+    </a>`;
+  }
   const NET_FILTERS = [['all', 'Alle'], ['s', 'S-Bahn'], ['rv', 'Regionalverkehr'], ['fv', 'Fernverkehr']];
   function renderNet() {
     if (state.routeNo) { renderRoute(); return; }
     const lines = Object.values(D.lines);
     const stations = new Set(lines.flatMap((L) => L.stops.map(([n]) => n)));
     const km = D.routes.reduce((n, r) => n + (r.km || 0), 0);
+    // Zahlen als Kacheln (Symbol, große Zahl, Beschriftung)
     const stats = $('[data-net-stats]');
     if (stats) {
-      stats.innerHTML = [[D.routes.length, t('Strecken')], [lines.length, t('Linien')], [stations.size, t('Bahnhöfe')], [km, t('Kilometer Strecke')]]
-        .map(([n, label]) => `<div class="sv-stat"><b>${fmt(n)}</b><span>${label}</span></div>`).join('');
+      stats.innerHTML = [[D.routes.length, t('Strecken'), 'route'], [lines.length, t('Linien'), 'ebenen'], [stations.size, t('Bahnhöfe'), 'haltestelle'], [km, t('Kilometer Strecke'), 'karte']]
+        .map(([n, label, sym]) => `<div class="kachel kachel-zahl"><span class="kachel-symbol">${window.symbol(sym)}</span><h3>${fmt(n)}</h3><span class="kachel-text">${label}</span></div>`).join('');
     }
     const f = state.netFilter || 'all';
+    const zahl = (id) => D.routes.filter((r) => id === 'all' || lineKind(r.cat) === id).length;
+    const SYM = { all: 'ebenen', s: 'zug', rv: 'zug', fv: 'zug' };
     const fb = $('[data-net-filter]');
-    if (fb) fb.innerHTML = NET_FILTERS.map(([id, label]) => `<button class="sv-chip${f === id ? ' is-active' : ''}" type="button" data-net-filter-set="${id}">${t(label)}</button>`).join('');
+    if (fb) fb.innerHTML = NET_FILTERS.map(([id, label]) => `<button type="button" role="tab" aria-selected="${f === id}" data-net-filter-set="${id}">${window.symbol(SYM[id])}<span>${t(label)}</span><small>${zahl(id)}</small></button>`).join('');
     const box = $('[data-net-routes]');
     if (box) {
       const list = D.routes.filter((r) => f === 'all' || lineKind(r.cat) === f);
-      box.innerHTML = list.map(routeCard).join('') || `<p class="sv-none">${t('Keine Strecke in dieser Auswahl.')}</p>`;
+      box.innerHTML = list.map(routeCard).join('') || `<p class="leer-hinweis">${t('Keine Strecke in dieser Auswahl.')}</p>`;
     }
   }
   // Eine Strecke: Kopf mit Routennummer und Linie, Daten, dann Hin- und Rückfahrt mit allen Halten, Minuten und Spawnpunkten
@@ -7028,50 +5076,64 @@
     const box = $('[data-route]');
     if (!box) return;
     const r = D.routes.find((x) => x.no === state.routeNo);
-    const back = `<a class="back-pill" href="#/netz">${icon('ph-arrow-left')}${t('Alle Linien')}</a>`;
-    if (!r) { box.innerHTML = `<div class="site-wrap rt-wrap">${back}<h1 class="mega">${t('Strecke nicht gefunden')}</h1></div>`; return; }
+    const krume = $('[data-route-krume]');
+    if (!r) {
+      box.innerHTML = `<p class="leer-hinweis">${t('Strecke nicht gefunden')}</p><p><a class="knopf" href="netz.html">${window.symbol('pfeilLinks')}${t('Alle Strecken')}</a></p>`;
+      return;
+    }
+    if (krume) krume.textContent = `${r.no} · ${t(r.title)}`;
     const L = routeLine(r);
     const course = routeCourse(r);
     const end = course.length ? course[course.length - 1].min : 0;
     const spawns = new Map((r.spawns || []).map(([at, name]) => [at, name]));
     const spawnAt = (n) => [...spawns].find(([at]) => sameStop(n, at));
-    const back2 = course.slice().reverse().map((x) => ({ name: x.name, min: end - x.min }));
+    const rueck = course.slice().reverse().map((x) => ({ name: x.name, min: end - x.min }));
     const k = lineKind(r.cat);
-    const dir = (title, list) => `<section class="rt-dir">
-        <header class="rt-dir__head"><h2>${title}</h2><p>${esc(list[0].name)} ${icon('ph-arrow-right')} ${esc(list[list.length - 1].name)}</p></header>
-        <ol class="rt-stops">${list.map((x, i) => {
-          const sp = spawnAt(x.name);
-          const first = i === 0;
-          const last = i === list.length - 1;
-          return `<li class="${first ? 'is-start' : last ? 'is-end' : ''}${sp ? ' has-spawn' : ''}">
-            <span class="rt-stops__time">${first ? t('ab') : `+${x.min}`}<small>${first ? '0 min' : 'min'}</small></span>
-            <i class="rt-stops__dot" aria-hidden="true"></i>
-            <span class="rt-stops__body"><b>${esc(x.name)}</b>${first ? `<em class="rt-tag">${t('Start')}</em>` : last ? `<em class="rt-tag rt-tag--end">${t('Ziel')}</em>` : ''}
-              ${sp ? `<span class="rt-spawn">${icon('ph-warehouse')}<span>${t('Spawnpunkt')}: <b>${esc(sp[1])}</b></span></span>` : ''}</span>
-          </li>`;
-        }).join('')}</ol>
-      </section>`;
-    const fact = (label, value) => `<div class="sv-stat"><b>${value}</b><span>${label}</span></div>`;
-    box.innerHTML = `<header class="site-head lines-bg rt-hero">
-        <div class="site-wrap">
-          ${back}
-          <div class="rt-hero__top"><span class="rt-hero__no">${esc(r.no)}</span>${lineMark(r.cat, r.line, 'lmark--lg')}</div>
-          <h1 class="mega">${esc(t(r.title))}</h1>
-          <p class="site-head__lead">${t('{kind} von {from} nach {to}.', { kind: t(KIND_NAME[k]), from: `<b>${esc(r.from)}</b>`, to: `<b>${esc(r.to)}</b>` })}${L ? ` ${t('Gefahren wird mit dem {train}, alle {n} Minuten in jede Richtung.', { train: esc(L.train), n: L.every })}` : ''}</p>
+    const richtung = state.routeDir === 1 ? 1 : 0;
+    const liste = richtung === 1 ? rueck : course;
+    // Streckenband wie bei der MVB: Zeit | Band mit Punkt | Halt (Spawnpunkt darunter)
+    const band = liste.map((x, i) => {
+      const sp = spawnAt(x.name);
+      const ende = i === 0 || i === liste.length - 1;
+      return `<li class="${ende ? 'endhalt' : ''}${sp ? ' knoten' : ''}">
+          <span class="strecke-zeit">${i === 0 ? t('ab') : `+${x.min}′`}</span>
+          <span class="strecke-punkt" aria-hidden="true"></span>
+          <span class="strecke-halt"><span class="strecke-name">${esc(x.name)}</span>${sp ? `<span class="strecke-umstiege">${window.symbol('depot')} ${t('Spawnpunkt')}: ${esc(sp[1])}</span>` : ''}</span>
+        </li>`;
+    }).join('');
+    box.innerHTML = `<section class="linie-kopf" style="--linienfarbe:${LINIENFARBE[k]}">
+        ${lineMark(r.cat, r.line, 'lmark--lg')}
+        <div class="linie-kopf-text">
+          <span class="linie-kopf-gruppe">${window.symbol('zug')}${t(KIND_NAME[k])} · ${esc(r.no)}</span>
+          <h2>${esc(t(r.title))}</h2>
+          <div class="linie-fakten">
+            <span>${window.symbol('haltestelle')}${t('{n} Halte', { n: course.length || '–' })}</span>
+            <span>${window.symbol('uhr')}${durText(end)}</span>
+            <span>${window.symbol('route')}${fmt(r.km)} km</span>
+            ${L ? `<span>${window.symbol('echtzeit')}${t('alle {n} Min.', { n: L.every })}</span>` : ''}
+          </div>
         </div>
-      </header>
-      <div class="site-wrap rt-body">
-        <div class="sv-stats sv-stats--4 rt-facts">
-          ${fact(t('Fahrzeit'), durText(end))}${fact(t('Länge'), `${fmt(r.km)} km`)}${fact(t('Halte'), fmt(course.length))}${fact(t('Takt'), L ? t('{n} min', { n: L.every }) : '–')}
+        <div class="linie-kopf-knoepfe"><a class="knopf knopf-klein" href="netz.html">${window.symbol('pfeilLinks')}${t('Alle Strecken')}</a></div>
+      </section>
+      <div class="linie-spalten">
+        <div class="linie-haupt">
+          ${course.length ? `<div class="netz-schalter linie-richtungen" role="tablist" aria-label="${esc(t('Richtung'))}">
+            ${[[0, course], [1, rueck]].map(([nr, l]) => `<button type="button" role="tab" aria-selected="${richtung === nr}" data-route-dir="${nr}">${window.symbol('pfeil')}<span>${esc(l[l.length - 1].name)}</span><small>${t('{n} Halte', { n: l.length })}</small></button>`).join('')}
+          </div>
+          <ol class="linien-strecke" style="--linienfarbe:${LINIENFARBE[k]}">${band}</ol>` : `<p class="leer-hinweis">${t('Für diese Strecke gibt es noch keinen Fahrplan.')}</p>`}
         </div>
-        <p class="rt-meta">${L ? `${icon('ph-train')}<span>${esc(L.train)}</span>` : ''}${r.tag ? `${icon('ph-tag')}<span>${esc(t(r.tag))}</span>` : ''}${spawns.size ? `${icon('ph-warehouse')}<span>${t('{n} Spawnpunkte', { n: spawns.size })}</span>` : ''}</p>
-        <div class="rt-dirs">${course.length ? dir(t('Hinfahrt'), course) + dir(t('Rückfahrt'), back2) : `<p class="sv-none">${t('Für diese Strecke gibt es noch keinen Fahrplan.')}</p>`}</div>
-        <p class="rt-note">${icon('ph-info')}<span>${t('Spawnpunkte sind Depots und Abstellgleise, an denen Züge für diese Strecke ins Spiel kommen. Die Minuten zählen ab der Abfahrt am Start.')}</span></p>
+        <aside class="linie-seitenleiste">
+          <div class="hinweis-kasten">
+            <h2>${window.symbol('info')} ${t('Über die Strecke')}</h2>
+            <p>${t('{kind} von {from} nach {to}.', { kind: t(KIND_NAME[k]), from: `<b>${esc(r.from)}</b>`, to: `<b>${esc(r.to)}</b>` })}${L ? ` ${t('Gefahren wird mit dem {train}, alle {n} Minuten in jede Richtung.', { train: esc(L.train), n: L.every })}` : ''}</p>
+            ${spawns.size ? `<p>${t('Spawnpunkte sind Depots und Abstellgleise, an denen Züge für diese Strecke ins Spiel kommen. Die Minuten zählen ab der Abfahrt am Start.')}</p>` : ''}
+          </div>
+        </aside>
       </div>`;
   }
 
   // Team: alle ab Supervisor aus der Roblox-Gruppe in drei Gruppen (Leitung, Manager, Aufsicht). Jede Karte: Bild auf
-  // zartem Rot, Name, Rang, @Name und ↗ – das öffnet den Chat mit der Person.
+  // zartem Rot, Name, Rang und @Name.
   const TEAM_GROUPS = [
     ['Leitung', ['Chief Engineer', 'Community Director', 'Operation Manager', 'Project Engineer']],
     ['Manager', ['Public Relations Department', 'Signaller Manager', 'Conductor Manager', 'Platform Staff Manager', 'Driver Manager']],
@@ -7079,145 +5141,41 @@
   ];
   function renderTeam() {
     const box = $('[data-team]');
-    const strip = $('[data-team-strip]');
     if (!box) return;
-    if (!chat.staff) { loadStaff().then(() => { if (state.page === 'entwickler') renderTeam(); }); box.innerHTML = loadingHtml(); return; }
-    const list = chat.staff;
-    if (strip) strip.innerHTML = list.filter((p) => p.avatar).slice(0, 14).map((p, i) => `<img src="${esc(p.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="--i:${i}">`).join('');
-    if (!list.length) { box.innerHTML = `<p class="empty">${t('Gerade ist niemand im Team eingetragen.')}</p>`; return; }
+    if (!teamDaten.staff) { loadStaff().then(() => { if (state.page === 'entwickler') renderTeam(); }); box.innerHTML = loadingHtml(); return; }
+    const list = teamDaten.staff;
+    if (!list.length) { box.innerHTML = `<p class="leer-hinweis">${t('Gerade ist niemand im Team eingetragen.')}</p>`; return; }
     const known = new Set(TEAM_GROUPS.flatMap(([, ranks]) => ranks));
     const groups = TEAM_GROUPS.map(([title, ranks]) => [title, list.filter((p) => ranks.includes(p.rank)).sort((a, b) => rankIdx(b.rank) - rankIdx(a.rank))]);
     const rest = list.filter((p) => !known.has(p.rank));
     if (rest.length) groups.push(['Team', rest]);
-    box.innerHTML = groups.filter(([, l]) => l.length).map(([title, l]) => `<section class="team-group">
-        <h2 class="team-group__title">${esc(t(title))}</h2>
-        <div class="team-grid">${l.map((p) => `<a class="team-card" href="#/entwickler/${encodeURIComponent(p.userId)}" aria-label="${esc(t('Steckbrief von {name}', { name: p.displayName || p.username }))}">
-          <span class="team-card__img">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<b>${esc(initials(p.displayName || p.username))}</b>`}</span>
-          <b class="team-card__name">${esc(p.displayName || p.username)}</b>
-          <span class="team-card__role">${esc(p.rank)}</span>
-          <span class="team-card__foot"><small>@${esc(p.username)}</small><span class="team-card__go" aria-hidden="true">${icon('ph-arrow-up-right')}</span></span>
-        </a>`).join('')}</div>
+    const SYM = { Leitung: 'stern', Manager: 'koffer', Aufsicht: 'auge', Team: 'gruppe' };
+    // Jede Gruppe: Überschrift mit Symbol, darunter Karten (Profilbild, Name, Rang, @Name) – ohne Link (kein Steckbrief)
+    box.innerHTML = groups.filter(([, l]) => l.length).map(([title, l]) => `<section class="abschnitt team-gruppe">
+        <div class="abschnitt-kopf"><h2>${window.symbol(SYM[title] || 'gruppe')} ${esc(t(title))}</h2><span class="info-streifen">${l.length === 1 ? t('1 Person') : t('{n} Personen', { n: l.length })}</span></div>
+        <ul class="spieler-liste team-liste">${l.map((p) => {
+          const r = rankOf(p.rank);
+          return `<li><div class="spieler-zeile">
+            ${playerPic(p, 'avatar--lg')}
+            <span class="spieler-text"><b>${esc(p.displayName || p.username)}</b><small>@${esc(p.username)}</small></span>
+            <span class="spieler-rang">${rankPill(r)}<small>${esc(t(p.rank))}</small></span>
+          </div></li>`;
+        }).join('')}</ul>
       </section>`).join('');
-  }
-
-  // ---------- Steckbrief eines Teammitglieds (#/entwickler/<userId>) ----------
-  // Immer sichtbar: Name, Rang, seit wann im Rang, Beitrittsdaten. Den Rest (Über mich, Angaben, Statistik) nur,
-  // wenn die Person ihr Profil bzw. ihre Statistik in den Einstellungen öffentlich gemacht hat. Die Person selbst
-  // sieht alles und kann ihren Steckbrief hier bearbeiten.
-  const team = { members: {}, at: {}, editing: false };
-  const MEMBER_FIELDS = [
-    ['area', 'Bereich im Team', 'z. B. Trainings Signaller', 60],
-    ['motto', 'Motto', 'Ein Satz, der zu dir passt', 120],
-    ['favRoute', 'Lieblingsstrecke', 'z. B. Magdeburg – Berlin', 80],
-    ['favTrain', 'Lieblingszug', 'z. B. Desiro HC', 60],
-    ['languages', 'Sprachen', 'z. B. Deutsch, Englisch', 80],
-    ['timezone', 'Meist online', 'z. B. abends ab 18 Uhr', 40],
-    ['discord', 'Discord', 'z. B. lokfuehrer_max', 40],
-  ];
-  function loadMember(id, force = false) {
-    if (!force && team.members[id] && Date.now() - (team.at[id] || 0) < 60000) return Promise.resolve(team.members[id]);
-    team.at[id] = Date.now();
-    const local = () => {
-      const m = (chat.staff || []).find((x) => String(x.userId) === String(id));
-      return m ? { member: m, basics: {}, own: String(id) === meSub(), public: false, statsPublic: false, profile: null, stats: null, local: true } : { error: 404 };
-    };
-    const job = apiReady()
-      ? api(`/api/team/${encodeURIComponent(id)}`).catch((e) => (e.status === 404 ? { error: 404 } : local()))
-      : loadStaff().then(local);
-    return job.then((r) => {
-      team.members[id] = r;
-      if (state.page === 'entwickler' && state.memberId === String(id)) renderMember();
-      return r;
-    });
-  }
-  const dateLong = (v) => { if (!v) return '–'; const d = new Date(v); return Number.isNaN(+d) ? '–' : dtf({ day: 'numeric', month: 'long', year: 'numeric' }).format(d); };
-  function renderMember() {
-    const box = $('[data-member]');
-    if (!box) return;
-    const id = state.memberId;
-    const r = team.members[id];
-    const back = `<a class="back-pill" href="#/entwickler">${icon('ph-arrow-left')}${t('Das Team')}</a>`;
-    if (!r) { loadMember(id); box.innerHTML = `<div class="site-wrap mb-wrap">${back}${loadingHtml()}</div>`; return; }
-    if (r.error) { box.innerHTML = `<div class="site-wrap mb-wrap">${back}<h1 class="mega">${t('Nicht im Team')}</h1><p class="site-head__lead">${t('Diese Person gehört nicht (mehr) zum Team.')}</p></div>`; return; }
-    const m = r.member;
-    const b = r.basics || {};
-    const rr = rankOf(m.rank);
-    const name = m.displayName || m.username;
-    const p = r.profile || {};
-    const fact = (ic, label, value) => `<div class="mb-fact">${icon(ic)}<span><small>${label}</small><b>${value}</b></span></div>`;
-    const facts = [
-      fact('ph-identification-badge', t('Rang'), esc(m.rank)),
-      fact('ph-calendar-blank', t('Im Rang seit'), b.rankSince ? dateLong(b.rankSince) : t('noch nicht bekannt')),
-      fact('ph-user-plus', t('Roblox-Konto seit'), dateLong(b.robloxJoined)),
-      fact('ph-game-controller', t('Zum ersten Mal gespielt'), dateLong(b.firstPlayed)),
-      ...(b.lastPlayed ? [fact('ph-timer', t('Zuletzt gespielt'), agoText(b.lastPlayed))] : []),
-      ...(b.appSince ? [fact('ph-sign-in', t('In der App seit'), dateLong(b.appSince))] : []),
-    ].join('');
-    const details = MEMBER_FIELDS.filter(([k]) => p[k]).map(([k, label]) => `<div><dt>${t(label)}</dt><dd>${esc(p[k])}</dd></div>`).join('');
-    const st = r.stats;
-    const stats = st ? `<section class="mb-sec"><h2>${t('Im Spiel')}</h2><div class="mb-stats">
-        <div><b>${fmt(Math.round((st.minutes || 0) / 60))}</b><span>${t('Stunden gespielt')}</span></div>
-        <div><b>${fmt(st.trips || 0)}</b><span>${t('Fahrten')}</span></div>
-        <div><b>${fmt(Math.round(st.km || 0))}</b><span>${t('Kilometer')}</span></div>
-        <div><b>${st.trips ? `${Math.round(((st.punctual || 0) / st.trips) * 100)} %` : '–'}</b><span>${t('pünktlich')}</span></div>
-      </div></section>` : '';
-    const hidden = !r.own && !r.public;
-    const edit = r.own && team.editing ? `<form class="mb-edit" data-member-form novalidate>
-        <div class="f"><label class="f__label" for="mb-about">${t('Über mich')}</label><textarea id="mb-about" name="about" maxlength="600" rows="4" placeholder="${esc(t('Wer bist du, was machst du im Team?'))}">${esc(p.about || '')}</textarea></div>
-        <div class="mb-edit__grid">${MEMBER_FIELDS.map(([k, label, ph, max]) => `<div class="f"><label class="f__label" for="mb-${k}">${t(label)}</label><input id="mb-${k}" name="${k}" maxlength="${max}" value="${esc(p[k] || '')}" placeholder="${esc(t(ph))}"></div>`).join('')}</div>
-        <p class="cr-side__small">${r.public ? t('Dein Profil ist öffentlich – alle sehen deinen Steckbrief.') : t('Dein Profil ist privat – andere sehen nur Rang und Beitrittsdaten.')} <a href="#/einstellungen">${t('In den Einstellungen ändern')}</a></p>
-        <div class="mb-edit__btns"><button class="site-btn site-btn--ghost" type="button" data-member-cancel>${t('Abbrechen')}</button><button class="site-btn site-btn--brand" type="submit">${icon('ph-check')}${t('Speichern')}</button></div>
-      </form>` : '';
-    box.innerHTML = `<header class="site-head lines-bg mb-hero">
-        <div class="site-wrap">
-          ${back}
-          <div class="mb-head">
-            <span class="mb-pic" style="--rc:${rr.color}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="" referrerpolicy="no-referrer">` : `<b>${esc(initials(name))}</b>`}</span>
-            <div class="mb-head__text">
-              <p class="cr-eyebrow">${esc(m.rank)}</p>
-              <h1 class="mega">${esc(name)}</h1>
-              <p class="mb-head__user">@${esc(m.username)}${p.motto && !hidden ? ` · „${esc(p.motto)}“` : ''}</p>
-              <div class="mb-head__btns">
-                ${r.own ? `<button class="site-btn site-btn--brand" type="button" data-member-edit>${icon('ph-pencil-simple')}${t('Steckbrief bearbeiten')}</button>`
-                  : `<a class="site-btn site-btn--brand" href="#/chat/an/${encodeURIComponent(m.userId)}">${icon('ph-paper-plane-tilt')}${t('Anschreiben')}</a>`}
-                <a class="site-btn site-btn--ghost" href="https://www.roblox.com/users/${encodeURIComponent(m.userId)}/profile" target="_blank" rel="noopener">${t('Roblox-Profil')}${icon('ph-arrow-up-right')}</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-      <div class="site-wrap mb-body">
-        ${edit}
-        <section class="mb-sec"><h2>${t('Das Wichtigste')}</h2><div class="mb-facts">${facts}</div></section>
-        ${hidden ? `<p class="cr-note">${icon('ph-lock')}<span>${t('{name} hat das Profil nicht öffentlich gemacht. Zu sehen sind nur Rang und Beitrittsdaten.', { name: esc(name) })}</span></p>` : ''}
-        ${!hidden && (p.about || details) ? `<section class="mb-sec"><h2>${t('Steckbrief')}</h2>${p.about ? `<p class="mb-about">${esc(p.about)}</p>` : ''}${details ? `<dl class="cr-dl">${details}</dl>` : ''}</section>` : ''}
-        ${!hidden && !p.about && !details && r.own && !team.editing ? `<p class="cr-note">${icon('ph-info')}<span>${t('Dein Steckbrief ist noch leer. Tippe auf „Steckbrief bearbeiten“.')}</span></p>` : ''}
-        ${stats}
-      </div>`;
-  }
-  async function saveMember(form) {
-    const body = Object.fromEntries(['about', ...MEMBER_FIELDS.map(([k]) => k)].map((k) => [k, form.elements[k].value.trim()]));
-    const btn = $('button[type="submit"]', form);
-    btn.disabled = true;
-    try {
-      await api('/api/team/me', { method: 'PUT', body });
-      team.editing = false;
-      await loadMember(state.memberId, true);
-      toast(t('Steckbrief gespeichert'));
-    } catch (e) {
-      btn.disabled = false;
-      toast(e.status === 400 ? t('Bitte prüfe den Discord-Namen (nur Buchstaben, Zahlen, Punkt und _).') : e.status === 403 ? t('Nur Teammitglieder haben einen Steckbrief.') : t('Speichern hat nicht geklappt. Bitte versuch es noch einmal.'));
-    }
   }
 
   // Neuigkeit als eigene Seite: Kategorie, großer Titel, Datum, Autor, Lesezeit, Bild/Video, Text, Knöpfe, Teilen
   function renderArticle() {
     const box = $('[data-article]');
+    const krume = $('[data-article-krume]');
     const n = newsItems().find((x) => String(x.id) === String(state.newsId));
+    const zurueck = `<p class="artikel-ende"><a class="knopf" href="neuigkeiten.html">${window.symbol('pfeilLinks')}${t('Alle Neuigkeiten')}</a></p>`;
     if (!n) {
-      box.innerHTML = `<div class="site-wrap article__head"><a class="back-pill" href="#/news">${icon('ph-arrow-left')}${t('Alle Neuigkeiten')}</a><h1 class="article__title">${t('Diese Neuigkeit gibt es nicht mehr.')}</h1></div>`;
+      box.innerHTML = `<p class="leer-hinweis">${t('Diese Neuigkeit gibt es nicht mehr.')}</p>${zurueck}`;
       return;
     }
+    if (krume) krume.textContent = excerpt(t(n.title), 60);
+    document.title = `${t(n.title)} – Train Sim Germany`;
     const url = new URL(seitenLink(newsHref(n)), location.href).href;
     const share = [
       ['x', 'X', `https://x.com/intent/post?text=${encodeURIComponent(t(n.title))}&url=${encodeURIComponent(url)}`, 'si-x'],
@@ -7226,113 +5184,23 @@
       ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, 'si-facebook'],
     ];
     const others = newsItems().filter((x) => x.id !== n.id).slice(0, 3);
-    box.innerHTML = `<div class="site-wrap article__head">
-        <a class="back-pill" href="#/news">${icon('ph-arrow-left')}${t('Alle Neuigkeiten')}</a>
-        ${chipOf(n)}
-        <h1 class="article__title">${esc(t(n.title))}</h1>
-        <p class="article__meta"><span>${newsDate(n)}</span>${n.author ? `<span>${t('Von {name}', { name: esc(n.author) })}</span>` : ''}<span>${icon('ph-clock')}${readText(n)}</span>${n.edited ? `<span>${t('bearbeitet')}</span>` : ''}</p>
-      </div>
-      <div class="site-wrap article__media">${mediaHtml(n)}</div>
-      <div class="site-wrap site-wrap--narrow article__body">
+    // Aufbau wie eine Meldung der MVB: Datum, große Überschrift, Bild (mit ©), Text, Knopf zurück
+    box.innerHTML = `<p class="datum-zeile">${newsDate(n)}${n.author ? ` · ${t('Von {name}', { name: esc(n.author) })}` : ''} · ${readText(n)}${n.edited ? ` · ${t('bearbeitet')}` : ''}</p>
+      <h1 class="artikel-titel">${esc(t(n.title))}</h1>
+      ${mediaHtml(n)}
+      <div class="uebernommener-text">
         ${String(t(n.text)).split(/\n{2,}/).map((para) => `<p>${esc(para)}</p>`).join('')}
-        <div class="article__btns">${newsButtons(n)}</div>
-        ${n.remote && isMine(n.authorId) ? `<div class="article__own"><button class="btn btn--soft" type="button" data-news-edit="${esc(n.id)}">${icon('ph-pencil-simple')}${t('Bearbeiten')}</button><button class="btn btn--danger" type="button" data-news-del="${esc(n.id)}">${icon('ph-trash')}${t('Löschen')}</button></div>` : ''}
-        <div class="article__share"><b>${t('Beitrag teilen')}</b><span>
-          ${share.map(([k, name, href, ic]) => `<a class="share-btn" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(t('Auf {name} teilen', { name }))}" data-share="${k}">${icon(ic)}</a>`).join('')}
-          <button class="share-btn" type="button" data-copy="${esc(url)}" aria-label="${esc(t('Link kopieren'))}">${icon('ph-link')}</button>
-          ${navigator.share ? `<button class="share-btn" type="button" data-share-native="${esc(url)}" data-share-title="${esc(t(n.title))}" aria-label="${esc(t('Teilen'))}">${icon('ph-share-network')}</button>` : ''}
-        </span></div>
+        <div class="artikel-knoepfe">${newsButtons(n)}</div>
       </div>
-      ${others.length ? `<div class="site-wrap article__more"><div class="mega-head"><h2 class="display">${t('Weitere Neuigkeiten')}</h2><a class="more-link" href="#/news">${t('Alle Beiträge')}${icon('ph-arrow-right')}</a></div>
-        <div class="nr-cards">${others.map((x) => newsTile(x, 'card')).join('')}</div></div>` : ''}`;
-  }
-
-  // ---------- Seitenwechsel: Streifen wischen über den Bildschirm, dann Ladebildschirm mit Logo ----------
-  const PAGE_NAMES = {
-    home: 'Train Sim Germany', netz: 'Unser Netz', server: 'Server', news: 'Neuigkeiten', karriere: 'Karriere', faq: 'Fragen', entwickler: 'Das Team',
-    trainings: 'Trainings', chat: 'Chat', spieler: 'Spieler', statistiken: 'Statistiken', einstellungen: 'Einstellungen',
-  };
-  const loaderState = { busy: false, timers: [] };
-  const LOADER_HOLD = 2000;
-  // Ladebildschirm beim Seitenwechsel. Optionen:
-  //   sub     – kleine Zeile unter dem Namen (z. B. die ganze Server-ID)
-  //   steps   – Schritte unter der Leiste („Lade Spieler …“) mit geschätzter Restzeit
-  //   ready   – Promise: ausgefädelt wird erst, wenn die Daten da sind (höchstens 8 Sekunden)
-  //   theme   – 'vip' (Rot wird nach dem Einfädeln zu Dunkelblau) oder 'member' (Rot wird zu Hellblau)
-  //   avatar  – Profilbild in der Mitte über dem Namen (Teammitglied)
-  function playLoader(text, swap, { splash = false, sub = '', steps = null, ready = null, theme = '', avatar = '' } = {}) {
-    const el = $('[data-loader]');
-    if (!el || reducedMotion() || loaderState.busy) { swap(); return; }
-    loaderState.busy = true;
-    loaderState.timers.forEach(clearTimeout);
-    loaderState.timers = [];
-    const name = $('[data-loader-name]', el);
-    if (name) name.innerHTML = String(text).split('').map((ch, i) => `<span style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
-    const subEl = $('[data-loader-sub]', el);
-    if (subEl) { subEl.textContent = sub; subEl.hidden = !sub; }
-    const pic = $('[data-loader-avatar]', el);
-    if (pic) { pic.hidden = !avatar; if (avatar) pic.src = avatar; else pic.removeAttribute('src'); }
-    const status = $('[data-loader-status]', el);
-    if (status) { status.textContent = ''; status.hidden = !steps; }
-    el.className = 'loader';
-    el.style.removeProperty('--p');
-    if (theme) el.classList.add(`is-${theme}`);
-    if (avatar) el.classList.add('is-person');
-    if (steps) el.classList.add('is-steps');
-    el.hidden = false;
-    void el.offsetWidth;
-    // Einfädeln: Streifen gelb, hellrot, rot von rechts (beim Öffnen der Seite liegt alles schon da)
-    el.classList.add(splash ? 'is-splash' : 'is-in');
-    const at = (ms, fn) => loaderState.timers.push(setTimeout(fn, ms));
-    const cover = splash ? 0 : 560;
-    const start = Date.now();
-    let done = !ready;
-    if (ready) Promise.resolve(ready).catch(() => {}).finally(() => { done = true; });
-    at(cover, () => { try { swap(); } finally { el.classList.add('is-loading'); navTone(); } });
-    // Nach dem Einfädeln wechselt die Farbe (VIP: Dunkelblau, Teammitglied: Hellblau)
-    if (theme) at(cover + 250, () => el.classList.add('is-shift'));
-    const finish = () => {
-      el.classList.add('is-out');
-      at(900, () => { el.hidden = true; el.className = 'loader'; loaderState.busy = false; });
-    };
-    if (!steps) { at(cover + LOADER_HOLD, finish); return; }
-    // Schritte: Fortschritt nach Zeit, der letzte wartet auf die Daten; dazu „noch ca. … Sek.“
-    const total = LOADER_HOLD + cover;
-    const tick = () => {
-      const ms = Date.now() - start;
-      const f = Math.min(done ? 1 : 0.92, ms / total);
-      const i = Math.min(steps.length - 1, Math.floor(f * steps.length));
-      el.style.setProperty('--p', `${Math.round(f * 100)}%`);
-      const left = Math.max(0, Math.ceil((total - ms) / 1000));
-      status.innerHTML = `<b>${esc(steps[i])}</b><span>${f >= 1 ? t('Fertig') : left > 0 ? t('noch ca. {n} Sek.', { n: left }) : t('gleich fertig …')}</span>`;
-      if ((f >= 1 && ms >= total) || ms > 8000) { el.style.setProperty('--p', '100%'); at(250, finish); return; }
-      at(120, tick);
-    };
-    tick();
-  }
-  const loaderText = (page) => t(PAGE_NAMES[page] || 'Train Sim Germany');
-  // Server: ID statt nur „Server“, Schritte beim Laden; private Server als „VIP – ID“ auf Dunkelblau
-  function serverLoader(id) {
-    const ls = liveServer(id);
-    const demo = !liveMode() && serverById(id);
-    const vip = !!((ls && ls.private) || (demo && demo.type === 'vip'));
-    const ready = liveMode() ? loadLiveDetail(id, true) : null;
-    return {
-      text: vip ? `VIP – ${shortId(id).toUpperCase()}` : t('Server {id}', { id: shortId(id) }),
-      opts: {
-        sub: String(id), ready, theme: vip ? 'vip' : '',
-        steps: [t('Verbinde mit dem Server …'), t('Lade Spieler …'), t('Lade Spieldaten …'), t('Lade Züge und Fahrpläne …')],
-      },
-    };
-  }
-  // Teammitglied: Profilbild in der Mitte, Name darunter, Rot wird zu Hellblau
-  function memberLoader(id) {
-    const m = (chat.staff || []).find((x) => String(x.userId) === String(id));
-    const ready = loadMember(id);
-    return {
-      text: m ? m.displayName || m.username : t('Steckbrief'),
-      opts: { sub: m ? m.rank : '', avatar: m && m.avatar ? m.avatar : '', theme: 'member', ready, steps: [t('Lade Steckbrief …'), t('Lade Rang und Beitritt …'), t('Lade Statistik …')] },
-    };
+      ${n.remote && isMine(n.authorId) ? `<p class="artikel-knoepfe"><button class="knopf knopf-klein" type="button" data-news-edit="${esc(n.id)}">${window.symbol('bearbeiten')}${t('Bearbeiten')}</button><button class="knopf knopf-klein knopf-umrandet" type="button" data-news-del="${esc(n.id)}">${window.symbol('muelleimer')}${t('Löschen')}</button></p>` : ''}
+      <div class="artikel-teilen"><b>${t('Beitrag teilen')}</b>
+        ${share.map(([k, name, href, ic]) => `<a class="symbol-knopf" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(t('Auf {name} teilen', { name }))}" data-share="${k}">${icon(ic)}</a>`).join('')}
+        <button class="symbol-knopf" type="button" data-copy="${esc(url)}" aria-label="${esc(t('Link kopieren'))}">${window.symbol('link')}</button>
+        ${navigator.share ? `<button class="symbol-knopf" type="button" data-share-native="${esc(url)}" data-share-title="${esc(t(n.title))}" aria-label="${esc(t('Teilen'))}">${window.symbol('teilen')}</button>` : ''}
+      </div>
+      ${zurueck}
+      ${others.length ? `<section class="abschnitt"><div class="abschnitt-kopf"><h2>${t('Weitere Neuigkeiten')}</h2><a class="knopf knopf-klein" href="neuigkeiten.html">${t('Alle Neuigkeiten')}</a></div>
+        <div class="neuigkeiten-raster">${others.map(newsKarte).join('')}</div></section>` : ''}`;
   }
 
   // ---------- Bindings ----------
@@ -7347,7 +5215,7 @@
   }
 
   // ---------- Routing ----------
-  const PAGES = ['home', 'trainings', 'news', 'server', 'spieler', 'chat', 'karriere', 'statistiken', 'einstellungen', 'netz', 'faq', 'entwickler'];
+  const PAGES = ['home', 'trainings', 'news', 'server', 'spieler', 'karriere', 'statistiken', 'einstellungen', 'netz', 'faq', 'entwickler'];
   // Die App heißt überall nur „Train Sim Germany“
   const TITLES = Object.fromEntries(PAGES.map((p) => [p, 'Train Sim Germany']));
   const RENDER = {
@@ -7359,8 +5227,7 @@
     news() { if (state.newsId) renderArticle(); else renderNewsPage(); },
     netz() { renderNet(); },
     faq() { renderFaq('page'); },
-    entwickler() { if (state.memberId) renderMember(); else renderTeam(); },
-    chat() { renderChat(); },
+    entwickler() { renderTeam(); },
     karriere() { renderCareer(); },
     trainings() { renderTrainings(); },
     server() {
@@ -7369,7 +5236,7 @@
       renderServers();
       renderPservers();
     },
-    spieler() { renderPlayers(); loadTracked(); },
+    spieler() { renderPlayers(); ladeSpielerOnline(); },
     statistiken() { renderStatsKpis(); renderChart(); renderBars(); loadGameStats(); },
     einstellungen() { renderSettings(); },
   };
@@ -7390,48 +5257,16 @@
     const jobView = !jobId ? null : jobId === 'pruefen' ? 'review' : jobId === 'verwalten' ? 'manage' : sub2 === 'bewerbung' ? 'mine' : jobApply ? 'apply' : 'detail';
     const reviewId = jobId === 'pruefen' ? (sub2 || null) : null;
     const serverId = page === 'server' && sub ? decodeURIComponent(sub) : null;
-    const memberId = page === 'entwickler' && sub ? decodeURIComponent(sub) : null;
     const routeNo = page === 'netz' && sub ? decodeURIComponent(sub).toUpperCase() : null;
     // Neuigkeit als eigene Seite: #/news/<id>
     const newsId = page === 'news' && sub ? decodeURIComponent(sub) : null;
-    const chatSub = page === 'chat' ? (sub || '') : null;
-    const NEW_VIEWS = { spieler: 'new-dm', gruppe: 'new-group', server: 'new-server', anfrage: 'new-ticket', beitreten: 'join' };
-    let chatView = chatSub === null ? null : { '': 'mine', anfragen: 'queue', team: 'team', gruppen: 'public', moderation: 'mod', discord: 'discord', neu: 'new', an: 'direct' }[chatSub] || 'conv';
-    if (chatView === 'new' && NEW_VIEWS[sub2]) chatView = NEW_VIEWS[sub2];
-    // Beitreten: Code aus dem Link gleich prüfen
-    if (chatView === 'join') {
-      const code = inviteCodeOf(new URLSearchParams(query || '').get('code') || '');
-      if (code && code !== invite.code) {
-        Object.assign(invite, { code, preview: null });
-        adresseErsetzen('#/chat/neu/beitreten');
-        setTimeout(() => { const f = $('form[data-invite-join]'); if (f) joinSubmit(f); }, 60);
-      }
-    }
-    if (chatView === 'conv' && sub2 === 'info') chatView = 'info';
-    const chatArg = chatView === 'direct' ? (sub2 || '') : ['conv', 'info'].includes(chatView) ? chatSub : null;
-    // Server: #/chat/<id>?k=<kanal> öffnet den Kanal (z. B. aus einer Benachrichtigung)
-    const kParam = chatView === 'conv' ? new URLSearchParams(query || '').get('k') : null;
-    if (kParam && /^[\w-]{1,30}$/.test(kParam) && chat.ch[chatArg] !== kParam) {
-      chat.ch[chatArg] = kParam;
-      store.set('tsg-ch', chat.ch);
-      const cc = chat.conv[chatArg];
-      if (cc && !cc.error && cc.community) { Object.assign(cc, { channel: kParam, messages: [], switching: true }); if (state.chatArg === chatArg && state.chatView === 'conv') { renderChat(); openConv(chatArg); } }
-    }
-    if (chatView !== state.chatView || chatArg !== state.chatArg) { chat.side = false; chat.cmq = ''; chat.sideAuto = chatView === 'conv' && !kParam ? chatArg : null; }
     const settingsSub = page === 'einstellungen' ? (sub || '') : '';
-    const changed = page !== state.page || newsId !== state.newsId || jobId !== state.jobId || jobApply !== state.jobApply || serverId !== state.serverId || memberId !== state.memberId || routeNo !== state.routeNo
-      || jobView !== state.jobView || reviewId !== state.reviewId || chatView !== state.chatView || chatArg !== state.chatArg
+    const changed = page !== state.page || newsId !== state.newsId || jobId !== state.jobId || jobApply !== state.jobApply || serverId !== state.serverId || routeNo !== state.routeNo
+      || jobView !== state.jobView || reviewId !== state.reviewId
       || settingsSub !== (state.settingsSub || '');
-    if (chatView && chatView !== state.chatView && ['mine', 'queue'].includes(chatView)) chat.at = 0;
-    if (chatView === 'public' && state.chatView !== 'public') chat.pubAt = 0;
-    if (chatView === 'mod' && state.chatView !== 'mod') chat.modAt = 0;
-    if (chatView === 'new-dm' && state.chatView !== 'new-dm') chat.found = null;
-    if (['new-group', 'new-server'].includes(chatView) && state.chatView !== chatView) chat.members = [];
-    if (chatView === 'new-server' || (page === 'server' && !serverId)) loadPservers(true);
+    if (page === 'server' && !serverId) loadPservers(true);
     // Server-Details beim Öffnen frisch laden (wer gerade in welchem Team ist)
     if (page === 'server' && liveMode()) { if (serverId) loadLiveDetail(serverId, serverId !== state.serverId && Date.now() - (live.detailAt[serverId] || 0) > 3000); else loadLive(); }
-    // Info öffnen: Gespräch frisch laden (Mitglieder, Rechte)
-    if (chatView === 'info' && chatArg && chat.conv[chatArg] && !chat.conv[chatArg].error) openConv(chatArg);
     if (reviewId !== state.reviewId) review.answers = 'all';
     // Liste beim Öffnen frisch laden (neue Bewerbungen von anderen Geräten)
     if (jobView === 'review' && !reviewId && state.jobView !== 'review') review.at = 0;
@@ -7441,21 +5276,12 @@
     state.jobApply = jobApply;
     state.jobView = jobView;
     state.reviewId = reviewId;
-    if (memberId !== state.memberId) team.editing = false;
     state.serverId = serverId;
-    state.memberId = memberId;
     state.routeNo = routeNo;
     state.newsId = newsId;
-    state.chatView = chatView;
-    state.chatArg = chatArg;
     state.settingsSub = settingsSub;
-    // Gespräch aus dem Speicher: gleich auf neuen Stand bringen
-    if (chatView === 'conv' && chat.conv[chatArg] && !chat.conv[chatArg].error && changed) {
-      if (chat.conv[chatArg].updated) openConv(chatArg, { since: chat.conv[chatArg].updated });
-    }
     document.body.dataset.page = page;
-    document.body.dataset.chatView = chatView || '';
-    const view = serverId ? 'server-detail' : newsId ? 'news-article' : memberId ? 'member' : routeNo ? 'net-route' : page;
+    const view = serverId ? 'server-detail' : newsId ? 'news-article' : routeNo ? 'net-route' : page;
 
     $$('.page').forEach((p) => { p.hidden = p.dataset.page !== view; });
     $$('[data-nav]').forEach((a) => {
@@ -7466,17 +5292,8 @@
     closeModal();
     RENDER[page]();
     bind();
-    if (changed) window.scrollTo({ top: chatView === 'conv' ? document.body.scrollHeight : 0, behavior: 'instant' });
-    chatPoll();
-    if (chatView === 'mine' || chatView === 'queue') loadChats();
+    if (changed) window.scrollTo({ top: 0, behavior: 'instant' });
     if (['home', 'karriere', 'trainings', 'news'].includes(page)) refreshOnEnter(page);
-    // Aus einer Benachrichtigung: #/spieler?invite=<id> öffnet die Einladung
-    const inviteId = new URLSearchParams(query || '').get('invite');
-    if (page === 'spieler' && inviteId && sessionToken()) {
-      adresseErsetzen('#/spieler');
-      delete invites[inviteId];
-      openModal('invite', inviteId);
-    }
     // Aus einer Benachrichtigung: #/trainings?t=<id> öffnet das Training
     const openId = new URLSearchParams(query || '').get('t');
     if (page === 'trainings' && openId) {
@@ -7487,8 +5304,7 @@
 
   // Teil hinter dem # hat sich geändert (z. B. anderer Server): Inhalt neu zeichnen – ohne Ladebildschirm
   function navigate() {
-    navClose();
-    darstellungOeffnen(false);
+    if (window.tsgKartenSchliessen) window.tsgKartenSchliessen();
     route();
   }
 
@@ -7505,7 +5321,6 @@
   }
   let menuCloseTimer = null;
   function closeMenu() {
-    navClose();
     if (!menu || menu.hidden || menuCloseTimer) return;
     document.body.classList.remove('menu-open');
     $$('[data-menu-open]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
@@ -7521,49 +5336,21 @@
     $$('[data-link]').forEach((a) => { if (D.links[a.dataset.link]) a.href = D.links[a.dataset.link]; });
     $$('[data-me-name]').forEach((el) => { el.textContent = D.me.name; });
 
-    $('.skip-link')?.addEventListener('click', (e) => { e.preventDefault(); $('#main').focus(); });
+    
 
     $$('[data-menu-open]').forEach((b) => b.addEventListener('click', openMenu));
     $$('[data-menu-close]').forEach((b) => b.addEventListener('click', closeMenu));
     $$('[data-modal-close]').forEach((b) => b.addEventListener('click', closeModal));
+    // Klick auf den dunklen Hintergrund (nicht aufs Fenster) schließt das Fenster
+    modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); closeModal(); } });
 
-
-    // Leiste oben: Menü und Konto als zweite Leiste, schließen mit Esc, Klick daneben oder Seitenwechsel
-    document.addEventListener('click', (e) => {
-      if (e.target.closest('[data-nav-me]')) { navOpen('account'); return; }
-      if (e.target.closest('[data-nav-menu]')) { navOpen('menu'); return; }
-      if (navMode && (!navRoot.contains(e.target) || e.target.closest('.nav__panel a, .nav__panel button'))) navClose();
-    });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') navClose(); });
 
     // Teilen über das System (Handy)
     document.addEventListener('click', (e) => {
       const el = e.target.closest('[data-share-native]');
       if (el) navigator.share({ title: el.dataset.shareTitle, url: el.dataset.shareNative }).catch(() => {});
     });
-
-    // Darstellungs-Karte: Knopf öffnet/schließt sie, Klick daneben schließt sie
-    document.addEventListener('click', (e) => {
-      const karte = $('[data-darstellung-karte]');
-      if (!karte) return;
-      if (e.target.closest('[data-nav-darstellung]')) { darstellungOeffnen(karte.hidden); return; }
-      if (!karte.hidden && !e.target.closest('[data-darstellung-karte]')) darstellungOeffnen(false);
-    });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') darstellungOeffnen(false); });
-
-    // Leiste beim Herunterscrollen ausblenden, beim Hochscrollen wieder zeigen (wie bei der MVB)
-    const topbar = $('[data-topbar]');
-    let letzteScrollPosition = window.scrollY;
-    window.addEventListener('scroll', () => {
-      const position = window.scrollY;
-      // Erst ab 5 Pixeln reagieren, sonst flackert es
-      if (!topbar || Math.abs(position - letzteScrollPosition) < 5) return;
-      const nachUnten = position > letzteScrollPosition;
-      const karteOffen = !!navMode || !$('[data-darstellung-karte]').hidden;
-      topbar.classList.toggle('versteckt', nachUnten && position > 120 && !karteOffen);
-      letzteScrollPosition = position;
-    }, { passive: true });
 
     // Suche: beim Tippen die Treffer neu zeigen
     document.addEventListener('input', (e) => {
@@ -7662,7 +5449,7 @@
 
     // Server-Details: Tabs, Filter, Zug- und Bahnhofsdialog
     document.addEventListener('click', (e) => {
-      const el = e.target.closest('[data-board-cat], [data-board-earlier], [data-board-later], [data-trip-mid], [data-sd-tab], [data-sd-cat], [data-sd-role], [data-trip], [data-station], [data-modal-back], [data-server-people], [data-player], [data-track]');
+      const el = e.target.closest('[data-board-cat], [data-board-earlier], [data-board-later], [data-trip-mid], [data-sd-tab], [data-sd-cat], [data-sd-role], [data-trip], [data-station], [data-modal-back], [data-server-people], [data-player]');
       if (!el) return;
       const ds = el.dataset;
       const inModal = !!el.closest('[data-modal]');
@@ -7677,13 +5464,12 @@
       else if (ds.station) openModal('station', ds.station, { stack: inModal });
       else if (ds.serverPeople) openModal('server-players', ds.serverPeople, { stack: inModal });
       else if (ds.player) openModal('player', ds.player, { stack: inModal });
-      else if (ds.track) setTracked(ds.track, !isTracked(ds.track));
       else if ('modalBack' in ds && modalStack.length) {
         const prev = modalStack.pop();
         modalView = prev;
         $('[data-modal-title]').textContent = modalTitle(prev);
         $('[data-modal-body]').innerHTML = modalBody(prev.name, prev.arg);
-        $('.sheet-modal__panel', modal).scrollTop = 0;
+        $('[data-modal-panel]', modal).scrollTop = 0;
       }
     });
 
@@ -7699,12 +5485,18 @@
     $('[data-day-next]')?.addEventListener('click', () => tabs.scrollBy({ left: 240, behavior: 'smooth' }));
     $('[data-all-toggle]')?.addEventListener('click', () => { state.showAll = !state.showAll; renderTrainings(); });
 
-    // Spieler suchen
-    document.addEventListener('submit', (e) => {
-      const f = e.target.closest('[data-player-search]');
-      if (!f) return;
-      e.preventDefault();
-      findTrackPlayer(f);
+    // Netz: Richtung einer Strecke wechseln (Hin- und Rückfahrt)
+    document.addEventListener('click', (e) => {
+      const knopf = e.target.closest('[data-route-dir]');
+      if (!knopf) return;
+      state.routeDir = Number(knopf.dataset.routeDir);
+      renderRoute();
+    });
+    // Spieler-Seite: Suchfeld filtert die Liste sofort
+    document.addEventListener('input', (e) => {
+      if (!e.target.matches('[data-spieler-suche]')) return;
+      pl.suche = e.target.value;
+      renderPlayers();
     });
 
     // Server
@@ -7810,399 +5602,11 @@
       state.netFilter = b.dataset.netFilterSet;
       renderNet();
     });
-    // Steckbrief bearbeiten
-    document.addEventListener('click', (e) => {
-      if (e.target.closest('[data-member-edit]')) { team.editing = true; renderMember(); const f = $('[data-member-form] textarea'); if (f) f.focus(); }
-      else if (e.target.closest('[data-member-cancel]')) { team.editing = false; renderMember(); }
-    });
-    document.addEventListener('submit', (e) => {
-      const f = e.target.closest('form[data-member-form]');
-      if (!f) return;
-      e.preventDefault();
-      saveMember(f);
-    });
     // YouTube erst nach dem Antippen laden
     document.addEventListener('click', (e) => {
       const b = e.target.closest('[data-youtube]');
       if (!b) return;
       b.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.youtube)}?autoplay=1&rel=0" title="${esc(t('Video'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-    });
-    // Server: Kanäle wechseln, bearbeiten, Kategorien
-    document.addEventListener('click', async (e) => {
-      const el = e.target.closest('[data-cm-browse], [data-cm-ch], [data-cm-edit], [data-cm-new], [data-cm-cat-new], [data-cm-cat-edit], [data-cm-cat], [data-cm-side-open], [data-cm-side-close], [data-cm-convert], [data-cm-go], [data-ch-move], [data-ch-del], [data-cat-move], [data-cat-del]');
-      if (!el) return;
-      const ds = el.dataset;
-      const id = state.chatArg;
-      const c = id && chat.conv[id];
-      if (ds.cmConvert !== undefined) {
-        if (confirm(t('Diese Gruppe in einen Server mit Kanälen umwandeln? Das lässt sich nicht rückgängig machen.'))) await saveLayout(ds.cmConvert, { convert: true }, t('Jetzt ein Server mit Kanälen'));
-        return;
-      }
-      if (!c || c.error) return;
-      if (ds.cmSideOpen !== undefined || ds.cmSideClose !== undefined) {
-        chat.side = ds.cmSideOpen !== undefined;
-        const box = $('[data-cm]');
-        if (box) box.classList.toggle('is-open', chat.side);
-        if (chat.side) haptic('light');
-        return;
-      }
-      if (ds.cmCh) { switchChannel(id, ds.cmCh); return; }
-      if (ds.cmBrowse !== undefined) {
-        const all = store.get('tsg-cm-cats', {}) || {};
-        delete all[id];
-        store.set('tsg-cm-cats', all);
-        const side = $('[data-cm-side]');
-        if (side) side.outerHTML = cmSide(c);
-        const input = $('[data-cm-q]');
-        if (input) input.focus();
-        return;
-      }
-      if (ds.cmGo) { gehe(`#/chat/${id}?k=${encodeURIComponent(ds.cmGo)}`); return; }
-      if (ds.cmCat) { toggleCategory(id, ds.cmCat); return; }
-      if (ds.cmEdit) { openModal('channel', `${id}:${ds.cmEdit}`); return; }
-      if (ds.cmNew !== undefined) { openModal('channel', `${id}:neu:${ds.cmNew}`); return; }
-      if (ds.cmCatNew !== undefined) { openModal('category', `${id}:neu`); return; }
-      if (ds.cmCatEdit) { openModal('category', `${id}:${ds.cmCatEdit}`); return; }
-      const form = el.closest('form');
-      if (!form) return;
-      const body = layoutBody(c);
-      if (ds.chMove || ds.chDel !== undefined) {
-        const chId = form.dataset.chForm.split(':')[1];
-        const i = body.channels.findIndex((x) => x.id === chId);
-        if (i < 0) return;
-        if (ds.chDel !== undefined) {
-          if (!confirm(t('Kanal #{name} mit allen Nachrichten löschen?', { name: body.channels[i].name }))) return;
-          body.channels.splice(i, 1);
-          if (body.home === chId) body.home = '';
-          await saveLayout(id, body, t('Kanal gelöscht'));
-          return;
-        }
-        // Verschieben innerhalb der eigenen Kategorie
-        const cat = body.channels[i].cat || null;
-        const same = body.channels.map((x, n) => [x, n]).filter(([x]) => (x.cat || null) === cat).map(([, n]) => n);
-        const pos = same.indexOf(i) + Number(ds.chMove);
-        if (pos < 0 || pos >= same.length) return;
-        const j = same[pos];
-        [body.channels[i], body.channels[j]] = [body.channels[j], body.channels[i]];
-        await saveLayout(id, body);
-        openModal('channel', `${id}:${chId}`);
-        return;
-      }
-      if (ds.catMove || ds.catDel !== undefined) {
-        const catId = form.dataset.catForm.split(':')[1];
-        const i = body.categories.findIndex((x) => x.id === catId);
-        if (i < 0) return;
-        if (ds.catDel !== undefined) {
-          if (!confirm(t('Kategorie „{name}“ löschen? Die Kanäle bleiben erhalten.', { name: body.categories[i].name }))) return;
-          body.categories.splice(i, 1);
-          body.channels.forEach((x) => { if (x.cat === catId) x.cat = null; });
-          await saveLayout(id, body, t('Kategorie gelöscht'));
-          return;
-        }
-        const j = i + Number(ds.catMove);
-        if (j < 0 || j >= body.categories.length) return;
-        [body.categories[i], body.categories[j]] = [body.categories[j], body.categories[i]];
-        await saveLayout(id, body);
-        openModal('category', `${id}:${catId}`);
-      }
-    });
-    document.addEventListener('input', (e) => {
-      // Kanäle suchen
-      if (e.target.matches('[data-cm-q]')) {
-        chat.cmq = e.target.value;
-        const c = chat.conv[state.chatArg];
-        const side = $('[data-cm-side]');
-        if (c && side) {
-          const pos = e.target.selectionStart;
-          side.outerHTML = cmSide(c);
-          const input = $('[data-cm-q]');
-          if (input) { input.focus(); input.setSelectionRange(pos, pos); }
-        }
-        return;
-      }
-      // Kanalname wie bei Discord: klein, Leerzeichen werden zu „-“
-      if (e.target.matches('[data-ch-name]')) {
-        const v = e.target.value;
-        const next = v.toLowerCase().replace(/\s/g, '-');
-        if (next !== v) { const pos = e.target.selectionStart; e.target.value = next; e.target.setSelectionRange(pos, pos); }
-      }
-    });
-    document.addEventListener('change', (e) => {
-      const f = e.target.closest('form[data-ch-form]');
-      if (f && e.target.name === 'kind') { const ic = $('.ch-name .ic', f); if (ic) ic.outerHTML = icon(e.target.value === 'news' ? 'ph-megaphone' : 'ph-hash'); }
-    });
-    document.addEventListener('submit', async (e) => {
-      const chf = e.target.closest('form[data-ch-form]');
-      const catf = e.target.closest('form[data-cat-form]');
-      if (!chf && !catf) return;
-      e.preventDefault();
-      const [id, which] = (chf ? chf.dataset.chForm : catf.dataset.catForm).split(':');
-      const c = chat.conv[id];
-      if (!c || c.error) return;
-      const body = layoutBody(c);
-      const btn = $('button[type="submit"]', e.target);
-      if (chf) {
-        const f = chf.elements;
-        const name = chName(f.name.value);
-        if (!name) { toast(t('Bitte gib dem Kanal einen Namen.')); f.name.focus(); return; }
-        const next = { name, kind: (chf.querySelector('input[name="kind"]:checked') || {}).value || 'text', cat: f.cat.value || null, topic: f.topic.value.trim() };
-        if (which === 'neu') body.channels.push({ id: 'neu-1', ...next });
-        else Object.assign(body.channels.find((x) => x.id === which) || {}, next);
-        if (f.home && f.home.checked && which !== 'neu') body.home = which;
-        btn.disabled = true;
-        const r = await saveLayout(id, body, which === 'neu' ? t('Kanal #{name} erstellt', { name }) : t('Gespeichert'));
-        btn.disabled = false;
-        // Neuer Kanal: gleich öffnen
-        if (r && which === 'neu') { const made = (r.channels || []).find((x) => x.name === name && !body.channels.some((y) => y.id === x.id && y.id !== 'neu-1')); if (made) switchChannel(id, made.id); }
-        return;
-      }
-      const name = catf.elements.name.value.replace(/\s+/g, ' ').trim();
-      if (!name) { toast(t('Bitte gib der Kategorie einen Namen.')); return; }
-      if (which === 'neu') body.categories.push({ id: 'neu-k', name });
-      else Object.assign(body.categories.find((x) => x.id === which) || {}, { name });
-      btn.disabled = true;
-      await saveLayout(id, body, which === 'neu' ? t('Kategorie erstellt') : t('Gespeichert'));
-      btn.disabled = false;
-    });
-
-    // Einladungslinks: teilen (Server-Leiste) und beitreten
-    document.addEventListener('click', (e) => { const el = e.target.closest('[data-cm-invite-id]'); if (el) shareInvite(el.dataset.cmInviteId); });
-    document.addEventListener('submit', (e) => { const f = e.target.closest('form[data-invite-join]'); if (f) { e.preventDefault(); joinSubmit(f); } });
-
-    // Eigene Bots
-    document.addEventListener('click', async (e) => {
-      const el = e.target.closest('[data-bot-new], [data-bot-edit], [data-bot-del], [data-bot-photo-del]');
-      if (!el) return;
-      const ds = el.dataset;
-      if (ds.botNew) openModal('botnew', ds.botNew);
-      else if (ds.botEdit) { delete botsFull[ds.botEdit.split(':')[1]]; openModal('bot', ds.botEdit); }
-      else if (ds.botDel) {
-        const [cid, bid] = ds.botDel.split(':');
-        if (!confirm(t('Bot löschen? Seine Regeln gehen verloren.'))) return;
-        if (await botCall(cid, `/${encodeURIComponent(bid)}`, { method: 'DELETE' })) {
-          delete botsFull[bid];
-          closeModal();
-          toast(t('Bot gelöscht'));
-          openConv(cid);
-        }
-      } else if (ds.botPhotoDel) {
-        const [cid, bid] = ds.botPhotoDel.split(':');
-        const r = await botCall(cid, `/${encodeURIComponent(bid)}/photo`, { method: 'DELETE' });
-        if (r) botChanged(cid, r);
-      }
-    });
-    document.addEventListener('change', (e) => {
-      if (e.target.matches('[data-bot-photo]') && e.target.files && e.target.files[0]) uploadBotPhoto(e.target.dataset.botPhoto, e.target.files[0]);
-    });
-    document.addEventListener('submit', async (e) => {
-      const bc = e.target.closest('form[data-bot-create]');
-      if (bc) {
-        e.preventDefault();
-        const cid = bc.dataset.botCreate;
-        const name = bc.elements.name.value.trim();
-        if (name.length === 1) { toast(t('Der Name braucht mindestens 2 Zeichen.')); return; }
-        const btn = $('button[type="submit"]', bc);
-        btn.disabled = true;
-        const r = await botCall(cid, '', { method: 'POST', body: { name } });
-        btn.disabled = false;
-        if (!r) return;
-        botsFull[r.id] = r;
-        haptic('success');
-        toast(t('Bot erstellt'));
-        openConv(cid);
-        openModal('bot', `${cid}:${r.id}`);
-        return;
-      }
-      const bf = e.target.closest('form[data-bot-form]');
-      if (bf) {
-        e.preventDefault();
-        const f = bf.elements;
-        const body = {
-          name: f.name.value.trim(), desc: f.desc.value.trim(), prefix: f.prefix.value.trim() || '!', on: f.on.checked,
-          rules: $$('[data-auto-row]', bf).map((row) => ({
-            id: row.dataset.autoId || undefined, trigger: $('select[name="trigger"]', row).value, target: $('select[name="target"]', row).value,
-            command: $('input[name="command"]', row).value.trim().replace(/^[!?.$%&#+~-]+/, ''), template: $('textarea', row).value, on: $('input[name="on"]', row).checked,
-          })).filter((r) => r.template.trim()),
-        };
-        if (body.rules.some((r) => r.trigger === 'command' && !r.command)) { toast(t('Bei einer Befehl-Regel fehlt der Befehl.')); return; }
-        const btn = $('button[type="submit"]', bf);
-        btn.disabled = true;
-        const r = await botCall(bf.dataset.botForm, `/${encodeURIComponent(bf.dataset.botId)}`, { method: 'PUT', body });
-        btn.disabled = false;
-        if (r) { haptic('success'); toast(t('Gespeichert')); botChanged(bf.dataset.botForm, r); }
-      }
-    });
-    // Rollen und Discord im Server-Chat, Prüfung der Discord-Verbindungen
-    document.addEventListener('click', async (e) => {
-      const el = e.target.closest('[data-role-edit], [data-role-del], [data-mem-roles], [data-auto-add], [data-auto-del], [data-discord-test], [data-discord-submit], [data-discord-remove], [data-dreq-accept], [data-dreq-deny]');
-      if (!el) return;
-      const ds = el.dataset;
-      const conv = state.chatArg;
-      if (ds.roleEdit) openModal('role', `${conv}:${ds.roleEdit}`);
-      else if (ds.roleDel) {
-        const c = chat.conv[ds.roleChat];
-        if (c && confirm(t('Rolle löschen? Alle verlieren sie.'))) saveRoles(c.id, (c.roles || []).filter((r) => r.id !== ds.roleDel), t('Rolle gelöscht'));
-      } else if (ds.memRoles) openModal('memroles', `${conv}:${ds.memRoles}`);
-      else if ('autoAdd' in ds) {
-        const list = $('[data-auto-list]', el.closest('form'));
-        if (list) { list.insertAdjacentHTML('beforeend', ruleRow({ trigger: 'join', target: 'chat' }, el.dataset.discordOn === '1')); $('textarea', list.lastElementChild).focus(); }
-      } else if ('autoDel' in ds) el.closest('[data-auto-row]').remove();
-      else if (ds.discordTest) { el.disabled = true; await discordCall(ds.discordTest, '/test', { method: 'POST' }, t('Testnachricht gesendet')); el.disabled = false; }
-      else if (ds.discordSubmit) {
-        el.disabled = true;
-        if (await discordCall(ds.discordSubmit, '/submit', { method: 'POST' }, t('Eingereicht – das Team prüft die Verbindung'))) { haptic('success'); openConv(ds.discordSubmit); }
-        el.disabled = false;
-      } else if (ds.discordRemove) {
-        if (confirm(t('Discord-Verbindung entfernen? Webhook bzw. Bot-Token werden gelöscht.'))) discordCall(ds.discordRemove, '', { method: 'DELETE' }, t('Verbindung entfernt'));
-      } else if (ds.dreqAccept) reviewDiscord(ds.dreqAccept, 'accept');
-      else if (ds.dreqDeny) reviewDiscord(ds.dreqDeny, 'deny');
-    });
-    document.addEventListener('submit', (e) => {
-      const rf = e.target.closest('form[data-role-form]');
-      if (rf) {
-        e.preventDefault();
-        const c = chat.conv[rf.dataset.roleForm];
-        if (!c) return;
-        const role = { id: rf.dataset.roleId, name: rf.elements.name.value.trim(), color: (rf.querySelector('input[name="color"]:checked') || {}).value, perms: $$('input[name="perm"]:checked', rf).map((x) => x.value) };
-        if (role.name.length < 2) { toast(t('Bitte gib der Rolle einen Namen.')); return; }
-        const roles = role.id === 'new' ? [...(c.roles || []), { ...role, id: undefined }] : (c.roles || []).map((r) => (r.id === role.id ? role : r));
-        saveRoles(c.id, roles, t('Rollen gespeichert'));
-        return;
-      }
-      const mr = e.target.closest('form[data-mem-roles-form]');
-      if (mr) {
-        e.preventDefault();
-        chatCall(mr.dataset.memRolesForm, `/members/${mr.dataset.mem}`, { method: 'PUT', body: { roles: $$('input[name="role"]:checked', mr).map((x) => x.value) } }, () => {})
-          .then((r) => { if (r) { closeModal(); renderChat(); toast(t('Rollen vergeben')); } });
-        return;
-      }
-      const df = e.target.closest('form[data-discord-form]');
-      if (df) {
-        e.preventDefault();
-        const btn = $('button[type="submit"]', df);
-        btn.disabled = true;
-        discordCall(df.dataset.discordForm, '', { method: 'PUT', body: readDiscordForm(df) }, t('Gespeichert')).finally(() => { btn.disabled = false; });
-      }
-    });
-    // Chat
-    document.addEventListener('click', async (e) => {
-      const el = e.target.closest('[data-chat-claim], [data-chat-close], [data-chat-join], [data-chat-joinmod], [data-chat-hide], [data-chat-delete], [data-chat-leave], [data-chat-report], [data-chat-edit], [data-mem-role], [data-mem-del], [data-msg-del], [data-msg], [data-photo], [data-tray-del], [data-cmd], [data-mod-kind], [data-member-add], [data-member-del], [data-chat-cat], [data-pserver-edit], [data-ps-unlink], [data-group-photo-del]');
-      if (!el) return;
-      const ds = el.dataset;
-      const conv = state.chatArg;
-      if (ds.chatClaim) { el.disabled = true; chatAction(ds.chatClaim, 'claim'); }
-      else if (ds.chatClose) { if (confirm(t('Gespräch wirklich beenden?'))) chatAction(ds.chatClose, 'close'); }
-      else if (ds.chatJoin) {
-        el.disabled = true;
-        const r = await chatCall(ds.chatJoin, '/join', { method: 'POST', body: {} }, () => {});
-        if (r) { toast(t('Du bist beigetreten')); chat.pubAt = 0; gehe(`#/chat/${ds.chatJoin}`); renderChat(); }
-        el.disabled = false;
-      } else if (ds.chatJoinmod) {
-        if (confirm(t('Sichtbar beitreten? Alle im Gespräch sehen dann, dass die Moderation dabei ist.'))) await chatCall(ds.chatJoinmod, '/join', { method: 'POST', body: { mod: true } });
-      } else if (ds.chatHide) {
-        if (!confirm(t('Gespräch für dich löschen? Es verschwindet aus deiner Liste, bis jemand Neues schreibt.'))) return;
-        if (await chatCall(ds.chatHide, '/hide', { method: 'POST' }, () => {})) {
-          if (chat.list) chat.list.chats = chat.list.chats.filter((x) => x.id !== ds.chatHide);
-          toast(t('Gespräch gelöscht'));
-          if (state.chatView === 'mine') renderChat(); else gehe('#/chat');
-        }
-      } else if (ds.chatDelete) {
-        if (!confirm(t('Gespräch für alle löschen? Alle Nachrichten, Fotos und Videos sind dann weg.'))) return;
-        if (await chatCall(ds.chatDelete, '', { method: 'DELETE' }, () => {})) { delete chat.conv[ds.chatDelete]; toast(t('Gespräch gelöscht')); gehe('#/chat'); }
-      } else if (ds.chatLeave) {
-        if (!confirm(t('Wirklich verlassen?'))) return;
-        if (await chatCall(ds.chatLeave, '/leave', { method: 'POST' }, () => {})) { delete chat.conv[ds.chatLeave]; toast(t('Du hast das Gespräch verlassen')); gehe('#/chat'); }
-      } else if (ds.chatReport) {
-        const text = prompt(t('Was ist passiert? Das Team für Meldungen sieht deine Nachricht und das Gespräch.'));
-        if (text === null) return;
-        const r = await chatCall(ds.chatReport, '/report', { method: 'POST', body: { text } }, () => {});
-        if (r) { toast(t('Danke – die Meldung ist beim Team.')); gehe(`#/chat/${r.ticket}`); }
-      } else if ('chatEdit' in ds) { chat.edit = !chat.edit; renderChat(); }
-      else if (ds.memRole) {
-        const c = chat.conv[conv];
-        if (ds.memRole === 'owner' && !confirm(t('Wirklich zum Inhaber machen? Du bist dann nur noch Admin.'))) return;
-        if (c) await chatCall(c.id, `/members/${ds.mem}`, { method: 'PUT', body: { role: ds.memRole } });
-      } else if (ds.memDel) {
-        const c = chat.conv[conv];
-        if (c && confirm(t('Aus der Gruppe entfernen?'))) await chatCall(c.id, `/members/${ds.memDel}`, { method: 'DELETE' });
-      } else if (ds.msgDel) {
-        if (confirm(t('Nachricht löschen?'))) await chatCall(conv, `/messages/${ds.msgDel}`, { method: 'DELETE' }, () => updateConv(conv));
-      } else if (ds.msg) {
-        if (e.target.closest('a, button, video')) return;
-        const li = el.closest('li');
-        $$('.msg.is-open').forEach((x) => { if (x !== li) x.classList.remove('is-open'); });
-        li.classList.toggle('is-open');
-      } else if (ds.photo) openModal('photo', ds.photo);
-      else if (ds.trayDel) {
-        const list = chat.pending[conv] || [];
-        const p = list.find((x) => x.key === ds.trayDel);
-        if (p && p.preview) URL.revokeObjectURL(p.preview);
-        chat.pending[conv] = list.filter((x) => x.key !== ds.trayDel);
-        renderTray(conv);
-      } else if (ds.cmd) {
-        const ta = $('.compose textarea');
-        if (ta) { ta.value = ds.cmd; ta.focus(); hideCommands(); if (!ds.cmd.endsWith(' ')) ta.form.requestSubmit(); }
-      } else if (ds.modKind !== undefined) { chat.modKind = ds.modKind; chat.mod = null; renderChat(); loadMod(true); }
-      else if (ds.chatCat) { chat.cat = ds.chatCat; renderChat(); }
-      else if (ds.pserverEdit) {
-        if (!chat.list) await loadChats(true);
-        openModal('pserver', ds.pserverEdit);
-      } else if (ds.psUnlink) {
-        if (!confirm(t('Server vom Chat trennen?'))) return;
-        if (await chatCall(conv, '/servers', { method: 'POST', body: { remove: ds.psUnlink } })) loadPservers(true);
-      } else if (ds.groupPhotoDel) {
-        if (confirm(t('Gruppenbild entfernen?'))) chatCall(ds.groupPhotoDel, '/photo', { method: 'DELETE' });
-      }
-      else if ('memberAdd' in ds) addGroupMember();
-      else if (ds.memberDel) { chat.members = chat.members.filter((p) => p.userId !== ds.memberDel); $('[data-member-chips]').innerHTML = memberChips(); }
-    });
-    document.addEventListener('change', (e) => {
-      if (e.target.matches('[data-chat-file]')) {
-        addChatFiles(state.chatArg, e.target.files);
-        e.target.value = '';
-      } else if (e.target.matches('[data-group-photo]')) {
-        const file = e.target.files[0];
-        const id = e.target.dataset.groupPhoto;
-        e.target.value = '';
-        if (file) uploadGroupPhoto(id, file);
-      } else if (e.target.matches('[data-chat-mute]')) {
-        chatCall(e.target.dataset.chatMute, '/mute', { method: 'POST', body: { muted: e.target.checked } }, () => toast(e.target.checked ? t('Stummgeschaltet') : t('Benachrichtigungen an')));
-      }
-    });
-    let chatSearchTimer = null;
-    document.addEventListener('input', (e) => {
-      if (e.target.matches('[data-chat-search]')) {
-        chat.query = e.target.value;
-        const box = $('[data-chat-team]');
-        if (box) box.innerHTML = chatTeamList();
-      } else if (e.target.matches('[data-chat-pubsearch], [data-chat-modsearch]')) {
-        const pub = e.target.matches('[data-chat-pubsearch]');
-        if (pub) chat.pubQuery = e.target.value; else chat.modQuery = e.target.value;
-        clearTimeout(chatSearchTimer);
-        chatSearchTimer = setTimeout(() => (pub ? loadPublic(true) : loadMod(true)), 300);
-      } else if (e.target.matches('.compose textarea')) {
-        e.target.style.height = 'auto';
-        e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-        showCommands(e.target);
-      }
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches('.compose textarea')) {
-        e.preventDefault();
-        e.target.form.requestSubmit();
-      } else if (e.key === 'Enter' && e.target.matches('[data-member-input]')) {
-        e.preventDefault();
-        addGroupMember();
-      } else if (e.key === 'Escape' && e.target.matches('.compose textarea')) hideCommands();
-    });
-    document.addEventListener('change', (e) => {
-      const form = e.target.closest('form[data-chat-new]');
-      if (!form) return;
-      if (e.target.name === 'area') form.dataset.areaTouched = '1';
-      if (e.target.name === 'reason' && !form.dataset.areaTouched) {
-        const area = form.querySelector(`input[name="area"][value="${e.target.dataset.areaHint}"]`);
-        if (area) area.checked = true;
-      }
     });
     // Stellen verwalten
     document.addEventListener('click', (e) => {
@@ -8271,50 +5675,22 @@
     document.addEventListener('submit', (e) => {
       const jform = e.target.closest('form[data-job-form]');
       if (jform) { e.preventDefault(); saveJobForm(jform); return; }
-      const fp = e.target.closest('form[data-find-player]');
-      if (fp) { e.preventDefault(); findPlayer(fp); return; }
-      const cform = e.target.closest('form[data-chat-new], form[data-chat-direct], form[data-group-new], form[data-server-new]');
-      if (cform) { e.preventDefault(); sendChat(cform); return; }
-      const gedit = e.target.closest('form[data-group-edit]');
-      if (gedit) {
-        e.preventDefault();
-        const f = gedit.elements;
-        chatCall(gedit.dataset.groupEdit, '', { method: 'PUT', body: { name: f.name.value, desc: f.desc.value, rules: f.rules.value, color: (gedit.querySelector('input[name="color"]:checked') || {}).value, settings: readGroupSettings(gedit) } })
-          .then((r) => { if (r) toast(t('Gespeichert')); });
-        return;
-      }
       const psForm = e.target.closest('form[data-pserver-form]');
       if (psForm) {
         e.preventDefault();
         const f = psForm.elements;
         const body = {
           name: f.name.value, join: (psForm.querySelector('input[name="join"]:checked') || {}).value, link: f.link.value.trim(),
-          access: (psForm.querySelector('input[name="access"]:checked') || {}).value, show: (psForm.querySelector('input[name="show"]:checked') || {}).value || 'public', chat: f.chat.value || null,
-          welcome: f.welcome.value, relay: f.relay.checked,
+          show: (psForm.querySelector('input[name="show"]:checked') || {}).value || 'public',
+          welcome: f.welcome.value,
         };
         const btn = $('button[type="submit"]', psForm);
         btn.disabled = true;
         api(`/api/pservers/${encodeURIComponent(psForm.dataset.pserverForm)}`, { method: 'PUT', body })
-          .then(() => { toast(t('Gespeichert')); closeModal(); chat.at = 0; loadPservers(true); if (state.chatView === 'info' && state.chatArg) openConv(state.chatArg); })
-          .catch((err) => { btn.disabled = false; toast(chatError(err)); });
+          .then(() => { toast(t('Gespeichert')); closeModal(); loadPservers(true); })
+          .catch((err) => { btn.disabled = false; toast(err.message || t('Speichern fehlgeschlagen')); });
         return;
       }
-      const psLink = e.target.closest('form[data-ps-link]');
-      if (psLink) {
-        e.preventDefault();
-        chatCall(psLink.dataset.psLink, '/servers', { method: 'POST', body: { add: psLink.elements.server.value } }).then((r) => { if (r) { toast(t('Server verbunden')); loadPservers(true); } });
-        return;
-      }
-      const invite = e.target.closest('form[data-member-invite]');
-      if (invite) {
-        e.preventDefault();
-        const name = invite.elements.name.value.trim().replace(/^@/, '');
-        if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { toast(t('Bitte gib einen gültigen Roblox-Namen ein.')); return; }
-        chatCall(invite.dataset.memberInvite, '/members', { method: 'POST', body: { users: [name] } }).then((r) => { if (r) toast(t('Hinzugefügt')); });
-        return;
-      }
-      const mform = e.target.closest('form[data-chat-send]');
-      if (mform) { e.preventDefault(); sendMessage(mform); return; }
       const tform = e.target.closest('form[data-training-new]');
       if (tform) { e.preventDefault(); submitTraining(tform); return; }
       const nform = e.target.closest('form[data-news-new]');
@@ -8386,10 +5762,10 @@
     lastMinute = now.abs;
     state.updatedAt = Date.now();
     bind();
-    // Echte Server und verfolgte Spieler alle 30 Sekunden
+    // Echte Server und Spieler alle 30 Sekunden
     if (document.visibilityState === 'visible') {
       if (state.page === 'server' && liveMode()) { if (state.serverId) loadLiveDetail(state.serverId); else loadLive(); }
-      if (state.page === 'spieler') loadTracked();
+      if (state.page === 'spieler') ladeSpielerOnline(true);
       if (modalView && modalView.name === 'player' && pl.data[modalView.arg] && Date.now() - pl.data[modalView.arg].at > 30000) refreshModal();
       if (state.page === 'home' && liveMode()) loadLive();
     }
@@ -8406,6 +5782,12 @@
       else if (modalView && (modalView.name === 'trip' || modalView.name === 'station')) refreshModal();
     }
   }
+
+  // ---------- Für seite.js (Kopfleiste auf jeder Seite) ----------
+  window.tsgThema = (modus) => setTheme(modus);
+  window.tsgSprache = (code) => setLanguage(code).then(() => { if (window.tsgFarbschemaZeigen) window.tsgFarbschemaZeigen(); if (window.tsgSprachKnopfZeigen) window.tsgSprachKnopfZeigen(); });
+  window.tsgT = (text) => t(text);
+  window.tsgSucheOeffnen = () => openModal('suche');
 
   // ---------- Für den TSG-Assistenten (assets/js/assistent.js und assets/ki/assistent.py) ----------
   // Der Assistent bekommt hier die aktuellen Daten der Seite (Trainings, Neuigkeiten, Strecken …)
@@ -8479,12 +5861,9 @@
     loadContent();
     loadMe();
     loadStats();
-    loadChats();
     let lastSync = Date.now();
-    const sync = () => { lastSync = Date.now(); loadContent(); loadMe(); loadChats(true); };
+    const sync = () => { lastSync = Date.now(); loadContent(); loadMe(); };
     setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 120000);
-    // Neue Nachrichten im Chat (roter Punkt unten)
-    setInterval(() => { if (document.visibilityState === 'visible' && state.page !== 'chat') loadChats(true); }, 45000);
     setInterval(loadStats, 600000);
     // Zurück in die App (z. B. auf einem anderen Gerät etwas geändert): gleich abgleichen
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastSync > 15000) sync(); });

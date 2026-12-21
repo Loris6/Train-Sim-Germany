@@ -138,7 +138,7 @@ export function applicationMail(env, a) {
       title: 'Deine Bewerbung ist angekommen',
       intro: `Hallo ${esc(a.displayName || a.username)}, danke für deine Bewerbung als <b>${esc(job)}</b>! Das Public Relations Department schaut sie sich an – das Ergebnis bekommst du per E-Mail und im Chat der App. Hier ist alles, was du geschickt hast:`,
       body,
-      button: { text: 'Bewerbung in der App ansehen', href: `${appUrl(env)}#/karriere/${encodeURIComponent(a.job)}/bewerbung` },
+      button: { text: 'Bewerbung in der App ansehen', href: `${appUrl(env)}karriere.html#/karriere/${encodeURIComponent(a.job)}/bewerbung` },
     }),
     text: [`Deine Bewerbung als ${job} ist angekommen.`, '', `Roblox: ${a.username} (${a.displayName})`, `Discord: ${a.discord}`, `E-Mail: ${a.email}`,
       `Spielt seit: ${a.since || '–'}`, `Rang: ${a.rank || '–'}`, pct === null ? '' : `Ergebnis: ${a.score} von ${a.total} richtig (${pct} %)`, '',
@@ -147,7 +147,7 @@ export function applicationMail(env, a) {
   };
 }
 
-export function resultMail(env, a, reviewer, chatId) {
+export function resultMail(env, a, reviewer) {
   const passed = a.status === 'passed';
   const job = `${a.jobTitle}${a.area ? ` – ${a.area}` : ''}`;
   const body = `${scoreBlock(a)}
@@ -162,11 +162,11 @@ export function resultMail(env, a, reviewer, chatId) {
       badge: passed ? { text: '✅ PASSED', bg: '#E8F3E5', fg: '#2F6B27' } : { text: '❌ FAILED', bg: '#FDE8EA', fg: '#C0001A' },
       title: passed ? 'Herzlichen Glückwunsch, du hast bestanden!' : 'Diesmal hat es leider nicht gereicht',
       intro: passed
-        ? `Hallo ${esc(a.displayName || a.username)}, deine Bewerbung als <b>${esc(job)}</b> wurde von <b>${esc(reviewer.username)}</b> ausgewertet: <b>bestanden</b>. Willkommen im Team! Wir melden uns mit allem Weiteren im Chat der App und auf Discord.`
-        : `Hallo ${esc(a.displayName || a.username)}, deine Bewerbung als <b>${esc(job)}</b> wurde von <b>${esc(reviewer.username)}</b> ausgewertet: <b>nicht bestanden</b>. Danke für deine Mühe – du kannst dich später gern noch einmal bewerben. Fragen beantwortet dir das Team im Chat.`,
+        ? `Hallo ${esc(a.displayName || a.username)}, deine Bewerbung als <b>${esc(job)}</b> wurde von <b>${esc(reviewer.username)}</b> ausgewertet: <b>bestanden</b>. Willkommen im Team! Wir melden uns mit allem Weiteren auf Discord.`
+        : `Hallo ${esc(a.displayName || a.username)}, deine Bewerbung als <b>${esc(job)}</b> wurde von <b>${esc(reviewer.username)}</b> ausgewertet: <b>nicht bestanden</b>. Danke für deine Mühe – du kannst dich später gern noch einmal bewerben. Fragen beantwortet dir das Team auf Discord.`,
       body,
-      button: { text: 'Zum Chat in der App', href: `${appUrl(env)}#/chat${chatId ? `/${encodeURIComponent(chatId)}` : ''}` },
+      button: { text: 'Zur Karriere-Seite', href: `${appUrl(env)}karriere.html` },
     }),
-    text: `${passed ? '[✅ PASSED]' : '[❌ FAILED]'} Bewerbung als ${job}\nAusgewertet von ${reviewer.username}\n\n${passed ? 'Herzlichen Glückwunsch! Wir melden uns mit allem Weiteren.' : 'Danke für deine Bewerbung. Du kannst dich später gern noch einmal bewerben.'}\n\n${appUrl(env)}#/chat`,
+    text: `${passed ? '[✅ PASSED]' : '[❌ FAILED]'} Bewerbung als ${job}\nAusgewertet von ${reviewer.username}\n\n${passed ? 'Herzlichen Glückwunsch! Wir melden uns mit allem Weiteren.' : 'Danke für deine Bewerbung. Du kannst dich später gern noch einmal bewerben.'}\n\n${appUrl(env)}karriere.html`,
   };
 }

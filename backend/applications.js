@@ -5,7 +5,7 @@
  *   content:apps   → Übersicht [{ id, job, jobTitle, area, sub, username, displayName, at, score, total, status, sentAt }]
  *
  * Status: new (neu) → passed (bestanden) | failed (nicht bestanden). Nach der Auswertung bekommt der Bewerber
- * eine Nachricht vom Prüfer im Chat ([✅ PASSED] / [❌ FAILED]), eine Benachrichtigung und eine E-Mail.
+ * eine Benachrichtigung ([✅ PASSED] / [❌ FAILED]) und eine E-Mail.
  * Das Public Relations Department schickt die Bestandenen außerdem gesammelt an Discord (DISCORD_RESULTS_WEBHOOK_URL).
  * Nach dem Absenden bekommt der Bewerber die ganze Bewerbung per E-Mail (siehe mail.js).
  * Bewerbungen werden nach 180 Tagen gelöscht.
@@ -14,7 +14,7 @@ import { randomKey, clip, now } from './lib.js';
 import { jobOpenAt } from './content.js';
 import { atLeast, matchRank, rankLabel } from './ranks.js';
 import { notifyStaff } from './webpush.js';
-import { postResult } from './chat.js';
+import { notifyUser } from './webpush.js';
 import { sendMail, applicationMail, resultMail } from './mail.js';
 
 const APPS_PER_DAY = 3;
@@ -24,12 +24,12 @@ const bad = (msg = 'bad_request', status = 400) => Object.assign(new Error(msg),
 const summary = (a) => ({
   id: a.id, job: a.job, jobTitle: a.jobTitle, area: a.area, sub: a.sub, username: a.username, displayName: a.displayName,
   avatar: a.avatar, at: a.at, score: a.score, total: a.total, status: a.status, sentAt: a.sentAt || null,
-  notified: a.notifiedStatus || null, chatId: a.chatId || null, reviewedBy: a.reviewedBy || null,
+  notified: a.notifiedStatus || null, reviewedBy: a.reviewedBy || null,
 });
 // Was der Bewerber selbst wieder sehen kann
 export const ownView = (a) => ({
   id: a.id, job: a.job, area: a.area, roblox: a.username, discord: a.discord, email: a.email, since: a.since, rank: a.rank,
-  count: a.count, at: a.at, status: a.notifiedStatus || (a.sentAt ? a.status : 'new'), mailed: !!a.mailed, chatId: a.chatId || null,
+  count: a.count, at: a.at, status: a.notifiedStatus || (a.sentAt ? a.status : 'new'), mailed: !!a.mailed,
 });
 
 async function saveIndex(store, list) {
@@ -147,11 +147,16 @@ export async function setStatus(store, env, user, id, status) {
   a.status = status;
   a.reviewedBy = user.username;
   a.reviewedAt = Date.now();
-  // Ergebnis an den Bewerber: Nachricht im Chat, Benachrichtigung und E-Mail (nur wenn es sich geändert hat)
+  // Ergebnis an den Bewerber: Benachrichtigung und E-Mail (nur wenn es sich geändert hat)
   if (status !== 'new' && a.notifiedStatus !== status) {
-    a.chatId = await postResult(store, env, user, a);
+    const label = status === 'passed' ? '✅ PASSED' : '❌ FAILED';
+    const job = `${a.jobTitle}${a.area ? ` – ${a.area}` : ''}`;
+    await notifyUser(store, env, a.sub, 'applications', {
+      title: `Bewerbung ausgewertet: ${label}`, body: `${job} · ausgewertet von ${user.username}`,
+      url: './karriere.html', tag: `app-${a.id}`,
+    });
     a.notifiedStatus = status;
-    await sendMail(env, { to: a.email, toName: a.displayName, ...resultMail(env, a, user, a.chatId) });
+    await sendMail(env, { to: a.email, toName: a.displayName, ...resultMail(env, a, user) });
   }
   await store.put(`app:${a.id}`, a);
   const list = await listApplications(store);

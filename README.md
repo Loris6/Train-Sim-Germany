@@ -15,16 +15,15 @@ Diese Übersicht ist für Einsteiger gedacht. Sie erklärt, wo was liegt und wer
 | `index.html` | Startseite |
 | `netz.html` | Netz (alle Strecken, eine Strecke: `netz.html#/R001`) |
 | `server.html` | Server (ein Server: `server.html#/<Server-ID>`) |
-| `spieler.html` | Spieler verfolgen |
+| `spieler.html` | Alle Spieler, die gerade spielen (A–Z, mit Profilbild und Rang) |
 | `trainings.html` | Trainings |
 | `neuigkeiten.html` | Neuigkeiten (eine Neuigkeit: `neuigkeiten.html#/<id>`) |
-| `chat.html` | Chat |
 | `karriere.html` | Karriere und Bewerbungen |
-| `team.html` | Team und Steckbriefe |
+| `team.html` | Das Team (ab Junior Supervisor) |
 | `statistiken.html` | Statistiken |
 | `faq.html` | Häufige Fragen |
 | `einstellungen.html` | Einstellungen |
-| `symbole.html` | Symbole zum Herunterladen |
+| `symbole.html` | Symbole zum Herunterladen – nur für Chief Engineer (Komplettpaket mit 2.470 Symbolen) |
 | `privacy.html`, `terms.html` | Datenschutz und Nutzungsbedingungen |
 
 Alle Seiten haben denselben Kopf (Leiste oben) und denselben Fuß (dunkler Bereich unten). Welche Seite gerade offen ist, steht im `<body>`: `<body data-page="netz">`. Daran erkennt `assets/js/app.js`, was es anzeigen soll. Alte Links wie `index.html#/server/abc` funktionieren weiter – sie werden automatisch auf `server.html#/abc` umgeleitet.
@@ -33,10 +32,12 @@ Alle Seiten haben denselben Kopf (Leiste oben) und denselben Fuß (dunkler Berei
 
 - Schrift: **Rubik**, lokal eingebunden (`assets/fonts`, SIL Open Font License)
 - Symbole: eigene Linien-Symbole mit rotem Akzent in `assets/js/symbole.js` (siehe „Symbole“ oben); Marken-Logos (Roblox, Discord, X, YouTube …) kommen weiter von **[Simple Icons](https://simpleicons.org)** (CC0) aus `icons.css`.
-- Aufbau wie die Webseite der Magdeburger Verkehrsbetriebe, Akzentfarbe DB-Rot `#EC0016`, alle Farben in `assets/css/variablen.css`.
+- Aufbau 1:1 wie die Webseite der Magdeburger Verkehrsbetriebe (gleiche Klassen wie `seitenkopf`, `kachel`, `pfeil-liste`, `neuigkeit` …), Akzentfarbe DB-Rot `#EC0016`, alle Farben in `assets/css/variables.css`.
+- Bilder bekommen einen ©-Kasten und öffnen sich groß beim Antippen, Videos laufen im Videoplayer der MVB (`assets/js/bausteine.js`).
+- Neuigkeiten als Karten mit leicht durchsichtigem Bild, das beim Darüberfahren sanft größer wird.
 - Markierter Text ist rot hinterlegt, Fokusrahmen sind rot.
-- Keine Animationen, kein Ladebildschirm.
-- Kein elastisches Nachfedern beim Scrollen und kein Hineinzoomen (`assets/js/nozoom.js`).
+- Keine verspielten Animationen, kein Ladebildschirm. Der Assistent schreibt seine Antworten Buchstabe für Buchstabe.
+- Kein elastisches Nachfedern beim Scrollen und kein Hineinzoomen (`assets/js/seite.js`).
 - Responsiv für Handy, Tablet und Desktop.
 - Heller Modus, Dunkler Modus oder „Wie mein Gerät“ (Standard) – über „Darstellung“ in der Leiste.
 - Acht Sprachen, Standard „Automatisch“ (siehe unten).
@@ -66,7 +67,7 @@ Das App-Icon ist gleichzeitig das Spielbild auf Roblox. Vorlage ist `assets/img/
 - **Leiste oben:** weiß (im dunklen Modus dunkel), links Logo und **„TSG“**, in der Mitte die wichtigsten Seiten (Startseite, Netz, Server, Neuigkeiten, Karriere, Team), rechts **Darstellung**, **Suche**, **Profil** und **Menü**. Die aktuelle Seite ist rot markiert.
 - **Menü:** öffnet unter der Leiste eine Karte mit allen Seiten, jede mit Symbol. Klick daneben oder Esc schließt.
 - **Darstellung:** Heller Modus, Dunkler Modus, Wie mein Gerät, Sprache.
-- **Angemeldet** zeigt das Profil-Symbol dein Bild. Es öffnet eine Karte mit Name und Rang, „Mein Steckbrief“ (ab Junior Supervisor), Einstellungen, Statistiken und Abmelden.
+- **Angemeldet** zeigt das Profil-Symbol dein Bild. Es öffnet eine Karte mit Name und Rang, Einstellungen, Statistiken, für Chief Engineer „Symbole herunterladen“ und Abmelden.
 - **Fußbereich:** dunkel, mit Spalten (Fahren, Community, Über uns, Kontakt) – dort steht auch der Link zu „Symbole zum Herunterladen“.
 - **Hilfe-Knopf** unten rechts öffnet den TSG-Assistenten.
 - **Mit Roblox anmelden:** Ist in `assets/js/config.js` die Client-ID eingetragen, führt das Profil-Symbol zum Roblox-Login (siehe „Roblox-Login“). Nach dem Login kommt man auf die Seite zurück, auf der man war.
@@ -110,14 +111,10 @@ Für alles, was ein Server braucht, liegt im Ordner [`backend/`](backend/README.
 | **Einstellungen** | Darstellung, Sprache, gemerkte Trainings und Glocken für alle Geräte des Kontos |
 | **Echte Zahlen** | Gruppenmitglieder (auch je Rolle), Spieler online, Besuche, Favoriten, Discord-Mitglieder – alle 10 Minuten neu; Spieler online je Stunde für das Diagramm (30 Tage) |
 | **Live aus dem Spiel** | Laufende Server mit Rollen und Spielern, wer welchen Zug fährt, beendete Fahrten (km, Pünktlichkeit, Strecke) und Spielzeit je Spieler – für Server-Seite, „Spieler“ und Statistik (`backend/game.js`) |
-| **Spieler** | Verfolgte Spieler: Name, Profilbild, ob und wo in Train Sim Germany |
+| **Spieler** | `GET /api/players/online`: alle Spieler auf sichtbaren Servern mit Name, Profilbild und Rang (Rang 6 Stunden zwischengespeichert) |
 | **Privatsphäre** | Speichert „Profil öffentlich“ und „Statistik öffentlich“; `GET /api/players/<id>` liefert ein Profil nur, wenn es öffentlich ist |
-| **Chat** | Spieler an Spieler, Gruppen (privat/öffentlich, Regeln, Rechte, Befehle), Anfragen nach Bereich, Fotos/Videos/PDFs, Moderation ab Supervisor; Gespräche und Dateien werden 180 Tage nach der letzten Nachricht gelöscht |
-| **Private Server** | Vom Spiel gemeldet; Einstellungen des Besitzers, Verbindung zu Server-Chats, Beitreten über die App oder nur über Roblox |
-| **Benachrichtigungen** | Geräte pro Konto (bis zu 6) für Chat, Bewerbungen und Team – Web-Push auch bei geschlossener App. Nachrichten von Personen: „[TSG] Name“ und Nachricht, mit Antworten direkt aus der Benachrichtigung; alles andere: „Train Sim Germany“, Linie, Betreff, Nachricht. Immer als echte Benachrichtigung des Geräts (Mitteilungszentrale, Sperrbildschirm), auch bei offener App – nur wenn genau dieses Gespräch offen ist, nicht. Einladungen mit „Beitreten“/„Ablehnen“ (Android, Windows, Mac mit Chrome/Edge); iPhone/iPad zeigen keine Knöpfe |
-| **Discord** | Server-Chats per Webhook oder eigenem Bot mit Discord verbinden, Prüfung durch Ränge über PRD (`discord.js`); Webhook-Links und Bot-Tokens verschlüsselt |
-| **Bots** | Eigene Bots je Chat (`bots.js`): Regeln mit Vorlagen für Ereignisse aus Chat und Spiel, Bild |
-| **Einladungen** | Spieler ins Spiel einladen, mit „Beitreten“/„Ablehnen“ in der Benachrichtigung (`invites.js`) |
+| **Private Server** | Vom Spiel gemeldet; Einstellungen des Besitzers (Name, Begrüßung, Link, sichtbar), Beitreten über die App oder nur über Roblox |
+| **Benachrichtigungen** | Geräte pro Konto (bis zu 6) für Bewerbungen und Team – Web-Push auch bei geschlossener App |
 | **E-Mails** | Bewerbung nach dem Absenden und Ergebnis nach der Auswertung an die E-Mail des Bewerbers (Brevo oder Resend) |
 | **Sitzung** | Nach dem Login schickt die App das von Roblox signierte ID-Token; das Backend prüft Signatur, Client-ID und Ablauf und gibt eine eigene Sitzung (30 Tage, Abmelden beendet alle) |
 
@@ -213,6 +210,8 @@ meinSymbol: '<path d="M4 12h16"/><circle class="symbol-akzent" cx="12" cy="12" r
 
 Das neue Symbol erscheint automatisch auch auf `symbole.html` zum Herunterladen.
 
+Das **Komplettpaket** (`assets/js/symbole-paket.js`, 2.318 weitere Symbole) ist aus den freien [Tabler Icons](https://tabler.io/icons) (MIT-Lizenz, © Paweł Kuna, Lizenz in `assets/symbole-paket-LIZENZ.txt`) in den Stil der Webseite umgewandelt: Linie 1,4 und das kleinste Detail in DB-Rot. Es wird nur auf `symbole.html` geladen. Die Seite zeigt den Download nur dem Rang Chief Engineer – das ist eine Sperre in der Anzeige, die Dateien selbst sind öffentlich.
+
 Marken-Logos (`si-<name>`, z. B. `icon('si-discord')`) kommen weiter aus `icons.css`; neue Marken baut `tools/build_icons.py`:
 
 ```bash
@@ -235,28 +234,29 @@ Danach `http://localhost:8080` (bzw. `:8000`) öffnen.
 
 ```
 index.html            Startseite
-netz.html, server.html, spieler.html, trainings.html, neuigkeiten.html, chat.html,
+netz.html, server.html, spieler.html, trainings.html, neuigkeiten.html,
 karriere.html, team.html, statistiken.html, faq.html, einstellungen.html
                       Je eine Seite (gleicher Kopf und Fuß, <body data-page="…">)
-symbole.html          Symbole zum Herunterladen (SVG/PNG, Roblox, Discord)
+symbole.html          Symbole zum Herunterladen (SVG/PNG/ZIP, Roblox, Discord) – nur Chief Engineer
 privacy.html          Datenschutzerklärung
 terms.html            Nutzungsbedingungen
 manifest.webmanifest  App-Beschreibung (Name, Icons, Schnellzugriffe)
 sw.js                 Service Worker für den Offline-Modus und Benachrichtigungen
-assets/css/style.css  Design-System und Layouts
+assets/css/variables.css  Alle Farben und Maße (hell und dunkel) – wie bei der MVB, nur in Rot
+assets/css/style.css  Das Design der MVB (Kopf, Seitenkopf, Kacheln, Listen, Neuigkeiten, Fuß, Assistent …)
+assets/css/tsg.css    Was nur TSG braucht: Spieler, Trainings, Rechtstexte, Symbole, News-Bilder …
+assets/css/systeme.css, systeme-seiten.css  Ältere Stile der Systeme (Bewerbung, Trainings-Formulare, Fenster)
 assets/js/config.js   Roblox-Client-ID, Gruppe, Adresse des Backends und Angaben für die Rechtstexte (keine Geheimnisse!)
-assets/js/nozoom.js   Sperrt das Hineinzoomen auf allen Seiten
+assets/js/seite.js    Was auf jeder Seite passiert: Menü, Darstellung, Konto-Karte, Suche, kein Zoomen
+assets/js/bausteine.js  News-Karten, ©-Kasten und große Bildansicht, Videoplayer
 assets/js/data.js     Inhalte & Beispieldaten (Server, Linien, Trainings, News …)
 assets/js/legal.js    Setzt die Angaben aus config.js in privacy.html und terms.html ein
-assets/css/site.css   Alte Seitenlayouts (Netz, FAQ, Team, Artikel …)
-assets/css/variablen.css  Alle Farben (hell und dunkel) an einer Stelle
-assets/css/design.css     Neues Design: Leiste, Bühne, Kacheln, Listen, Neuigkeiten, Fuß
-assets/css/assistent.css  Fenster des TSG-Assistenten
 assets/js/symbole.js      Alle Symbole (SVG mit rotem Akzent)
+assets/js/symbole-paket.js    Komplettpaket: 2.318 weitere Symbole (Tabler Icons, MIT)
 assets/js/symbol-download.js  Erzeugt SVG/PNG/ZIP auf symbole.html
 assets/js/assistent.js    Fenster des TSG-Assistenten, lädt Python (Pyodide)
 assets/ki/assistent.py    Der TSG-Assistent in Python: Themen, Antworten, Feedback
-assets/js/app.js      Seiten, Sprache, Trainings, Server & Fahrplan, Zugansicht, Team & Steckbrief, Chat, Diagramme, Bewerbungen, Profil, Login, Einstellungen
+assets/js/app.js      Seiten, Sprache, Trainings, Server & Fahrplan, Zugansicht, Team, Spieler, Diagramme, Bewerbungen, Profil, Login, Einstellungen
 assets/js/i18n/       Übersetzungen der Oberfläche und Inhalte (en, fr, es, it, nl, pl, tr)
 assets/css/icons.css  Marken-Logos (Simple Icons) und alte Phosphor-Schrift (erzeugt)
 assets/img/           Logo bzw. App-Icon, Illustrationen und Flaggen (SVG)
@@ -265,12 +265,12 @@ assets/icons/         App-Icons, Favicon, Roblox-Spiel-Icon und Vorschaubild (PN
 assets/fonts/         Rubik, Phosphor und Simple Icons (woff2) mit Lizenzen
 tools/build_icons.py  Baut die Teilmenge der Symbole
 tools/render_videos.mjs Erzeugt die News-Clips aus den Illustrationen
-backend/              App-Server: Trainings, News, Bewerbungen, Chat, Team-Steckbriefe, Einstellungen, Web-Push
+backend/              App-Server: Trainings, News, Bewerbungen, Spieler, Team, Einstellungen, Web-Push
   app.js              Wege und Anmeldung (Web-Standards, läuft überall)
   content.js          Trainings, Neuigkeiten, Bilder, Stellen
   bot.js              Rechte für Trainings/News, Meldungen an Discord, Daten für den Discord-Bot, Feedback vom Assistenten
-  applications.js     Bewerbungen, Prüfen, Glückwünsche an Discord
-  chat.js             Gespräche: Anfragen, Spieler an Spieler, Gruppen, Moderation, Melden, Löschen
+  applications.js     Bewerbungen, Prüfen, Ergebnis per Benachrichtigung und E-Mail, Glückwünsche an Discord
+  chat.js             (früherer Chat, auf der Webseite nicht mehr genutzt) Gespräche: Anfragen, Spieler an Spieler, Gruppen, Moderation, Melden, Löschen
   channels.js         Server (Communities): Kanäle, Kategorien, Standardkanal, alte Nachrichten je Kanal
   bots.js             Eigene Bots: speichern, Regeln mit Vorlagen, Ereignisse, Grenzen
   commands.js         Befehle im Chat (/GetGroupData, /GetUser, /GetServers …) – Antworten vom TSG-Bot mit Knöpfen

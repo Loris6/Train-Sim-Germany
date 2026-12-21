@@ -15,7 +15,7 @@
      1. Einstellungen
      2. Gespräch merken (bleibt beim Seitenwechsel erhalten)
      3. Fenster bauen, öffnen und schließen
-     4. Nachrichten anzeigen
+     4. Nachrichten anzeigen (Buchstabe für Buchstabe, wie OTTO)
      5. Python starten (Pyodide) und fragen
      6. Aktionen ausführen (Seite, Darstellung, Sprache, Feedback)
      7. Klicks und Eingabe
@@ -72,15 +72,15 @@
       <header class="assistent-kopf">
         <span class="assistent-bild" aria-hidden="true">${sym('funkeln')}</span>
         <div class="assistent-name"><strong>TSG-Assistent</strong><span>Infos, Fragen und Feedback</span></div>
-        <button class="assistent-kopf-knopf" type="button" data-assistent="neu" aria-label="Neues Gespräch" title="Neues Gespräch">${sym('neuLaden')}</button>
-        <button class="assistent-kopf-knopf" type="button" data-assistent="schliessen" aria-label="Schließen" title="Schließen">${sym('schliessen')}</button>
+        <button class="symbol-knopf" type="button" data-assistent="neu" aria-label="Neues Gespräch" title="Neues Gespräch">${sym('neuLaden')}</button>
+        <button class="symbol-knopf" type="button" data-assistent="schliessen" aria-label="Schließen">${sym('schliessen')}</button>
       </header>
       <div class="assistent-verlauf" aria-live="polite"></div>
       <div class="assistent-vorschlaege" hidden></div>
       <form class="assistent-eingabe" autocomplete="off">
         <div class="assistent-eingabe-feld">
           <input class="assistent-text-eingabe" type="text" placeholder="Frag den Assistenten …" aria-label="Nachricht an den Assistenten" maxlength="500" enterkeyhint="send">
-          <button class="assistent-senden" type="submit" aria-label="Senden">${sym('senden')}</button>
+          <button class="assistent-symbol-knopf assistent-senden" type="submit" aria-label="Senden">${sym('senden')}</button>
         </div>
       </form>`;
     document.body.appendChild(fenster);
@@ -95,7 +95,8 @@
     gespraech.offen = true;
     merken();
     const verlauf = f.querySelector('.assistent-verlauf');
-    if (!verlauf.children.length) gespraech.nachrichten.forEach(zeigeNachricht);
+    // Gespräch von der letzten Seite wieder anzeigen (ohne Animation)
+    if (!verlauf.children.length) gespraech.nachrichten.forEach((n) => zeigeNachricht(n, false));
     zeigeVorschlaege();
     nachUnten();
     setTimeout(() => f.querySelector('.assistent-text-eingabe').focus(), 50);
@@ -122,35 +123,82 @@
   }
 
   /* ---------------------------------------------------------------------
-     4. NACHRICHTEN ANZEIGEN (ohne Animation)
+     4. NACHRICHTEN ANZEIGEN
+     Assistent: der Text erscheint Buchstabe für Buchstabe (jeder Buchstabe
+     blendet schnell ein, einer nach dem anderen – genau wie OTTO bei der MVB).
+     Danach erscheint der Zusatz (Liste und Knöpfe).
+     Du: dein Text in einer Box mit leichten Rundungen.
      --------------------------------------------------------------------- */
   function nachUnten() {
     const verlauf = document.querySelector('#assistent .assistent-verlauf');
     if (verlauf) verlauf.scrollTop = verlauf.scrollHeight;
   }
 
-  function zeigeNachricht(n) {
+  // Wartet die angegebene Zeit (für „await warte(300)“)
+  const warte = (ms) => new Promise((fertig) => setTimeout(fertig, ms));
+
+  // Liste und Knöpfe unter einer Antwort (HTML)
+  function zusatzHtml(n) {
+    // Liste: Zeilen mit Titel, kleiner Zeile und Pfeil (Link oder neue Frage)
+    const liste = (n.liste || []).length ? `<ul class="assistent-liste">${n.liste.map((z) => {
+      const inhalt = `<span class="assistent-zeile-text">${sicher(z.titel)}${z.klein ? `<small>${sicher(z.klein)}</small>` : ''}</span>${sym('pfeil')}`;
+      return z.link ? `<li><a href="${sicher(sichererLink(z.link))}"${/^https:/.test(z.link) ? ' target="_blank" rel="noopener"' : ''}>${inhalt}</a></li>`
+        : `<li><button type="button" data-assistent-frage="${sicher(z.frage || z.titel)}">${inhalt}</button></li>`;
+    }).join('')}</ul>` : '';
+    // Knöpfe: Link (öffnet Seite) oder Frage (wird als Nachricht geschickt). Der erste ist rot.
+    const knoepfe = (n.knoepfe || []).length ? `<div class="assistent-knoepfe">${n.knoepfe.map((k, i) => (k.link
+      ? `<a class="knopf${i === 0 ? ' knopf-rot' : ''} knopf-klein" href="${sicher(sichererLink(k.link))}"${/^https:/.test(k.link) ? ' target="_blank" rel="noopener"' : ''}>${sicher(k.text)}</a>`
+      : `<button class="knopf${i === 0 ? ' knopf-rot' : ''} knopf-klein" type="button" data-assistent-frage="${sicher(k.frage || k.text)}">${sicher(k.text)}</button>`)).join('')}</div>` : '';
+    return liste + knoepfe;
+  }
+
+  // Zeigt eine Nachricht. animiert = true: Buchstabe für Buchstabe.
+  // Gibt ein Promise zurück, das fertig ist, wenn die Animation vorbei ist.
+  function zeigeNachricht(n, animiert) {
     const verlauf = fenster().querySelector('.assistent-verlauf');
     const zeile = document.createElement('div');
     zeile.className = `assistent-nachricht von-${n.von}`;
+    verlauf.appendChild(zeile);
+
+    // Du: einfache Box
     if (n.von === 'du') {
       zeile.innerHTML = `<div class="assistent-du-box">${sicher(n.text)}</div>`;
-    } else {
-      // Liste: Zeilen mit Titel, kleiner Zeile und Pfeil (Link oder neue Frage)
-      const liste = (n.liste || []).length ? `<ul class="assistent-liste">${n.liste.map((z) => {
-        const inhalt = `<span class="assistent-zeile-text">${sicher(z.titel)}${z.klein ? `<small>${sicher(z.klein)}</small>` : ''}</span>${sym('pfeil')}`;
-        return z.link ? `<li><a href="${sicher(sichererLink(z.link))}"${/^https:/.test(z.link) ? ' target="_blank" rel="noopener"' : ''}>${inhalt}</a></li>`
-          : `<li><button type="button" data-assistent-frage="${sicher(z.frage || z.titel)}">${inhalt}</button></li>`;
-      }).join('')}</ul>` : '';
-      // Knöpfe: Link (öffnet Seite) oder Frage (wird als Nachricht geschickt)
-      const knoepfe = (n.knoepfe || []).length ? `<div class="assistent-knoepfe">${n.knoepfe.map((k, i) => (k.link
-        ? `<a class="knopf${i === 0 ? ' knopf-rot' : ''} knopf-klein" href="${sicher(sichererLink(k.link))}"${/^https:/.test(k.link) ? ' target="_blank" rel="noopener"' : ''}>${sicher(k.text)}</a>`
-        : `<button class="knopf${i === 0 ? ' knopf-rot' : ''} knopf-klein" type="button" data-assistent-frage="${sicher(k.frage || k.text)}">${sicher(k.text)}</button>`)).join('')}</div>` : '';
-      // Zeilenumbrüche im Text als <br> zeigen
-      zeile.innerHTML = `<p class="assistent-text">${sicher(n.text).replace(/\n/g, '<br>')}</p>${liste}${knoepfe}`;
+      nachUnten();
+      return Promise.resolve();
     }
-    verlauf.appendChild(zeile);
+
+    // Assistent: Text + Zusatz
+    const zusatz = zusatzHtml(n);
+    zeile.innerHTML = `<p class="assistent-text"></p>${zusatz ? `<div class="assistent-zusatz">${zusatz}</div>` : ''}`;
+    const textFeld = zeile.querySelector('.assistent-text');
+    const zusatzFeld = zeile.querySelector('.assistent-zusatz');
+    const fertigerText = sicher(n.text).replace(/\n/g, '<br>');
+    // Ohne Animation (oder im Betriebssystem ist „Bewegung reduzieren“ an): sofort alles zeigen
+    if (!animiert || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      textFeld.innerHTML = fertigerText;
+      if (zusatzFeld) zusatzFeld.classList.add('sichtbar');
+      nachUnten();
+      return Promise.resolve();
+    }
+    // Jeden Buchstaben in ein eigenes <span> mit Verzögerung packen
+    const buchstaben = Array.from(String(n.text || ''));
+    // Lange Texte etwas schneller, damit niemand warten muss (höchstens ca. 2,5 Sekunden)
+    const abstand = Math.min(16, 2500 / Math.max(1, buchstaben.length));
+    textFeld.innerHTML = buchstaben.map((zeichen, stelle) => {
+      if (zeichen === '\n') return '<br>';
+      // style="animation-delay" verschiebt den Start jedes Buchstabens (style.css Abschnitt 27)
+      return `<span class="assistent-buchstabe" style="animation-delay:${Math.round(stelle * abstand)}ms">${sicher(zeichen)}</span>`;
+    }).join('');
     nachUnten();
+    // Während der Animation mitscrollen
+    const scrollen = setInterval(nachUnten, 120);
+    return warte(buchstaben.length * abstand + 180).then(() => {
+      clearInterval(scrollen);
+      // Aufräumen: die vielen <span> durch normalen Text ersetzen
+      textFeld.innerHTML = fertigerText;
+      if (zusatzFeld) zusatzFeld.classList.add('sichtbar');
+      nachUnten();
+    });
   }
 
   function zeigeVorschlaege() {
@@ -160,14 +208,14 @@
     box.innerHTML = liste.map((v) => `<button class="knopf knopf-klein" type="button" data-assistent-frage="${sicher(v)}">${sicher(v)}</button>`).join('');
   }
 
-  // „Assistent schreibt …“ (drei Punkte, ohne Bewegung)
+  // „Assistent schreibt …“ (drei hüpfende Punkte, wie bei OTTO), solange die Antwort lädt
   function zeigeSchreibt(an) {
     const verlauf = fenster().querySelector('.assistent-verlauf');
     let punkte = verlauf.querySelector('.assistent-schreibt');
     if (an && !punkte) {
       punkte = document.createElement('div');
       punkte.className = 'assistent-nachricht von-assistent assistent-schreibt';
-      punkte.innerHTML = '<p class="assistent-text">…</p>';
+      punkte.innerHTML = '<span></span><span></span><span></span><span class="nur-fuer-bildschirmleser">Der Assistent schreibt …</span>';
       verlauf.appendChild(punkte);
       nachUnten();
     } else if (!an && punkte) punkte.remove();
@@ -227,14 +275,15 @@
     }
   }
 
-  // Antwort von Python anzeigen, merken und Aktion ausführen
-  function verarbeite(antwort) {
+  // Antwort von Python anzeigen (Buchstabe für Buchstabe), merken und Aktion ausführen
+  async function verarbeite(antwort) {
     const n = { von: 'assistent', text: antwort.text, liste: antwort.liste || [], knoepfe: antwort.knoepfe || [] };
     gespraech.nachrichten.push(n);
     gespraech.zustand = antwort.zustand || {};
     gespraech.vorschlaege = antwort.vorschlaege || [];
     merken();
-    zeigeNachricht(n);
+    await zeigeNachricht(n, true);
+    // Vorschläge erst, wenn der Text fertig getippt ist
     zeigeVorschlaege();
     if (antwort.aktion) ausfuehren(antwort.aktion);
   }
@@ -246,9 +295,9 @@
     gespraech.nachrichten.push(n);
     gespraech.vorschlaege = [];
     merken();
-    zeigeNachricht(n);
+    zeigeNachricht(n, false);
     zeigeVorschlaege();
-    verarbeite(await frage(nachricht));
+    await verarbeite(await frage(nachricht));
   }
 
   /* ---------------------------------------------------------------------

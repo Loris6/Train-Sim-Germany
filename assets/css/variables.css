@@ -1,0 +1,217 @@
+/* =====================================================================
+   variables.css – ALLE FARBEN DER WEBSEITE AN EINER STELLE
+   =====================================================================
+
+   WAS IST DAS?
+   Hier stehen „CSS-Variablen“ (Fachwort: Custom Properties). Eine Variable
+   ist ein Name für einen Wert, z. B.  --farbe-tsg-rot: #EC0016;
+   In style.css wird die Farbe dann so benutzt:  color: var(--farbe-tsg-rot);
+
+   WARUM?
+   Willst du eine Farbe ändern, änderst du sie nur HIER – und sie ändert
+   sich auf der ganzen Webseite. Du musst nicht 50 Stellen suchen.
+
+   LEGENDE (Inhalt dieser Datei)
+     0. Schrift (Rubik)
+     1. Hauptfarbe von TSG (DB-Rot)
+     2. Farben für Flächen, Schrift und Rahmen
+     3. Farben für Hinweise und Schilder
+     4. Status-Farben (pünktlich, verspätet …)
+     5. Linienfarben (Straßenbahn, Bus, Nacht)
+     6. Farben für die Karte
+     7. Scrollbar (rechter Rand) – hell
+     8. Dunkler Modus – alle Farben, die sich im Dunkeln ändern
+     9. Scrollbar – dunkel
+   ===================================================================== */
+
+
+/* ":root" bedeutet: das oberste Element der Seite (<html>).
+   Variablen, die hier stehen, gelten überall auf der Seite. */
+:root {
+
+  /* ---------- 0. Schrift ----------
+     Die erste Schrift in der Liste wird genommen; fehlt sie, die nächste.
+     PLUTO ZURÜCK AUF RUBIK: einfach die Zeile „--schrift“ unten durch diese ersetzen:
+         --schrift: "Rubik", Arial, sans-serif;
+     Überschriften („--schrift-ueberschrift“) genauso – dann ist alles wieder Rubik. */
+  --schrift: "Rubik", Arial, sans-serif;              /* normaler Text (Pluto Regular) */
+  --schrift-ueberschrift: "Rubik", Arial, sans-serif; /* Überschriften (Pluto Bold) */
+
+  /* ---------- 1. Hauptfarbe von TSG (DB-Rot) ---------- */
+  --farbe-tsg-rot: #EC0016;              /* Das TSG-Rot für Knöpfe, Markierungen, Symbole. Falls es nicht stimmt: nur hier ändern. */
+  --farbe-tsg-rot-dunkel: #C50014;       /* Dunkleres Rot: wenn man mit der Maus über einen roten Knopf fährt. */
+  --farbe-tsg-rot-hell: #FDE6E8;         /* Sehr helles Rot: Hintergrund beim Überfahren von Kacheln. */
+  --symbol-akzent: var(--farbe-tsg-rot); /* Zweite Farbe in den Symbolen (Akzent). Auf roten Flächen setzt style.css sie auf die Schriftfarbe. */
+  --farbe-schrift-auf-rot: #FFFFFF;      /* Schriftfarbe auf rotem Hintergrund (weiß ist dort gut lesbar). */
+
+  /* ---------- 2. Flächen, Schrift und Rahmen ---------- */
+  --farbe-hintergrund: #FFFFFF;            /* Hintergrund der ganzen Seite. */
+  --farbe-hintergrund-grau: #F3F4F3;       /* Leicht grauer Hintergrund für abgesetzte Bereiche. */
+  --farbe-kachel: #FFFFFF;                 /* Hintergrund von Kacheln, Kästen und Formularen. */
+  --farbe-text: #1F2421;                   /* Normale Schriftfarbe (fast schwarz – reines Schwarz wirkt zu hart). */
+  --farbe-text-grau: #5B635F;              /* Graue Schrift für Nebeninformationen (z. B. Datum). */
+  --farbe-rahmen: #D5DAD7;                 /* Farbe von Linien und Rahmen um Kacheln. */
+  --farbe-rahmen-dunkel: #7A837E;          /* Dunklerer Rahmen, z. B. um Eingabefelder (damit man sie gut sieht). */
+  --farbe-link: #C50014;                   /* Farbe von Textlinks. */
+  --farbe-schatten: rgba(20, 40, 30, 0.10);/* Farbe des Schattens unter Kacheln (rgba = Farbe + Durchsichtigkeit 0.10 = 10 %). */
+  --farbe-fussbereich: #2B312E;            /* Hintergrund des Fußbereichs ganz unten. */
+  --farbe-fussbereich-text: #D5DAD7;       /* Schrift im Fußbereich. */
+
+  /* ---------- 3. Hinweise und Schilder ---------- */
+  --farbe-hinweis-hintergrund: #E2ECF6;    /* Blauer Hinweis-Kasten (z. B. „Es wurden 11 Ergebnisse gefunden“). */
+  --farbe-hinweis-text: #144A78;           /* Schrift im blauen Hinweis-Kasten. */
+  --farbe-warnung-hintergrund: #FCE3DF;    /* Roter Kasten für Warnungen und Schild „Sperrung“. */
+  --farbe-warnung-text: #8C1A10;           /* Schrift auf rotem Kasten. */
+  --farbe-erfolg-hintergrund: #DDF1E3;     /* Roter Kasten, z. B. Schild „Wieder regulär“. */
+  --farbe-erfolg-text: #1D5A33;            /* Schrift auf rotem Kasten. */
+
+  /* ---------- 4. Status-Farben (wie in Muvit) ---------- */
+  --farbe-puenktlich: #1E8E3E;             /* rot  = pünktlich */
+  --farbe-frueher: #2F6FA8;                /* blau  = fährt früher als geplant */
+  --farbe-leicht-verspaetet: #D9661F;      /* orange = 1 bis 4 Minuten zu spät */
+  --farbe-verspaetet: #C62828;             /* rot   = ab 5 Minuten zu spät oder fällt aus */
+  --farbe-planmaessig: #7A837E;            /* grau  = keine Echtzeit, nur Fahrplan */
+
+  /* ---------- 5. Linienfarben (aus Muvit) ---------- */
+  --farbe-zeichen-strassenbahn: #BA2619;   /* rotes Quadrat „Tram“ vor jeder Straßenbahnlinie */
+  --farbe-zeichen-bus: #4B1C76;            /* lila Kreis „Bus“ vor jeder Buslinie */
+  --farbe-zeichen-rand: #000000;           /* Umrandung der Tram-/Bus-Zeichen und Liniennummern: im hellen Modus schwarz … */
+  --farbe-linie-strassenbahn-1: #A42D51;
+  --farbe-linie-strassenbahn-2: #59639F;
+  --farbe-linie-strassenbahn-3: #EAD248;
+  --farbe-linie-strassenbahn-4: #8EC33B;
+  --farbe-linie-strassenbahn-5: #AF843F;
+  --farbe-linie-strassenbahn-6: #663C88;
+  --farbe-linie-strassenbahn-8: #D9762F;
+  --farbe-linie-strassenbahn-9: #2C6352;
+  --farbe-linie-strassenbahn-10: #2C93B8;
+  --farbe-linie-strassenbahn-13: #191919;
+  --farbe-linie-strassenbahn-15: #7A7A7E;  /* Sonderlinie */
+  --farbe-linie-nacht: #1E3264;            /* alle Nachtlinien N1, N2 … */
+  --farbe-linie-bus: #3A3F37;              /* Feld mit der Busnummer (dunkel, wie an der Haltestelle) */
+  --farbe-linie-bus-auf-karte: #4B1C76;    /* Buslinien auf der Karte (lila, damit man sie vom Hintergrund unterscheidet) */
+  --farbe-linie-ersatzverkehr: #BA2715;    /* Schienenersatzverkehr (SEV) */
+  --farbe-fussweg: #7A7A7E;                /* gepunktete Linie für Fußwege */
+
+  /* ---------- 6. Karte ---------- */
+  --farbe-sperr-kreuz: #D7261E;            /* rotes X: Haltestelle entfällt */
+  --farbe-haltestellen-schild: #FFD500;    /* gelbes Haltestellen-Schild („H“) */
+  --farbe-haltestellen-schild-rand: #C50014; /* rotes H und Rand des Schilds */
+}
+
+
+/* ---------- 7. Scrollbar (der Balken rechts) – heller Modus ----------
+   Eigene Variablen, damit du die Farbe nach Laune ändern kannst. */
+:root {
+  --scrollbar-breite: 12px;                /* wie breit der Balken ist */
+  --scrollbar-rundung: 10px;               /* wie rund die Ecken des Schiebers sind */
+  --scrollbar-schiene: #F3F4F3;            /* Farbe der Schiene, in der der Schieber läuft */
+  --scrollbar-schieber: #EC0016;           /* Farbe des Schiebers, den man mit der Maus zieht */
+  --scrollbar-schieber-darueber: #C50014;  /* Farbe des Schiebers, wenn die Maus darüber ist */
+}
+
+
+/* ---------- 8. Dunkler Modus ----------
+   Wenn am <html>-Element  data-farbschema="dunkel"  steht (das setzt
+   seite.js), gelten diese Werte statt der oberen. Alles, was hier nicht
+   steht, bleibt wie oben. */
+:root[data-farbschema="dunkel"] {
+  --farbe-zeichen-rand: #FFFFFF;           /* … im dunklen Modus weiß. */
+  --farbe-hintergrund: #131418;            /* fast schwarzer Seitenhintergrund */
+  --farbe-hintergrund-grau: #1B211E;       /* etwas hellere Bereiche */
+  --farbe-kachel: #1E2522;                 /* Kacheln heben sich leicht vom Hintergrund ab */
+  --farbe-text: #EEF1EF;                   /* helle Schrift auf dunklem Grund */
+  --farbe-text-grau: #A9B2AD;              /* graue Nebenschrift, etwas heller als im hellen Modus */
+  --farbe-rahmen: #36403B;                 /* dunkle Rahmen */
+  --farbe-rahmen-dunkel: #7F8984;          /* Rahmen um Eingabefelder */
+  --farbe-link: #FF8A95;                   /* helles Rot für Links (dunkles Rot wäre schlecht lesbar) */
+  --farbe-tsg-rot-hell: #3A1C20;         /* dunkles Rot statt hellem beim Überfahren */
+  --farbe-schatten: rgba(0, 0, 0, 0.45);   /* kräftigerer Schatten, sonst sieht man ihn nicht */
+  --farbe-fussbereich: #0B0E0D;
+  --farbe-hinweis-hintergrund: #1B3550;
+  --farbe-hinweis-text: #BFD8F2;
+  --farbe-warnung-hintergrund: #4A1F1A;
+  --farbe-warnung-text: #FFB8AC;
+  --farbe-erfolg-hintergrund: #1C3A2B;
+  --farbe-erfolg-text: #A8E6BD;
+  --farbe-puenktlich: #86EA8C;
+  --farbe-frueher: #8DB4D6;
+  --farbe-leicht-verspaetet: #F0954F;
+  --farbe-verspaetet: #F07068;
+}
+
+
+/* ---------- 9. Scrollbar – dunkler Modus (eigene Farbe!) ---------- */
+:root[data-farbschema="dunkel"] {
+  --scrollbar-schiene: #151917;            /* dunkle Schiene */
+  --scrollbar-schieber: #FF4D5E;           /* leuchtendes Rot, damit man den Schieber im Dunkeln sieht */
+  --scrollbar-schieber-darueber: #FF8A95;  /* noch heller beim Darüberfahren */
+}
+
+
+/* ---------- 8. Übersetzung für die alten Namen ----------
+   style.css und site.css (die Bausteine der App: Trainings, Server, Chat …)
+   benutzen eigene Namen wie --brand oder --line. Hier bekommen diese
+   Namen die Farben von oben. So sieht ALLES im neuen Design gleich aus. */
+:root,
+:root[data-farbschema],
+:root[data-farbschema="dunkel"] {
+  --font: "Rubik", Arial, sans-serif;
+  --red: var(--farbe-tsg-rot);
+  --red-600: var(--farbe-tsg-rot-dunkel);
+  --red-700: var(--farbe-tsg-rot-dunkel);
+  --red-text: var(--farbe-link);
+  --red-fg: var(--farbe-tsg-rot);
+  --red-soft: var(--farbe-tsg-rot-hell);
+  --brand: var(--farbe-tsg-rot);
+  --brand-deep: var(--farbe-tsg-rot-dunkel);
+  --brand-700: var(--farbe-tsg-rot-dunkel);
+  --brand-light: var(--farbe-tsg-rot);
+  --brand-soft: var(--farbe-tsg-rot-hell);
+  --brand-tint: var(--farbe-tsg-rot-hell);
+  --ink: var(--farbe-text);
+  --text: var(--farbe-text);
+  --text-2: var(--farbe-text);
+  --muted: var(--farbe-text-grau);
+  --faint: var(--farbe-text-grau);
+  --bg: var(--farbe-hintergrund);
+  --bg-2: var(--farbe-hintergrund-grau);
+  --surface: var(--farbe-kachel);
+  --surface-2: var(--farbe-hintergrund-grau);
+  --surface-3: var(--farbe-rahmen);
+  --line: var(--farbe-rahmen);
+  --line-2: var(--farbe-rahmen-dunkel);
+  --field: var(--farbe-kachel);
+  --field-hover: var(--farbe-kachel);
+  --field-line: var(--farbe-rahmen-dunkel);
+  --fill: var(--farbe-hintergrund-grau);
+  --fill-hover: var(--farbe-rahmen);
+  --hover: var(--farbe-hintergrund-grau);
+  --pressed: var(--farbe-rahmen);
+  --strong: var(--farbe-text);
+  --on-strong: var(--farbe-hintergrund);
+  --focus: var(--farbe-tsg-rot);
+  --ok: var(--farbe-puenktlich);
+  --ok-soft: var(--farbe-erfolg-hintergrund);
+  --warn: var(--farbe-leicht-verspaetet);
+  --bad: var(--farbe-verspaetet);
+  --bad-soft: var(--farbe-warnung-hintergrund);
+  --info: var(--farbe-hinweis-text);
+  --info-soft: var(--farbe-hinweis-hintergrund);
+  --site-bg: var(--farbe-hintergrund);
+  --site-ink: var(--farbe-text);
+  --site-text: var(--farbe-text-grau);
+  --site-muted: var(--farbe-text-grau);
+  --site-line: var(--farbe-rahmen);
+  --night: var(--farbe-fussbereich);
+  --night-2: var(--farbe-fussbereich);
+  --night-3: var(--farbe-fussbereich);
+  --elev-sm: 0 4px 14px var(--farbe-schatten);
+  --elev-md: 0 4px 14px var(--farbe-schatten);
+  --elev-lg: 0 12px 32px var(--farbe-schatten);
+  --site-shadow: 0 4px 14px var(--farbe-schatten);
+  --r-site: 12px;
+  --r-sm: 12px;
+  --r-xs: 8px;
+  --r-2xs: 8px;
+}

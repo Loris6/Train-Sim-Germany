@@ -1,7 +1,9 @@
 /* =====================================================================
    symbol-download.js – Symbole als PNG, SVG oder ZIP herunterladen (nur symbole.html)
 
-   Die Symbole stehen in assets/js/symbole.js (SYMBOL_PFADE). Diese Datei
+   Die Symbole stehen in assets/js/symbole.js (SYMBOL_PFADE, die Symbole der
+   Webseite) und assets/js/symbole-paket.js (SYMBOL_PAKET, das Komplettpaket
+   mit über 2.000 weiteren Symbolen aus den Tabler Icons, MIT-Lizenz). Diese Datei
    malt ein Symbol mit den gewählten Einstellungen (Größe, Linienfarbe,
    Hintergrund, Form) auf eine Leinwand (canvas) und speichert es als Bild.
    Alles passiert im Browser – es wird nichts hochgeladen.
@@ -16,14 +18,30 @@
      2. SVG-Text für ein Symbol bauen
      3. SVG in ein PNG umwandeln
      4. Herunterladen (eine Datei)
-     5. Alle als ZIP (ohne fremde Bibliothek)
+     5. Alle als ZIP (ohne fremde Bibliothek) – Webseite oder Komplettpaket
      6. Raster mit allen Symbolen, Suche und Klicks
+     7. Komplettpaket: Raster pro Thema
    ===================================================================== */
 (function () {
   'use strict';
 
   const ROT = '#EC0016';
   const $ = (s) => document.querySelector(s);
+
+  // Das Komplettpaket ist eine eigene Datei. Fehlt sie, gibt es eben nur die Symbole der Webseite.
+  const PAKET = typeof SYMBOL_PAKET !== 'undefined' ? SYMBOL_PAKET : {};
+  const PAKET_GRUPPEN = typeof SYMBOL_PAKET_GRUPPEN !== 'undefined' ? SYMBOL_PAKET_GRUPPEN : {};
+
+  // Pfad(e) eines Symbols suchen – erst in den Symbolen der Webseite, dann im Paket
+  const eintragVon = (name) => SYMBOL_PFADE[name] || PAKET[name];
+
+  // Kleines Vorschaubild für die Kärtchen (gleiche Linie wie symbol() aus symbole.js)
+  function vorschauBild(name) {
+    const eintrag = eintragVon(name);
+    const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
+    return '<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + `<path d="${pfad}"/>${akzent ? `<path class="symbol-akzent" d="${akzent}"/>` : ''}</svg>`;
+  }
 
   /* ---------------------------------------------------------------------
      1. EINSTELLUNGEN AUS DEM FORMULAR LESEN
@@ -51,7 +69,7 @@
      Mit Hintergrund bekommt das Symbol Rand (Abstand), damit es nicht am Rand klebt.
      --------------------------------------------------------------------- */
   function svgText(name, e) {
-    const eintrag = SYMBOL_PFADE[name];
+    const eintrag = eintragVon(name);
     const [pfad, akzent] = Array.isArray(eintrag) ? eintrag : [eintrag, ''];
     // Fläche 24 × 24. Mit Hintergrund oder Kreis: Symbol etwas kleiner in der Mitte.
     const rand = e.hintergrund || e.form === 'kreis' ? 4 : 1;
@@ -172,11 +190,25 @@
     return new Blob([...teile, ...verzeichnis, new Uint8Array(ende.buffer)], { type: 'application/zip' });
   }
 
+  // Lizenztext der Tabler Icons – kommt mit ins Komplettpaket
+  async function lizenzText() {
+    try {
+      const antwort = await fetch('assets/symbole-paket-LIZENZ.txt');
+      if (antwort.ok) return await antwort.text();
+    } catch (fehler) { /* offline: kurzer Hinweis statt ganzer Text */ }
+    return 'Tabler Icons – MIT License – Copyright (c) 2020-2026 Paweł Kuna – https://tabler.io/icons';
+  }
+
+  // welche: "webseite" (nur die Symbole der Webseite) oder "komplett" (alle, auch das Paket)
   async function alleAlsZip(knopf) {
     const e = einstellungen();
-    const namen = Object.keys(SYMBOL_PFADE);
-    const ordner = `tsg-symbole-${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
+    const komplett = knopf.dataset.symbolAlle === 'komplett';
+    const namen = Object.keys(SYMBOL_PFADE).concat(komplett ? Object.keys(PAKET) : []);
+    const ordner = `tsg-symbole-${komplett ? 'komplett-' : ''}${e.zweck ? `${e.zweck}-` : ''}${e.groesse}`;
     const dateien = [];
+    if (komplett) {
+      dateien.push({ name: `${ordner}/LIZENZ-Tabler-Icons.txt`, daten: new TextEncoder().encode(await lizenzText()) });
+    }
     const text = knopf.innerHTML;
     knopf.disabled = true;
     for (let i = 0; i < namen.length; i++) {
@@ -197,16 +229,38 @@
   const raster = $('[data-symbol-raster]');
   // SYMBOL_PFADE kommt aus symbole.js (muss vorher geladen sein)
   if (!raster || typeof SYMBOL_PFADE === 'undefined') return;
-  const namen = Object.keys(SYMBOL_PFADE);
-  $('[data-symbol-anzahl]').textContent = `(${namen.length})`;
-  raster.innerHTML = namen.map((name) => `<div class="symbol-kaertchen" data-name="${name}">
-      ${symbol(name)}
+
+  // Ein Kärtchen: Bild, Name und zwei Knöpfe
+  const kaertchen = (name) => `<div class="symbol-kaertchen" data-name="${name}">
+      ${vorschauBild(name)}
       <code>${name}</code>
       <span class="symbol-kaertchen-knoepfe">
         <button class="knopf knopf-klein" type="button" data-symbol-png="${name}" aria-label="${name} als PNG herunterladen">PNG</button>
         <button class="knopf knopf-klein" type="button" data-symbol-svg="${name}" aria-label="${name} als SVG herunterladen">SVG</button>
       </span>
-    </div>`).join('');
+    </div>`;
+
+  const namen = Object.keys(SYMBOL_PFADE);
+  $('[data-symbol-anzahl]').textContent = `(${namen.length})`;
+  raster.innerHTML = namen.map(kaertchen).join('');
+
+  /* ---------------------------------------------------------------------
+     7. KOMPLETTPAKET: RASTER PRO THEMA
+     --------------------------------------------------------------------- */
+  const paketBereich = $('[data-paket-gruppen]');
+  const paketAnzahl = Object.keys(PAKET).length;
+  if ($('[data-paket-anzahl]')) $('[data-paket-anzahl]').textContent = `(${paketAnzahl.toLocaleString('de-DE')})`;
+  if (paketBereich) {
+    paketBereich.innerHTML = Object.keys(PAKET_GRUPPEN).map((titel) => `<div class="symbol-gruppe" data-gruppe>
+        <h3>${titel} <small class="symbol-anzahl">(${PAKET_GRUPPEN[titel].length})</small></h3>
+        <div class="symbol-raster">${PAKET_GRUPPEN[titel].map(kaertchen).join('')}</div>
+      </div>`).join('');
+  }
+  const komplettKnopf = $('[data-symbol-alle="komplett"]');
+  if (komplettKnopf) {
+    if (paketAnzahl) komplettKnopf.lastChild.textContent = `Komplettpaket als ZIP (${(namen.length + paketAnzahl).toLocaleString('de-DE')} Symbole)`;
+    else komplettKnopf.hidden = true;
+  }
 
   // Vorschau oben neu malen, wenn sich eine Einstellung ändert
   function vorschau() {
@@ -228,9 +282,10 @@
     else if (alle) alleAlsZip(alle);
   });
 
-  // Suche: nur passende Namen zeigen
+  // Suche: nur passende Namen zeigen (in beiden Bereichen); leere Themen ausblenden
   $('[data-symbol-suche]').addEventListener('input', (ereignis) => {
     const suche = ereignis.target.value.trim().toLowerCase();
-    raster.querySelectorAll('.symbol-kaertchen').forEach((k) => { k.hidden = suche !== '' && !k.dataset.name.toLowerCase().includes(suche); });
+    document.querySelectorAll('.symbol-kaertchen').forEach((k) => { k.hidden = suche !== '' && !k.dataset.name.toLowerCase().includes(suche); });
+    document.querySelectorAll('[data-gruppe]').forEach((g) => { g.hidden = !g.querySelector('.symbol-kaertchen:not([hidden])'); });
   });
 })();

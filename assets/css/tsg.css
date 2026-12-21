@@ -1,0 +1,1518 @@
+/* =====================================================================
+   tsg.css – EIGENE TEILE VON TRAIN SIM GERMANY
+
+   Reihenfolge der CSS-Dateien in jeder Seite:
+     systeme.css, systeme-seiten.css  → Bausteine der App (Trainings, Server, Bewerbungen …)
+     icons.css                        → alte Symbol-Schrift (Ersatz durch symbole.js)
+     variables.css                    → alle Farben (wie bei der MVB, nur Rot statt Grün)
+     style.css                        → das Aussehen der MVB, 1:1 übernommen
+     tsg.css (diese Datei)            → alles, was es nur bei TSG gibt
+
+   Hier stehen nur Regeln für Klassen, die es in style.css NICHT gibt.
+   So bleibt das MVB-Aussehen unverändert, und die alten Bausteine der App
+   (Karten, Knöpfe, Felder) sehen trotzdem genauso aus wie bei der MVB.
+
+   LEGENDE
+     1.  Grundeinstellungen (Symbole im Text)
+     3.  Seitenbreite und Seitenkopf der alten Bausteine
+     5.  Knöpfe der App → wie die MVB-Knöpfe
+     6.  Startseite: Text in der Bühne
+     7.  Live-Kasten (Zahlen aus dem Spiel)
+     8.  Eingabefelder der App → wie die MVB-Felder
+     9.  Hinweise und Streifen der App
+     11. Pfeil-Liste mit Linienzeichen
+     13. Häufige Fragen (zum Aufklappen)
+     14. Kurzhinweis
+     17. Karten, Reiter, Schilder der App im MVB-Design
+     18. Keine Animationen
+     19. Anpassungen für Tablets und Handys
+     20. Neue TSG-Bausteine (Logo-Name, Konto-Bild, Neuigkeiten mit Bild, Spieler-Liste)
+   ===================================================================== */
+
+
+/* =====================================================================
+   1. GRUNDEINSTELLUNGEN
+   ===================================================================== */
+
+/* Symbole mitten im Text der App: so groß wie die Schrift drumherum. */
+
+.symbol.ic {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* Auf roten oder dunklen Flächen ist auch der Akzent in Schriftfarbe. */
+
+.site-btn--brand .symbol,
+.btn--primary .symbol {
+  --symbol-akzent: currentColor;
+}
+
+
+/* =====================================================================
+   3. SEITENBREITE, ABSCHNITTE UND SEITENKOPF
+   ===================================================================== */
+
+/* Inhalt höchstens 1200px breit und in der Mitte. */
+
+.site-wrap,
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+/* Schmale Lesespalte (z. B. Fragen, Einstellungen). */
+
+.site-wrap--narrow {
+  max-width: 868px;
+}
+
+/* Kopf einer Unterseite: Brotkrumen, große Überschrift, Einleitung. */
+
+.site-head,
+.page-head {
+  padding-top: 32px;
+  padding-bottom: 8px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+/* Kein Liniennetz-Bild mehr hinter den Köpfen (MVB ist schlicht weiß). */
+
+.lines-bg::before,
+.page:not(.page--site) > .page-head::before {
+  display: none;
+}
+
+/* Graue Einleitung unter der Überschrift. */
+
+.site-head__lead {
+  max-width: 780px;
+  margin-top: 10px;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--farbe-text-grau);
+}
+
+/* Große Überschriften der alten Seiten: so groß wie bei der MVB (40px). */
+
+.mega,
+.appbar__value,
+.cr-hero__title,
+.cr-jobhead__title,
+.cr-apply__title,
+.cr-done__title {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--farbe-text);
+}
+
+/* Überschriften der zweiten Ebene. */
+
+.display,
+.site-h2 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--farbe-text);
+}
+
+.site-h2 {
+  margin: 48px 0 20px;
+}
+
+/* Kleine Zeile über alten Überschriften: grau wie Brotkrumen. */
+
+.appbar__label {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--farbe-text-grau);
+}
+
+/* Abstand unter dem Inhalt. */
+
+.site-body,
+.sheet {
+  padding-top: 8px;
+  padding-bottom: 0;
+  background: transparent;
+}
+
+/* Rechte Spalte mit mehreren Kästen untereinander. */
+
+.spalten-stapel {
+  display: grid;
+  gap: 24px;
+}
+
+@keyframes drehen {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* =====================================================================
+   5. KNÖPFE
+   ===================================================================== */
+
+/* Normaler Knopf: grau mit fetter Schrift. */
+
+.site-btn,
+.site-btn--ghost,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--farbe-hintergrund-grau);
+  color: var(--farbe-text);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.site-btn:hover,
+.site-btn--ghost:hover,
+.btn:hover {
+  background: var(--farbe-rahmen);
+  color: var(--farbe-text);
+}
+
+.site-btn:active,
+.btn:active {
+  transform: none;
+}
+
+/* Kein Wackeln der Symbole in Knöpfen. */
+
+.site-btn:hover .ic,
+.more-link:hover .ic {
+  transform: none;
+}
+
+/* Wichtigster Knopf: rot. */
+
+.site-btn--brand,
+.btn--primary {
+  background: var(--farbe-tsg-rot);
+  color: var(--farbe-schrift-auf-rot);
+}
+
+.site-btn--brand:hover,
+.btn--primary:hover {
+  background: var(--farbe-tsg-rot-dunkel);
+  color: var(--farbe-schrift-auf-rot);
+}
+
+/* Weißer Knopf (auf roten oder dunklen Flächen). */
+
+.site-btn--light {
+  background: #FFFFFF;
+  color: #1F2421;
+}
+
+.site-btn--light:hover {
+  background: #F3F4F3;
+  color: #1F2421;
+}
+
+/* Knopf mit Rand. */
+
+.btn--outline {
+  background: transparent;
+  border-color: var(--farbe-text);
+}
+
+.btn--outline:hover {
+  background: var(--farbe-hintergrund-grau);
+}
+
+/* Kleiner Knopf (z. B. „Alle anzeigen“). */
+
+.btn--sm,
+.more-link {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+
+/* „Alle anzeigen“ der alten Seiten: kleiner grauer Knopf wie bei der MVB. */
+
+.more-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--farbe-hintergrund-grau);
+  color: var(--farbe-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.more-link:hover {
+  background: var(--farbe-rahmen);
+  color: var(--farbe-text);
+}
+
+/* Knopf über die ganze Breite. */
+
+.site-btn--block,
+.btn--block {
+  width: 100%;
+}
+
+.btn:disabled,
+.site-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Runder Knopf nur mit Symbol (z. B. „Schließen“). */
+
+.round-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--farbe-text);
+  cursor: pointer;
+  transition: background 0.18s ease-out;
+}
+
+.round-btn:hover {
+  background: var(--farbe-hintergrund-grau);
+}
+
+
+/* =====================================================================
+   6. STARTSEITE: BÜHNE (großes Bild oben mit rotem Kasten)
+   ===================================================================== */
+
+.buehne-text {
+  margin: 0 0 20px;
+  font-size: 16px;
+}
+
+
+/* =====================================================================
+   7. LIVE-KASTEN (weißer Kasten, der in die Bühne hineinragt)
+   ===================================================================== */
+
+.live-kasten {
+  position: relative;
+  z-index: 2;
+  margin-top: -64px;               /* ragt 64px in die Bühne hinein */
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--farbe-kachel);
+  box-shadow: 0 12px 32px var(--farbe-schatten);
+}
+
+/* Drei Zahlen und zwei Knöpfe in einer Zeile. */
+
+.live-kasten-zeile {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto auto;
+  gap: 12px;
+  align-items: end;
+}
+
+/* Eine Zahl: Beschriftung oben, Zahl darunter in einem Feld. */
+
+.live-zahl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.live-zahl-wert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--farbe-rahmen-dunkel);
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Grüner Punkt = live. */
+
+.live-punkt {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--farbe-puenktlich);
+}
+
+
+/* =====================================================================
+   8. EINGABEFELDER
+   ===================================================================== */
+
+/* Alle Eingabefelder der Seite: weiß mit dunklem Rand. */
+
+.input,
+.textarea,
+.select,
+.sv-search,
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--farbe-rahmen-dunkel);
+  border-radius: 8px;
+  background: var(--farbe-kachel);
+  color: var(--farbe-text);
+  font-size: 16px;
+  box-shadow: none;
+}
+
+.input:focus,
+.textarea:focus,
+.select:focus,
+.field input:focus,
+.field textarea:focus,
+.field select:focus,
+.sv-search:focus-within {
+  outline: none;
+  border-color: var(--farbe-tsg-rot);
+  box-shadow: 0 0 0 3px var(--farbe-tsg-rot-hell);
+}
+
+/* Das Suchfeld der Server-Seite hat das Eingabefeld innen (links Platz für die Lupe). */
+
+.sv-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sv-search .symbol {
+  position: static;
+  flex-shrink: 0;
+  transform: none;
+}
+
+.sv-search input {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sv-search input:focus {
+  box-shadow: none;
+}
+
+
+/* =====================================================================
+   9. HINWEIS-KASTEN UND STREIFEN
+   ===================================================================== */
+
+/* Kasten mit Rand (z. B. „Strecken im Netz“, „In Zahlen“). */
+
+.rahmen-kasten {
+  padding: 28px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+}
+
+.rahmen-kasten h2 {
+  margin: 0;
+}
+
+/* Zahlen im Kasten „In Zahlen“: drei Zeilen untereinander. */
+
+.zahlen-liste {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zahlen-liste li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--farbe-rahmen);
+}
+
+.zahlen-liste li:last-child {
+  border-bottom: 0;
+}
+
+.zahlen-liste b {
+  margin-left: auto;
+  font-size: 22px;
+}
+
+.zahlen-symbol {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--farbe-tsg-rot-hell);
+  color: var(--farbe-text);
+}
+
+
+/* =====================================================================
+   11. PFEIL-LISTE (Liste von Links mit Pfeil rechts)
+   ===================================================================== */
+
+/* Linienzeichen in der Liste (S5, RE1 …). */
+
+.pfeil-liste .lmark {
+  flex-shrink: 0;
+}
+
+
+/* =====================================================================
+   13. HÄUFIGE FRAGEN (zum Aufklappen)
+   <details> ist ein HTML-Element, das sich beim Antippen aufklappt.
+   ===================================================================== */
+
+.faq__list {
+  display: block;
+  margin: 0;
+  border-top: 1px solid var(--farbe-rahmen);
+}
+
+.faq__item {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--farbe-rahmen);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.faq__item[open] {
+  border-color: var(--farbe-rahmen);
+  box-shadow: none;
+}
+
+.faq__item summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 8px;
+  color: var(--farbe-text);
+  font-size: 17px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq__item[open] summary {
+  color: var(--farbe-text);
+}
+
+.faq__item summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Plus rechts, offen wird es zum Minus. */
+
+.faq__plus {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+}
+
+.faq__a {
+  padding: 0 8px 20px;
+  color: var(--farbe-text-grau);
+  font-size: 16px;
+  animation: none;
+}
+
+
+/* =====================================================================
+   14. FENSTER (Dialog) UND KURZHINWEIS
+   ===================================================================== */
+
+/* Kurzhinweis unten in der Mitte (z. B. „Kopiert“). */
+
+.toast {
+  bottom: 24px;
+  z-index: 600;
+  padding: 12px 20px;
+  border-radius: 10px;
+  background: #1F2421;
+  color: #FFFFFF;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  animation: none;
+}
+
+
+/* =====================================================================
+   17. BAUSTEINE DER APP IM MVB-DESIGN
+   Karten, Reiter, Schilder: weißer Kasten mit 1px Rahmen, 12px Rundung,
+   leichter Schatten – genau wie die Kacheln der MVB.
+   ===================================================================== */
+
+.card,
+.kpi,
+.chart-card,
+.stat,
+.tcard,
+.ltrain,
+.disp,
+.sv-card,
+.sv-stat,
+.ln-card,
+.team-card,
+.nr-card,
+.nr-row,
+.set-block,
+.cr-team,
+.tg-sec .tg-day > *,
+.tg-board > li {
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+}
+
+/* Beim Darüberfahren: roter Rahmen wie bei den MVB-Kacheln. */
+
+a.sv-card:hover,
+.sv-card:hover,
+a.ln-card:hover,
+a.team-card:hover,
+a.nr-card:hover,
+a.nr-row:hover {
+  border-color: var(--farbe-tsg-rot);
+  transform: none;
+}
+
+/* Reiter oben auf den alten Seiten (z. B. Kategorien der Neuigkeiten). */
+
+.head-tabs button,
+.head-tabs a,
+.chip,
+.sv-chip,
+.segmented button {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.head-tabs [aria-selected="true"],
+.head-tabs [aria-current="page"],
+.chip[aria-pressed="true"],
+.chip[aria-selected="true"],
+.sv-chip[aria-pressed="true"],
+.segmented [aria-selected="true"] {
+  border-color: var(--farbe-tsg-rot);
+  background: var(--farbe-tsg-rot-hell);
+  color: var(--farbe-link);
+}
+
+/* Schalter (an/aus) in Rot. */
+
+.toggle input:checked + .toggle__ui {
+  background: var(--farbe-tsg-rot);
+}
+
+/* Die Neuigkeit oben auf der Startseite gibt es nicht mehr als dunkle Fläche. */
+
+.nr-feature {
+  border-radius: 12px;
+}
+
+/* Artikel (eine Neuigkeit als Seite). */
+
+.article {
+  padding-top: 0;
+}
+
+/* Dunkle Kästen (privater Server, nächster Trainingsschritt) im MVB-Stil:
+   weißer Kasten mit Rand und rotem Streifen links – wie der Hinweis-Kasten. */
+
+.sv-vip,
+.tg-next .promo-card {
+  border: 1px solid var(--farbe-rahmen);
+  border-left: 6px solid var(--farbe-tsg-rot);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  color: var(--farbe-text);
+  box-shadow: none;
+}
+
+.sv-vip h2,
+.tg-next .promo-card h2,
+.tg-next .promo-card h3 {
+  color: var(--farbe-text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.sv-vip p,
+.tg-next .promo-card p {
+  color: var(--farbe-text-grau);
+}
+
+.sv-vip__ic {
+  border-radius: 8px;
+  background: var(--farbe-tsg-rot-hell);
+  color: var(--farbe-text);
+}
+
+/* Überschriften überall wie bei der MVB: fett (700), nicht extra-fett, normale Buchstabenabstände.
+   :not(.nie) macht die Regel etwas stärker, damit sie alte Klassen aus site.css überschreibt. */
+
+h3):not(.nie) {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Neuigkeit als eigene Seite: Titel links wie ein Seitenkopf. */
+
+.article__head {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.article__title {
+  max-width: 900px;
+  margin-left: 0;
+  font-size: 40px;
+  line-height: 1.2;
+}
+
+.article__meta {
+  justify-content: flex-start;
+}
+
+/* Treffer der Suche: Symbol links in Rot. */
+
+.suche-treffer .pfeil-liste a > .symbol:first-child {
+  color: var(--farbe-tsg-rot);
+}
+
+/* Symbole zum Herunterladen (symbole.html) */
+
+.symbol-einstellungen {
+  margin-bottom: 32px;
+}
+
+.symbol-einstellungen-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.symbol-vorschau-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+/* Kariertes Muster hinter der Vorschau: so sieht man, was durchsichtig ist */
+
+.symbol-vorschau {
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 8px;
+  background: repeating-conic-gradient(var(--farbe-hintergrund-grau) 0% 25%, var(--farbe-kachel) 0% 50%) 50% / 16px 16px;
+}
+
+.symbol-hinweis {
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+  color: var(--farbe-text-grau);
+}
+
+.symbol-suche-feld {
+  display: block;
+  max-width: 420px;
+  margin-bottom: 20px;
+}
+
+.symbol-anzahl {
+  color: var(--farbe-text-grau);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.symbol-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.symbol-kaertchen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 8px 12px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+}
+
+.symbol-kaertchen[hidden] {
+  display: none;
+}
+
+.symbol-kaertchen .symbol {
+  width: 40px;
+  height: 40px;
+}
+
+.symbol-kaertchen code {
+  font-size: 13px;
+}
+
+.symbol-kaertchen-knoepfe {
+  display: flex;
+  gap: 6px;
+}
+
+/* Überschriften der Treffer in der Suche. */
+
+.suche-gruppe {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  color: var(--farbe-text-grau);
+}
+
+.suche-feld {
+  display: block;
+  margin-bottom: 8px;
+}
+
+
+/* =====================================================================
+   18. KEINE ANIMATIONEN
+   Seitenwechsel, Wellen, hereingleitende Karten und rollende Zahlen
+   gibt es nicht mehr – die Seite ist ruhig wie die MVB-Seite.
+   ===================================================================== */
+
+.coin-burst {
+  display: none !important;
+}
+
+.is-revealing > * {
+  animation: none !important;
+}
+
+
+/* =====================================================================
+   19. ANPASSUNGEN FÜR TABLETS UND HANDYS
+   „@media (max-width: 1000px)“ heißt: Diese Regeln gelten nur, wenn das
+   Browserfenster höchstens 1000px breit ist. Sie überschreiben die oberen.
+   ===================================================================== */
+
+@media (max-width: 1000px) {
+  .live-kasten-zeile {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .mega,
+  .appbar__value,
+  .cr-hero__title,
+  .cr-jobhead__title,
+  .cr-apply__title,
+  .cr-done__title {
+    font-size: 30px;
+  }
+
+  .display,
+  .site-h2 {
+    font-size: 23px;
+  }
+
+  .site-wrap,
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .live-kasten {
+    padding: 16px;
+  }
+
+  .live-kasten-zeile {
+    grid-template-columns: 1fr;
+  }
+
+  .rahmen-kasten {
+    padding: 20px;
+  }
+}
+
+
+/* =====================================================================
+   20. NEUE TSG-BAUSTEINE (im Stil der MVB)
+   ===================================================================== */
+
+/* „TSG“ neben dem Logo */
+.logo-name {
+  margin-left: 8px;
+  color: var(--farbe-tsg-rot);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+[data-farbschema="dunkel"] .logo-name {
+  color: var(--farbe-text);
+}
+
+/* Konto-Knopf oben rechts: angemeldet zeigt er das Roblox-Profilbild */
+.konto-knopf-bild {
+  padding: 0;
+}
+
+.konto-bild {
+  display: block;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border: 2px solid var(--farbe-tsg-rot);
+  border-radius: 50%;
+  background: var(--farbe-tsg-rot-hell);
+}
+
+.konto-bild img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Kopf der Konto-Karte: Bild, Name, Rang */
+.konto-kopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 12px;
+}
+
+.konto-kopf b {
+  display: block;
+  font-size: 16px;
+}
+
+.konto-kopf small {
+  display: block;
+  color: var(--farbe-text-grau);
+  font-size: 14px;
+}
+
+/* Rechte Spalte mit mehreren Kästen untereinander (wie bei der MVB) */
+.spalten-stapel {
+  display: grid;
+  gap: 24px;
+}
+
+/* Weißer Kasten mit Rahmen (z. B. „Strecken im Netz“ auf der Startseite) */
+.rahmen-kasten {
+  padding: 28px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 16px;
+  background: var(--farbe-kachel);
+}
+
+.rahmen-kasten h2 {
+  margin-bottom: 16px;
+  font-size: 22px;
+}
+
+/* Zahlen auf der Startseite: Symbol, Beschriftung, Zahl rechts */
+.zahlen-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zahlen-liste li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--farbe-rahmen);
+}
+
+.zahlen-liste li:last-child {
+  border-bottom: 0;
+}
+
+.zahlen-liste b {
+  margin-left: auto;
+  font-size: 18px;
+}
+
+.zahlen-symbol {
+  display: flex;
+  color: var(--farbe-tsg-rot);
+}
+
+.zahlen-symbol .symbol {
+  width: 24px;
+  height: 24px;
+}
+
+
+/* ---------------------------------------------------------------------
+   Häufige Fragen: Einträge mit „+“ rechts bekommen KEINEN Hover-Effekt.
+   (Einträge mit Pfeil rechts – .pfeil-liste – behalten ihren Hover aus style.css.)
+   --------------------------------------------------------------------- */
+.faq__item summary:hover {
+  background: transparent;
+}
+
+/* Das Plus: zwei Striche, offen wird es zum Minus */
+.faq__plus {
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.faq__plus::before,
+.faq__plus::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--farbe-tsg-rot);
+}
+
+.faq__plus::after {
+  transform: rotate(90deg);
+}
+
+.faq__item[open] .faq__plus::after {
+  display: none;
+}
+
+
+/* ---------------------------------------------------------------------
+   Neuigkeiten-Karte mit Bild (bausteine.js Abschnitt 2)
+   Das Bild ist etwas durchsichtig. Beim Überfahren wird es ganz sichtbar
+   und wächst sanft in alle Richtungen gleich (von der Mitte aus).
+   --------------------------------------------------------------------- */
+.neuigkeit-mit-bild {
+  padding-top: 0;
+  overflow: hidden;
+}
+
+.neuigkeit-bild {
+  position: relative;
+  display: block;
+  margin: 0 -20px 6px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--farbe-tsg-rot-hell);
+}
+
+.neuigkeit-bild img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.82;                       /* leicht durchsichtig */
+  transform: scale(1);
+  transform-origin: center;            /* wächst von der Mitte aus in alle Richtungen */
+  transition: transform 0.45s ease, opacity 0.45s ease;
+}
+
+.neuigkeit:hover .neuigkeit-bild img,
+.neuigkeit:focus-visible .neuigkeit-bild img {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+/* Kleiner roter Kreis mit Dreieck: die Neuigkeit hat ein Video */
+.neuigkeit-video {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: var(--farbe-tsg-rot);
+  color: var(--farbe-schrift-auf-rot);
+}
+
+.neuigkeit-video .symbol {
+  width: 22px;
+  height: 22px;
+  --symbol-akzent: currentColor;
+}
+
+.neuigkeit-text {
+  color: var(--farbe-text-grau);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Wer weniger Bewegung möchte (Einstellung im Betriebssystem): Bild bleibt stehen */
+@media (prefers-reduced-motion: reduce) {
+  .neuigkeit-bild img {
+    transition: none;
+  }
+
+  .neuigkeit:hover .neuigkeit-bild img {
+    transform: none;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   Spieler-Seite: alle, die gerade im Spiel sind (A–Z)
+   --------------------------------------------------------------------- */
+.spieler-kopf {
+  align-items: center;
+}
+
+.spieler-suche {
+  width: min(100%, 340px);
+}
+
+.spieler-gruppe {
+  margin-bottom: 28px;
+}
+
+/* Großer Buchstabe über jeder Gruppe (A, B, C …) */
+.spieler-buchstabe {
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 4px solid var(--farbe-tsg-rot);
+  font-size: 22px;
+}
+
+.spieler-liste {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Eine Zeile: Bild, Name, Rang – wie eine MVB-Kachel */
+.spieler-zeile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--farbe-rahmen);
+  border-radius: 12px;
+  background: var(--farbe-kachel);
+  color: var(--farbe-text);
+  font: inherit;
+  text-align: left;
+  box-shadow: 0 4px 14px var(--farbe-schatten);
+}
+
+button.spieler-zeile {
+  cursor: pointer;
+}
+
+button.spieler-zeile:hover {
+  border-color: var(--farbe-tsg-rot);
+}
+
+.spieler-zeile > .symbol {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.spieler-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.spieler-text b {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spieler-text small {
+  color: var(--farbe-text-grau);
+  font-size: 14px;
+}
+
+.spieler-fahrt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.spieler-rang {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.spieler-rang small {
+  color: var(--farbe-text-grau);
+  font-size: 13px;
+}
+
+@media (max-width: 800px) {
+  .spieler-liste {
+    grid-template-columns: 1fr;
+  }
+
+  .spieler-rang small {
+    display: none;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   Auswahl-Knöpfe wie „Alle | Updates | Events“ (aus der MVB-style.css)
+   --------------------------------------------------------------------- */
+.auswahl-knoepfe {
+  display: flex;                   /* nebeneinander */
+  flex-wrap: wrap;                 /* umbrechen */
+  gap: 8px;                        /* Abstand */
+  margin-top: 16px;                /* Abstand nach oben */
+}
+
+.auswahl-knopf {
+  display: inline-flex;            /* Symbol und Text nebeneinander */
+  align-items: center;             /* senkrecht mittig */
+  gap: 6px;                        /* Abstand */
+  padding: 8px 14px;               /* Innenabstand */
+  border: 1px solid var(--farbe-rahmen-dunkel); /* Rahmen */
+  border-radius: 999px;            /* Pillenform */
+  background: var(--farbe-kachel); /* weiß */
+  color: var(--farbe-text);        /* Schriftfarbe */
+  font: inherit;                   /* Schrift wie außen */
+  font-size: 15px;                 /* Schriftgröße */
+  cursor: pointer;                 /* Hand */
+}
+
+.auswahl-knopf.aktiv,
+.auswahl-knopf[aria-selected="true"],
+.auswahl-knopf[aria-pressed="true"] {
+  border: 2px solid var(--farbe-tsg-rot); /* dicker roter Rahmen = ausgewählt */
+  background: var(--farbe-tsg-rot-hell);  /* hellrot */
+}
+
+
+/* ---------------------------------------------------------------------
+   Abstände unter dem Seitenkopf und kleine Teile der neuen Seiten
+   --------------------------------------------------------------------- */
+/* Erster Inhalt direkt unter dem Seitenkopf: etwas Luft */
+.seitenkopf + .seitenbreite > :first-child,
+.seitenkopf + .seitenbreite.lese-breite > .faq__list {
+  margin-top: 24px;
+}
+
+/* Kopf über den Neuigkeiten: Filter links, „Neuigkeit schreiben“ rechts */
+.neuigkeiten-kopf {
+  align-items: center;
+}
+
+.neuigkeiten-kopf .auswahl-knoepfe {
+  margin-top: 0;
+}
+
+/* Kachel mit einer Zahl (Netz): kein Pfeil, kein Hover */
+.kachel-zahl h3 {
+  font-size: 28px;
+}
+
+.kachel-zahl:hover {
+  border-color: var(--farbe-rahmen);
+}
+
+/* Linienzeichen in der Linien-Karte nicht zusammendrücken */
+.linien-karte .lmark {
+  flex-shrink: 0;
+}
+
+/* Knöpfe unter einer Neuigkeit */
+.artikel-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* „Beitrag teilen“ mit runden Symbol-Knöpfen */
+.artikel-teilen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--farbe-rahmen);
+}
+
+.artikel-teilen b {
+  margin-right: 8px;
+}
+
+/* Gruppen-Überschrift im Team mit Symbol */
+.team-gruppe h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.team-gruppe h2 .symbol {
+  width: 26px;
+  height: 26px;
+  color: var(--farbe-tsg-rot);
+}
+
+/* Knöpfe unter dem Seitenkopf (z. B. Trainings: Rang, Erinnerungen, Training anbieten) */
+.seitenkopf-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* Server-Seite: Suchkasten ohne Hineinragen in eine Bühne */
+.server-suche {
+  margin-top: 24px;
+}
+
+.server-suche .suchkasten-zeile {
+  grid-template-columns: 1fr auto;
+}
+
+/* Grüner Punkt im Streifen „… Server online“ */
+.info-streifen .live-punkt {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+/* Zeile der Pfeil-Liste ohne Link (nur Text, z. B. „So läuft es ab“) */
+.pfeil-liste-text {
+  display: block;
+  padding: 14px 0;
+  color: var(--farbe-text);
+}
+
+/* Karriere: Anzahl offener Stellen links, Knopf rechts */
+.karriere-kopf {
+  align-items: center;
+  margin-top: 24px;
+}
+
+.karriere-kopf .info-streifen {
+  margin: 0;
+}
+
+/* Geschlossene Stelle: etwas blasser */
+.pfeil-liste a.is-closed {
+  opacity: 0.65;
+}
+
+/* ---------------------------------------------------------------------
+   Datenschutz und Nutzungsbedingungen (privacy.html, terms.html)
+   Aufbau wie die Textseiten der MVB: schmale Lesespalte, Inhalt oben,
+   nummerierte Überschriften, ruhiger Fließtext.
+   --------------------------------------------------------------------- */
+
+/* Inhaltsverzeichnis oben auf der Seite */
+.rechtstext-inhalt {
+  margin: 8px 0 40px;
+}
+
+.rechtstext-inhalt h2 {
+  margin-bottom: 12px;
+  font-size: 20px;
+}
+
+.rechtstext-inhalt ol {
+  margin: 0;
+  padding-left: 28px;
+  list-style: decimal;
+}
+
+.rechtstext-inhalt li {
+  padding: 2px 0;
+}
+
+.rechtstext-inhalt a {
+  font-weight: 500;
+}
+
+/* Jeder Abschnitt mit etwas Abstand zum nächsten */
+.rechtstext section {
+  scroll-margin-top: 120px;
+  margin-bottom: 36px;
+}
+
+.rechtstext h2 {
+  margin-bottom: 12px;
+  font-size: 22px;
+}
+
+.rechtstext ul {
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.rechtstext li {
+  margin-bottom: 6px;
+}
+
+.rechtstext li::marker {
+  color: var(--farbe-link);
+}
+
+/* Anschrift des Verantwortlichen: Kasten mit rotem Strich links */
+.rechtstext address {
+  margin: 0 0 14px;
+  padding: 14px 18px;
+  border-left: 4px solid var(--farbe-link);
+  border-radius: 0 12px 12px 0;
+  background: var(--farbe-hintergrund-grau);
+  font-style: normal;
+}
+
+/* ---------------------------------------------------------------------
+   Einstellungen (einstellungen.html)
+   Alle Kästen gleich breit, Überschriften wie überall auf der Seite.
+   --------------------------------------------------------------------- */
+.settings-one > .formular-kasten {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  box-shadow: none;
+}
+
+.formular-kasten .set-block__title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: normal;
+  color: var(--farbe-text);
+}
+
+.formular-kasten .set-block__sub {
+  color: var(--farbe-text-grau);
+}
+
+/* ---------------------------------------------------------------------
+   Stellen-Detail (karriere.html): Kasten „Interesse?“ rechts
+   Die Eckdaten (Dauer, Fragen, Antwort) als ruhige Liste mit Linien.
+   --------------------------------------------------------------------- */
+.stellen-aufbau .cr-facts {
+  margin: 12px 0 20px;
+}
+
+.stellen-aufbau .cr-facts div {
+  border-bottom: 1px solid var(--farbe-rahmen);
+}
+
+.stellen-aufbau .cr-facts dt {
+  color: var(--farbe-text-grau);
+}
+
+.stellen-aufbau .cr-facts dd {
+  color: var(--farbe-text);
+}
+
+.stellen-aufbau .cr-side__small {
+  margin: 0;
+  color: var(--farbe-text-grau);
+}
+
+/* Status-Zeile über den Kästen etwas absetzen */
+.seitenbreite > .datum-zeile + .stellen-aufbau {
+  margin-top: 16px;
+}
+
+/* ---------------------------------------------------------------------
+   Symbole (symbole.html): Download-Knöpfe und Themen im Komplettpaket
+   --------------------------------------------------------------------- */
+.symbol-download-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0 8px;
+}
+
+.symbol-gruppe {
+  margin-bottom: 32px;
+}
+
+.symbol-gruppe h3 {
+  margin-bottom: 12px;
+  font-size: 19px;
+}
+
+.symbol-gruppe[hidden] {
+  display: none;
+}
+
+.seitenkopf + .seitenbreite > [data-symbole-inhalt] > .symbol-einstellungen {
+  margin-top: 24px;
+}

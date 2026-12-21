@@ -19,7 +19,7 @@
  *   avatar:<userId>  → Profilbild (6 Std.)
  */
 import { clip } from './lib.js';
-import { usersApi, thumbsApi, getJson } from './roblox.js';
+import { usersApi, thumbsApi, getJson, groupRole } from './roblox.js';
 import { pserverView } from './pservers.js';
 
 const FRESH = 3 * 60000;
@@ -406,6 +406,49 @@ export async function playersStatus(store, env, user, body) {
     });
   }
   return { players: out, at: Date.now() };
+}
+
+// GET /api/players/online – alle Spieler, die gerade im Spiel sind (Spieler-Seite, von A bis Z sortiert).
+// Pro Spieler: Name, Profilbild, Rang in der Roblox-Gruppe, Rolle im Spiel und die Zugfahrt.
+// Spieler auf versteckten privaten Servern stehen nicht in der Liste.
+export async function playersOnline(store, env, user) {
+  const seen = new Map();
+  for (const x of await visibleServers(store, user)) {
+    if (x.hidden) continue;
+    (x.s.who || []).forEach((w) => { if (w && /^\d{1,20}$/.test(String(w.id)) && !seen.has(String(w.id))) seen.set(String(w.id), w); });
+  }
+  const ids = [...seen.keys()].slice(0, 200);
+  const [names, avatars, ranks] = await Promise.all([namesOf(store, env, ids), avatarsOf(store, env, ids), ranksOf(store, env, ids)]);
+  const players = ids.map((id) => {
+    const w = seen.get(id);
+    const n = names[id] || {};
+    return {
+      userId: id, username: n.username || w.name || null, displayName: n.displayName || w.dn || n.username || w.name || null,
+      avatar: avatars[id] || null, rank: ranks[id] || null, role: w.role || null, team: w.team || null,
+      trip: w.line || w.train ? { line: w.line || null, train: w.train || null, dest: w.dest || null, next: w.next || null, veh: w.veh || null } : null,
+    };
+  });
+  players.sort((a, b) => String(a.displayName || a.username || '').localeCompare(String(b.displayName || b.username || ''), 'de', { sensitivity: 'base' }));
+  return { players, at: Date.now() };
+}
+
+// Rang in unserer Roblox-Gruppe (z. B. „Supervisor“), 6 Stunden zwischengespeichert.
+// Pro Aufruf höchstens 25 neue Abfragen bei Roblox – der Rest kommt beim nächsten Laden dazu.
+async function ranksOf(store, env, ids) {
+  const out = {};
+  let fragen = 25;
+  for (const id of ids) {
+    const v = await store.get(`prank:${id}`);
+    if (v) { out[id] = v === '-' ? null : v; continue; }
+    if (fragen-- <= 0) continue;
+    try {
+      const r = await groupRole(env, id);
+      const name = r && r.app !== 'Guest' ? r.app : null;
+      out[id] = name;
+      await store.put(`prank:${id}`, name || '-', { ttl: 6 * 3600 });
+    } catch (e) { /* Roblox nicht erreichbar: ohne Rang anzeigen */ }
+  }
+  return out;
 }
 
 // GET /api/gamestats – Statistik aus dem Spiel (alles 0, solange nichts gemeldet wurde)

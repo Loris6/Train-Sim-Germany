@@ -1,7 +1,7 @@
 /* Train Sim Germany – Service Worker
    Die App funktioniert auch offline. Online wird immer zuerst das Netz gefragt,
    damit Änderungen an der Seite sofort ankommen. */
-const CACHE = 'tsg-v37';
+const CACHE = 'tsg-v39';
 const SHELL = [
   './',
   'index.html',
@@ -11,7 +11,6 @@ const SHELL = [
   'spieler.html',
   'statistiken.html',
   'neuigkeiten.html',
-  'chat.html',
   'netz.html',
   'faq.html',
   'team.html',
@@ -21,15 +20,17 @@ const SHELL = [
   'privacy.html',
   'terms.html',
   'manifest.webmanifest',
+  // Aussehen: Bausteine der App, Farben und MVB-Design, eigene TSG-Teile
+  'assets/css/systeme.css',
+  'assets/css/systeme-seiten.css',
+  'assets/css/variables.css',
   'assets/css/style.css',
-  'assets/css/site.css',
-  'assets/css/variablen.css',
-  'assets/css/design.css',
-  'assets/css/assistent.css',
+  'assets/css/tsg.css',
   'assets/img/lines-bg.svg',
   'assets/img/logo-white.svg',
   'assets/css/icons.css',
-  'assets/js/nozoom.js',
+  'assets/js/seite.js',
+  'assets/js/bausteine.js',
   'assets/js/config.js',
   'assets/js/data.js',
   'assets/js/legal.js',
@@ -80,13 +81,6 @@ self.addEventListener('fetch', (e) => {
 });
 
 // ---------- Benachrichtigungen (Web-Push vom Backend, auch wenn die App geschlossen ist) ----------
-// Adresse des Backends aus config.js (dort steht window.TSG_CONFIG)
-self.window = self;
-try { importScripts('assets/js/config.js'); } catch (err) { /* ohne Backend */ }
-const API = String((self.TSG_CONFIG && self.TSG_CONFIG.api) || '').trim().replace(/\/+$/, '');
-// Apple (iPhone, iPad, Safari auf dem Mac) zeigt keine Knöpfe und verlangt zu jeder Push-Nachricht eine Benachrichtigung
-const UA = self.navigator.userAgent || '';
-const APPLE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && !/Chrome|Chromium|Firefox|Edg/.test(UA));
 const LINE = '━━━━━━━━━━━━━━━━';
 
 // Nachrichten von Personen: „[TSG] Name“, darunter die Nachricht.
@@ -104,20 +98,6 @@ function actionsOf(d) {
   return d.join ? [{ action: 'join', title: d.joinLabel || 'Beitreten' }] : [];
 }
 
-// Ist genau dieses Gespräch gerade offen und im Vordergrund? (wie bei Messengern: dann keine Meldung)
-function chatOpen(clients, tag) {
-  const id = String(tag || '').startsWith('chat-') ? String(tag).slice(5) : '';
-  if (!id || APPLE) return false; // Apple verlangt zu jeder Push-Nachricht eine Meldung
-  return clients.some((c) => {
-    if (c.visibilityState !== 'visible' || c.focused === false) return false;
-    // Alte Adresse (index.html#/chat/<id>) und neue Adresse (chat.html#/<id>)
-    const adresse = new URL(c.url);
-    const hash = adresse.hash.split('?')[0];
-    if (adresse.pathname.endsWith('/chat.html')) return hash === `#/${id}` || hash.startsWith(`#/${id}/`);
-    return hash === `#/chat/${id}` || hash.startsWith(`#/chat/${id}/`);
-  });
-}
-
 // Jede Push-Nachricht wird eine echte Benachrichtigung des Geräts (Mitteilungszentrale, Sperrbildschirm) –
 // auch wenn die App gerade offen ist. Die offene App aktualisiert nur still ihre Liste.
 self.addEventListener('push', (e) => {
@@ -126,7 +106,6 @@ self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     open.forEach((c) => c.postMessage({ type: 'tsg-push', tag: d.tag || '' }));
-    if (chatOpen(open, d.tag)) return;
     const n = shape(d);
     await self.registration.showNotification(n.title, {
       body: n.body,
@@ -137,22 +116,12 @@ self.addEventListener('push', (e) => {
       tag: d.tag || undefined,
       lang: d.lang || 'de',
       vibrate: d.style === 'person' ? [120, 60, 120] : [200],
-      // Einladungen bleiben stehen, bis man „Beitreten“ oder „Ablehnen“ wählt (wo das Gerät das kann)
-      requireInteraction: !!d.invite,
-      data: { url: d.url || './', join: d.join || null, reply: d.reply || null, invite: d.invite || null },
+      data: { url: d.url || './', join: d.join || null },
       actions: actionsOf(d),
     });
   })());
 });
 
-async function post(path, body) {
-  if (!API) return null;
-  try {
-    return await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  } catch (err) {
-    return null;
-  }
-}
 async function openUrl(url) {
   const target = new URL(url || './', self.registration.scope).href;
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -165,20 +134,9 @@ async function openUrl(url) {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const data = e.notification.data || {};
-  const inv = data.invite;
-  // Antworten direkt in der Benachrichtigung (wie bei Messengern); ohne Textfeld öffnet sich das Gespräch
-  if (e.action === 'reply' && data.reply && (e.reply || '').trim()) {
-    const r = data.reply;
-    e.waitUntil(post(`/api/chats/${encodeURIComponent(r.chat)}/reply`, { text: e.reply.trim(), sub: r.sub, exp: r.exp, k: r.k }));
-    return;
-  }
-  // Einladung: „Beitreten“ startet Roblox (im richtigen Server), „Ablehnen“ sagt dem Einladenden Bescheid
+  // „Beitreten“ startet Roblox (im richtigen Server)
   if (e.action === 'join' && data.join) {
-    e.waitUntil(Promise.all([self.clients.openWindow(data.join), inv ? post(`/api/invites/${inv.id}/answer`, { answer: 'join', k: inv.k }) : null]));
-    return;
-  }
-  if (e.action === 'decline' && inv) {
-    e.waitUntil(post(`/api/invites/${inv.id}/answer`, { answer: 'decline', k: inv.k }));
+    e.waitUntil(self.clients.openWindow(data.join));
     return;
   }
   e.waitUntil(openUrl(data.url));
