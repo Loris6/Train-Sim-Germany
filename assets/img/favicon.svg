@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="512" height="512">
   <!-- Train Sim Germany – Browser-Tab: weißes Zeichen auf rotem, abgerundetem Quadrat. -->
   <rect width="48" height="48" rx="11" fill="#EC0016"/>
-  <!-- Das Logo (Zugnase und Schiene) in Weiß, mittig -->
-  <g transform="translate(8 16.5) scale(0.4444) translate(-8 -10)">
-    <path fill-rule="evenodd" d="M8 10H54A26 26 0 0 1 80 36H8ZM8 17H54a2 2 0 0 1 0 4H8Z" fill="#FFFFFF"/>
-    <rect x="8" y="40" width="72" height="3" rx="1.5" fill="#FFFFFF"/>
+  <!-- Das Logo (Zugfront und Schiene) in Weiß, etwas kleiner und mittig -->
+  <g transform="translate(24 24.5) scale(0.62) translate(-24 -24.5)">
+    <path fill-rule="evenodd" d="M11 38L12.4 18C13.1 9.4 17.6 5 24 5S34.9 9.4 35.6 18L37 38ZM16.2 16C16.8 12.4 19.4 10.2 24 10.2S31.2 12.4 31.8 16L32.2 21.6H15.8ZM16 29.5h4.6a1.5 1.5 0 0 1 0 3H16a1.5 1.5 0 0 1 0-3ZM27.4 29.5H32a1.5 1.5 0 0 1 0 3h-4.6a1.5 1.5 0 0 1 0-3Z" fill="#FFFFFF"/>
+    <path d="M8 43.5H40" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
   </g>
 </svg>

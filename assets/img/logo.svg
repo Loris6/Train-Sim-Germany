@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 8 76 37" width="304" height="148">
-  <!-- Logo von Train Sim Germany – bewusst schlicht: Zugnase in DB-Rot auf einer Schiene. Ohne Hintergrund, für helle Flächen. -->
-  <!-- Zugnase von der Seite: eine Fläche mit gerader Oberseite und runder Front, das Fensterband ist ausgespart. -->
-  <path fill-rule="evenodd" d="M8 10H54A26 26 0 0 1 80 36H8ZM8 17H54a2 2 0 0 1 0 4H8Z" fill="#EC0016"/>
-  <!-- Darunter die Schiene. -->
-  <rect x="8" y="40" width="72" height="3" rx="1.5" fill="#1F2421"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 4 36 42" width="216" height="252">
+  <!-- Logo von Train Sim Germany: ein Zug von vorne, darunter die Schiene. Ohne Hintergrund, für helle Flächen. -->
+  <!-- Zugfront: unten breit, oben rund. Ausgespart sind die Frontscheibe und die zwei Scheinwerfer. -->
+  <path fill-rule="evenodd" d="M11 38L12.4 18C13.1 9.4 17.6 5 24 5S34.9 9.4 35.6 18L37 38ZM16.2 16C16.8 12.4 19.4 10.2 24 10.2S31.2 12.4 31.8 16L32.2 21.6H15.8ZM16 29.5h4.6a1.5 1.5 0 0 1 0 3H16a1.5 1.5 0 0 1 0-3ZM27.4 29.5H32a1.5 1.5 0 0 1 0 3h-4.6a1.5 1.5 0 0 1 0-3Z" fill="#EC0016"/>
+  <!-- Die Schiene unter dem Zug -->
+  <path d="M8 43.5H40" stroke="#1F2421" stroke-width="3" stroke-linecap="round"/>
 </svg>

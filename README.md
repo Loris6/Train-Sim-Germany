@@ -47,7 +47,7 @@ Alle Seiten haben denselben Kopf (Leiste oben) und denselben Fuß (dunkler Berei
 
 Die Seite ist eine installierbare Web-App (PWA): Auf dem Handy über „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ im Menü, am PC über das Installieren-Symbol in der Adressleiste. Danach startet sie wie eine eigene App mit Icon und funktioniert auch offline.
 
-**Logo:** `assets/img/logo.svg` ist das Zeichen – bewusst schlicht und flach (keine Verläufe, kein Glanz): eine Zugnase von der Seite in DB-Rot mit ausgespartem Fensterband, darunter die Schiene. `assets/img/logo-white.svg` ist die einfarbig weiße Variante für rote oder dunkle Flächen, `assets/img/favicon.svg` die quadratische Fassung (weiß auf Rot) für den Browser-Tab. Die App heißt überall nur **„Train Sim Germany“** (Titel, Startbildschirm, Manifest). Als PNG mit transparentem Hintergrund: `assets/icons/logo-1024.png` und `logo-white-1024.png`.
+**Logo:** `assets/img/logo.svg` ist das Zeichen – bewusst schlicht und flach (keine Verläufe, kein Glanz): ein Zug von vorne in DB-Rot (Frontscheibe und zwei Scheinwerfer ausgespart), darunter die Schiene. `assets/img/logo-white.svg` ist die einfarbig weiße Variante für rote oder dunkle Flächen, `assets/img/favicon.svg` die quadratische Fassung (weiß auf Rot) für den Browser-Tab. Die App heißt überall nur **„Train Sim Germany“** (Titel, Startbildschirm, Manifest). Als PNG mit transparentem Hintergrund: `assets/icons/logo-1024.png` und `logo-white-1024.png`.
 
 Das App-Icon ist gleichzeitig das Spielbild auf Roblox. Vorlage ist `assets/img/app-icon.svg` (das Zeichen in Weiß mittig auf DB-Rot – Startbildschirme brauchen eine Fläche), daraus sind alle Größen erzeugt:
 
@@ -122,6 +122,12 @@ Für alles, was ein Server braucht, liegt im Ordner [`backend/`](backend/README.
 **Einrichten in 5 Minuten:** Cloudflare-Konto anlegen, API-Token erstellen und auf GitHub unter *Settings → Secrets → Actions* `CLOUDFLARE_API_TOKEN` und `CLOUDFLARE_ACCOUNT_ID` eintragen, dann unter *Actions* „Backend veröffentlichen“ starten – die Adresse landet automatisch in `config.js`. Schritt für Schritt in [`backend/README.md`](backend/README.md). Gespeichert wird in einem Durable Object (im kostenlosen Tarif enthalten, nichts weiter anzulegen).
 
 Solange das Backend fehlt, läuft alles andere mit Beispieldaten. Teammitglieder sehen „Training anbieten“, „Neuigkeit“ und „Bewerbungen prüfen“ trotzdem (je nach Rang) und bekommen beim Antippen die Anleitung. **Geheime Werte** (Discord-Webhooks, `GAME_API_KEY`) gehören nur in GitHub-Secrets, `backend/.env` oder Cloudflare-Secrets – nie in eine Datei im Repository.
+
+## Trainings erstellen und beitreten (Webseite)
+
+- **Titel und Leitung automatisch:** Der Titel ergibt sich aus dem Rang (z. B. „Qualified Driver Training“), Leitung ist immer, wer das Training erstellt.
+- **Ort:** Die Webseite schaut, in welchem Spiel die Leitung gerade ist. Ist sie in einem **Sub-Game**, wird dieser Ort genommen; ist sie nur im Hauptspiel, steht „Ort folgt“.
+- **Beitreten:** Der Knopf startet Roblox im **Hauptspiel**. Dort erscheint „Teleport zu … wird vorbereitet“, der Server fragt das Backend (`/api/game/training/zugang`), ob der Spieler darf (Rang, bestandene Theorie, freie Plätze, Zeitfenster), und schickt ihn mit einem Einmal-Ticket (5 Minuten gültig) ins Sub-Game. Das Sub-Game prüft das Ticket noch einmal (`/api/game/training/einlass`) – ohne gültiges Ticket geht es zurück ins Hauptspiel.
 
 ## Trainings im Spiel
 
@@ -226,7 +232,15 @@ Die Stile stehen in `KLICK_STILE` in `assets/js/symbol-download.js`.
 
 **Zusatz für jedes Symbol:** „Öffnen (+)“, „Schließen (×)“, „An (Haken)“, „Aus (Minus)“ und „Neu (roter Punkt)“ setzen einen kleinen Kreis unten rechts an jedes Symbol – so wird z. B. aus `chatOeffnen` auch „Chat schließen“. „Paar“ lädt beide Varianten (öffnen und schließen) auf einmal.
 
-**Eigene TSG-Symbole** (`assets/js/symbole-eigene.js`, 103 Stück, selbst gezeichnet): Roblox-Steuerung (Chat öffnen/schließen, Nachricht, Ton/Mikrofon an/aus, Vollbild, Inventar, Teleport …), Bahnbetrieb (Türen, Stromabnehmer, Signal, Weiche, Zugfunk …), Fahrzeuge (ICE, Regionalzug, S-Bahn, U-Bahn, Tram, Loks, Güterwagen, Schwebebahn …) und Wahrzeichen (Magdeburger Dom, Brandenburger Tor, Fernsehturm, Kölner Dom, Elbphilharmonie, Holstentor, Frauenkirche …). Neues Symbol: eine Zeile in `SYMBOL_EIGENE` und den Namen in `SYMBOL_EIGENE_GRUPPEN` eintragen.
+**Plattform:** „Normal“ = Linie 1,4 wie auf der Webseite. „Discord“ (2,1) und „Roblox“ (2,6) machen **alle** Symbole dicker, damit sie klein im Spiel bzw. im Chat gut zu sehen sind; die passende Größe wird gleich mit ausgewählt. Die Kärtchen auf der Seite zeigen die gewählte Dicke.
+
+**Themen und Sprungleiste:** Alle TSG-Symbole stehen nach Themen sortiert (UI-Interface, Pfeile, Roblox-Steuerung, Mauszeiger, Smileys, Server, Währungen, Bücher, Kommunikation, Medien & Ton, Konto & Personen, Bahn & Verkehr, Bahnbetrieb, Fahrzeuge, Wahrzeichen, Alltag & Orte, Marken). Links steht eine Leiste mit einem kleinen Knopf pro Thema – ein Klick springt hin. Welche Webseiten-Symbole in welches Thema gehören, steht in `WEB_THEMEN` in `assets/js/symbol-download.js`.
+
+**Farben:** Unter „Farben“ stehen alle Farben der Webseite und der Ränge – hell und dunkel – mit HEX, RGB und HSL zum Kopieren.
+
+**Eigener Mauszeiger für Roblox:** `mauszeigerRoblox` hat die Spitze genau in der Bildmitte. Als PNG (Plattform Roblox, 64 oder 128 Pixel) hochladen und im Spiel z. B. `UserInputService.MouseIcon = "rbxassetid://…"` setzen.
+
+**Eigene TSG-Symbole** (`assets/js/symbole-eigene.js`, über 200 Stück, selbst gezeichnet – auch Währungen, Bücher, Smileys, Mauszeiger und Marken wie Roblox, Roblox Studio, TikTok, Instagram, X, YouTube): Roblox-Steuerung (Chat öffnen/schließen, Nachricht, Ton/Mikrofon an/aus, Vollbild, Inventar, Teleport …), Bahnbetrieb (Türen, Stromabnehmer, Signal, Weiche, Zugfunk …), Fahrzeuge (ICE, Regionalzug, S-Bahn, U-Bahn, Tram, Loks, Güterwagen, Schwebebahn …) und Wahrzeichen (Magdeburger Dom, Brandenburger Tor, Fernsehturm, Kölner Dom, Elbphilharmonie, Holstentor, Frauenkirche …). Neues Symbol: eine Zeile in `SYMBOL_EIGENE` und den Namen in `SYMBOL_EIGENE_GRUPPEN` eintragen.
 
 Das **Komplettpaket** (`assets/js/symbole-paket.js`, 2.318 weitere Symbole) ist aus den freien [Tabler Icons](https://tabler.io/icons) (MIT-Lizenz, © Paweł Kuna, Lizenz in `assets/symbole-paket-LIZENZ.txt`) in den Stil der Webseite umgewandelt: Linie 1,4 und das kleinste Detail in DB-Rot. Es wird nur auf `symbole.html` geladen. Die Seite zeigt den Download nur dem Rang Chief Engineer – das ist eine Sperre in der Anzeige, die Dateien selbst sind öffentlich.
 
@@ -321,7 +335,9 @@ game/training/              Trainings im Spiel (siehe „Trainings im Spiel“)
   TSGTrainingKonfig.lua     ModuleScript in ServerStorage: Hauptschalter Echtzeit/Simulation, Anforderungen, Fragen, Ränge
   TSGTraining.server.lua    Script in ServerScriptService: Rang, Anforderungen, Theorie, Warteschlange, Join
   TSGTraining.client.lua    LocalScript in StarterGui.Menu.container.Training: GUI, Animationen, Sounds
-game/TSGAppSync.server.lua  Roblox-Skript (Version 4, ohne Shop): Server, Spieler, Teams („Extern“ als Attribut oder Werte-Objekt, Farbe, Zahl für die Reihenfolge – was ankommt, steht im Output), Züge und Fahrten, private Server
+  TSGTrainingTeleport.client.lua  LocalScript in StarterPlayerScripts (Hauptspiel): Fenster „Teleport zu … wird vorbereitet“
+  TSGTrainingOrt.server.lua Script in ServerScriptService jedes Sub-Games: prüft das Ticket beim Betreten
+game/TSGAppSync.server.lua  Roblox-Skript (Version 5, auch in jedes Sub-Game; ohne Shop): Server, Spieler, Teams („Extern“ als Attribut oder Werte-Objekt, Farbe, Zahl für die Reihenfolge – was ankommt, steht im Output), Züge und Fahrten, private Server
 .github/workflows/backend.yml  Veröffentlicht das Backend automatisch bei Cloudflare
 ```
 
